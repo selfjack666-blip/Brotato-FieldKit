@@ -25,6 +25,9 @@ var pending = 0
 var pick_hint
 var receipt
 var receipt_time = 0.0
+var report = {}
+var report_from = "book"
+var report_offset = 0
 
 
 func configure(archive, scene):
@@ -36,6 +39,9 @@ func configure(archive, scene):
 
 func _ready():
 	lang = db.language()
+	if db.last_wave.get("wave", -1) == RunData.current_wave and db.last_wave.get("player", -1) == RunData.players_data[0].get_instance_id():
+		report = db.last_wave
+	db.last_wave = {}
 	screen = ui.put(self, Control.new(), 0, 0, 1920, 1080)
 	screen.hide()
 	var shelf = ""
@@ -81,6 +87,16 @@ func toggle():
 		close()
 	else:
 		show_page("pick" if pending > 0 else "book")
+
+
+func toggle_report():
+	if report.empty():
+		return
+	if open and page == "report":
+		show_page(report_from)
+	else:
+		report_from = page if open else ("pick" if pending > 0 else "book")
+		show_page("report")
 
 
 func show_page(target):
@@ -273,6 +289,8 @@ func _input(event):
 		return
 	if code == KEY_V or (not open and joy == JOY_XBOX_Y):
 		toggle()
+	elif code == KEY_B and not report.empty():
+		toggle_report()
 	elif not open:
 		return
 	elif code == KEY_ESCAPE or joy == JOY_XBOX_B:
@@ -291,15 +309,18 @@ func _input(event):
 		choose(code - KEY_1)
 	elif page == "pick" and (code in [KEY_ENTER, KEY_SPACE] or joy == JOY_XBOX_A):
 		choose(selected)
-	elif page != "pick" and code in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
+	elif page in ["book","links"] and code in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
 		set_lane(code - KEY_1)
 	get_tree().set_input_as_handled()
 
 
 func step(direction):
-	if page == "pick" and not offers.empty():
+	if page == "report" and report.links.size() > 5:
+		report_offset = posmod(report_offset+direction, int(ceil(report.links.size()/5.0)))
+		redraw()
+	elif page == "pick" and not offers.empty():
 		_select(posmod(selected + direction, offers.size()))
-	elif page != "pick":
+	elif page in ["book","links"]:
 		set_lane(posmod(book_lane + direction, db.lane_ids.size()))
 
 
@@ -316,8 +337,12 @@ func redraw():
 	var heading = db.say("荒野电台", "WILDWAVE")
 	ui.text(screen, heading, 338, 101, 365, 78, 49)
 	var desc = db.say("第 %d 波    /    电台强化  %02d", "WAVE %d    /    SIGNAL %02d")
-	ui.text(screen, desc % [RunData.current_wave, bag.chips.size() + (1 if pending > 0 else 0)],
-		675, 106, 327, 74, 25, ui.MUTE)
+	if report.empty():
+		ui.text(screen, desc % [RunData.current_wave, bag.chips.size() + (1 if pending > 0 else 0)],
+			675, 106, 327, 74, 25, ui.MUTE)
+	else:
+		var heading_b = db.say("B   第 %d 波战报", "B   Wave %d report") % report.wave if page != "report" else db.say("B   返回电台","B   Back")
+		ui.button(screen,heading_b,657,113,331,62,ui.MINT,page=="report").connect("pressed",self,"toggle_report")
 	var book = page != "pick"
 	var link_text = db.say("C   合频图谱", "C   Links") if page != "links" else db.say("C   流派手册", "C   Guide")
 	ui.button(screen,link_text, 1013,113,215,62,ui.GOLD).connect("pressed",self,"show_page",["links" if page != "links" else "book"])
@@ -327,7 +352,9 @@ func redraw():
 		flip.connect("pressed", self, "show_page", ["pick" if book else "book"])
 	var cancel = ui.button(screen, db.say("Esc   返回", "Esc   Close"), 1512, 113, 217, 62, ui.PAPER)
 	cancel.connect("pressed", self, "close")
-	if page == "links":
+	if page == "report":
+		draw_report()
+	elif page == "links":
 		draw_links()
 	elif book:
 		draw_book()
@@ -473,3 +500,51 @@ func draw_links():
 		i += 1
 	ui.text(screen,db.say("两种被动组成 1 个合频，三种被动组成 3 个合频，效果可同时生效。","Two passives give one link. Three give three links. All can run at once."),188,911,1368,75,26,ui.MUTE)
 	ui.text(screen,db.say("1 – 6 切换","1 – 6"),1480,911,241,76,26,ui.MINT,2)
+
+
+func draw_report():
+	var sums = report.stats
+	var wave_text = db.say("第 %d 波    /    荒野电台战报", "Wave %d    /    Radio report") % report.wave
+	ui.text(screen,wave_text,185,210,951,65,33)
+	ui.text(screen,db.say("仅记录电台技能与道具直接产生的效果","Direct radio effects only"),1012,214,719,55,24,ui.MUTE,2)
+	var labels = [db.say("直接伤害","Direct damage"), db.say("实际回血","Healing"), db.say("额外材料","Materials"), db.say("主动施放","Casts")]
+	var values = [sums.damage, sums.healing, sums.materials, sums.skills]
+	var colors = [db.hues.arc, db.hues.bloom, ui.GOLD, db.hues.mark]
+	for i in 4:
+		var box = ui.box(screen,184+393*i,291,372,124,ui.INK,ui.LIFT,2,18)
+		ui.rect(box,20,25,6,74,colors[i])
+		ui.text(box,labels[i],45,8,314,44,24,ui.MUTE)
+		ui.text(box,str(values[i]),43,48,318,69,43,colors[i])
+	ui.text(screen,db.say("被动触发次数","Passive triggers"),188,431,710,60,27,ui.MINT)
+	ui.text(screen,db.say("合频触发次数","Link triggers"),994,431,474,60,27,ui.GOLD)
+	for i in 6:
+		var lane = db.lane_ids[i]
+		var c = db.hues[lane] if report.active[lane] else ui.MUTE
+		var entry = ui.box(screen,184+389*(i%2),508+140*int(i/2.0),370,125,ui.INK,ui.LIFT,2,16)
+		var image = ui.pic(entry,db.objects[lane].icon,8,12,100)
+		if not report.active[lane]:
+			image.modulate = Color(0.62,0.62,0.68,0.66)
+		ui.text(entry,db.lane_names[lane][lang],123,9,225,45,24,c)
+		var txt = str(sums.events.get(lane,0)) if report.active[lane] else db.say("未启用","Offline")
+		ui.text(entry,txt,123,53,222,60,34 if report.active[lane] else 24,c)
+	if report.links.empty():
+		var info = ui.box(screen,984,508,750,405,ui.INK,ui.LIFT,2,18)
+		ui.bars(info,329,91,ui.GOLD)
+		ui.text(info,db.say("本波尚未合频","No active links this wave"),20,146,710,61,34,ui.PAPER,1)
+		ui.text(info,db.say("拿两张其他同系强化，获得第二种被动。\n按 C 查看合频图谱。","Take a pair in another discipline.\nPress C to explore links."),42,218,666,131,26,ui.MUTE,1,true)
+	else:
+		if report.links.size()>5:
+			var n = int(ceil(report.links.size()/5.0))
+			ui.button(screen,"<",1450,430,65,55,ui.MUTE).connect("pressed",self,"step",[-1])
+			ui.text(screen,str(report_offset+1)+" / "+str(n),1518,430,140,55,23,ui.MUTE,1)
+			ui.button(screen,">",1667,430,65,55,ui.MUTE).connect("pressed",self,"step",[1])
+		for i in min(5,report.links.size()-report_offset*5):
+			var key = report.links[report_offset*5+i]
+			var split = key.split("_")
+			var entry = ui.box(screen,984,508+82*i,750,75,ui.INK,ui.LIFT,2,14)
+			ui.pic(entry,db.objects[split[0]].icon,12,6,62)
+			ui.pic(entry,db.objects[split[1]].icon,72,6,62)
+			ui.text(entry,db.links[key][lang],150,10,412,55,26)
+			ui.text(entry,str(sums.events.get(key,0)),548,8,172,59,32,ui.GOLD,2)
+	var foot = db.say("不计普通武器伤害。按 B 返回，或按 Esc 关闭。战报仅保留到下次出发。","Weapons excluded. Press B to return or Esc to close. The report resets at departure.")
+	ui.text(screen,foot,186,932,1545,55,25,ui.MUTE)

@@ -90,6 +90,11 @@ func _watch(enemy):
 
 
 func _settle():
+	if not RunData.is_coop_run and slot == 0:
+		# Keep a value snapshot only for the next shop. No enemies, nodes or
+		# additional save data survive the end of a wave.
+		db.last_wave = {"player":RunData.players_data[slot].get_instance_id(), "wave":RunData.current_wave,
+			"stats":totals.duplicate(true), "active":abilities.duplicate(), "links":pairs.duplicate(), "skill":skill}
 	settled = true
 	hide()
 	if is_instance_valid(hud):
@@ -224,7 +229,7 @@ func _damage(enemy, value):
 	args.from = pilot
 	var before = enemy.current_stats.health
 	enemy.take_damage(int(max(1, round(value))), args)
-	var result = max(0, before - enemy.current_stats.health)
+	var result = max(0, before - max(0, enemy.current_stats.health))
 	totals.damage += result
 	if result > 0:
 		hit_count += 1
@@ -511,8 +516,9 @@ func _physics_process(delta):
 		if "bloom_guard" in pairs:
 			_plant(center, "bloom_guard")
 		if "guard_fuse" in pairs:
+			_count("guard_fuse")
 			for dir in [-1, 1]:
-				_drop(center + Vector2(170*dir, 0), 0.85, 0.7, "guard_fuse")
+				_drop(center + Vector2(170*dir, 0), 0.85, 0.7, "side_fuse")
 	if modules.has("salvo") and _timer("salvo", 4.0):
 		_strike("salvo", "mark", 1, 790.0, 1.3, false, true)
 	if abilities.fuse and _timer("fuse", 2.6, 0.5):

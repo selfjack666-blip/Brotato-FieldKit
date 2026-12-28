@@ -12,7 +12,7 @@ var links = {}
 var thresholds = []
 var words = {}
 var auto_cast = false
-var display_hud = true
+var last_wave = {}
 var tex_cache = {}
 var panel_script
 var draft_script
@@ -93,6 +93,7 @@ func _mount(scene):
 			radio.configure(self, scene)
 			scene.add_child(radio)
 	elif scene.filename == "res://main.tscn":
+		last_wave = {}
 		for index in scene._players.size():
 			var loadout = inventory(index)
 			if loadout.role.empty() and loadout.chips.empty() and loadout.gear.empty():
