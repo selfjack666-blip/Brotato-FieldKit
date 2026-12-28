@@ -9,6 +9,9 @@ var drive
 var guns = {}
 var sentries = []
 var queued = []
+var rails = []
+var quakes = []
+var awakened = {}
 var refresh_at = 0.0
 
 
@@ -20,6 +23,7 @@ func configure(host, mobility):
 
 func _bind_weapons():
 	var active = {}
+	awakened.clear()
 	for gun in actor.pilot.current_weapons:
 		if not is_instance_valid(gun):
 			continue
@@ -28,6 +32,8 @@ func _bind_weapons():
 			continue
 		var id = gun.get_instance_id()
 		active[id] = true
+		if int(gun.tier)==3:
+			awakened[key]=true
 		if guns.has(id):
 			continue
 		var texture = actor.db.tex_cache[key+"_hand"]
@@ -54,6 +60,21 @@ func _slam(at, rank, kind):
 		if actor._alive(enemy) and at.distance_squared_to(enemy.global_position) <= radius*radius:
 			actor._damage(enemy,power)
 	actor._count(kind)
+	if rank==4 and quakes.size()<8:
+		quakes.append({"pos":at,"due":actor.seconds+0.4,"power":power*0.78})
+
+
+func _deploy(at, rank):
+	if sentries.size()>=12:
+		sentries.pop_front()
+	sentries.append({"pos":at+Vector2(0,-15),"rank":rank,"next":actor.seconds,
+		"left":3,"expire":actor.seconds+3.5})
+	actor.bursts.emit("nest",at,92,actor.db.hues.rig,0.32)
+
+
+func on_harvest(point):
+	if awakened.has("sickle"):
+		actor._strike("sickle_seeds","bloom",3,710,1.3,false,false,point)
 
 
 func on_dash():
@@ -70,6 +91,18 @@ func on_dash():
 
 
 func on_landing(at):
+	# One field per dash. A second red weapon still gets its normal attack.
+	if awakened.has("rail") and drive.origin.distance_squared_to(at)>576:
+		if rails.size()>=3:
+			rails.pop_front()
+		rails.append({"a":drive.origin,"b":at,"until":actor.seconds+2.0,"pulse":actor.seconds})
+		var delta = at-drive.origin
+		actor.bursts.emit("track",drive.origin,delta.length(),actor.db.hues.arc,2.0,delta.angle())
+		actor._count("rail_field")
+	if awakened.has("hive"):
+		_deploy(drive.origin,4)
+		_deploy(at,4)
+		actor._count("hive_bridge")
 	for info in guns.values():
 		if info.key=="ram":
 			_slam(at,info.rank,"ram_land")
@@ -84,11 +117,7 @@ func _trigger(info):
 			drive.recharge(1.0)
 			actor._count("rail_cycle")
 		"hive":
-			if sentries.size() >= 12:
-				sentries.pop_front()
-			sentries.append({"pos":here+Vector2(0,-15),"rank":rank,"next":actor.seconds,
-				"left":3,"expire":actor.seconds+3.5})
-			actor.bursts.emit("nest",here,92,actor.db.hues.rig,0.32)
+			_deploy(here,rank)
 			actor._count("hive")
 		"sickle":
 			actor._plant(here,"sickle")
@@ -107,22 +136,64 @@ func _release(info):
 		return false
 	var at = target.global_position
 	if snipe:
-		actor._line(origin,at,"mark")
-		actor.bursts.emit("target",at,105,actor.db.hues.mark,0.32)
-		actor._flash(at,56,actor.db.hues.mark)
-		var power = actor._power("mark")*(2.0+0.55*info.rank)
-		actor._damage(target,power)
-		actor._count("deed")
-		if not actor._alive(target) or target.current_stats.health<=0:
+		var seen = []
+		for i in (3 if info.rank==4 else 1):
+			seen.append(target)
+			actor._line(origin,at,"mark")
+			actor.bursts.emit("target",at,105,actor.db.hues.mark,0.32)
+			actor._flash(at,56,actor.db.hues.mark)
+			var power = actor._power("mark")*(2.0+0.55*info.rank)
+			actor._damage(target,power)
+			actor._count("deed" if i==0 else "deed_chain")
+			if actor._alive(target) and target.current_stats.health>0:
+				break
 			actor._pay(3)
 			actor._count("debt")
+			if info.rank<4 or i==2:
+				break
+			origin = at
+			target = actor._target(origin,780,seen)
+			if target==null:
+				break
+			at = target.global_position
 	else:
-		actor._drop(at,0.68,1.3+0.37*info.rank,"nova")
+		actor._drop(at,0.68,1.3+0.37*info.rank,"nova",info.rank==4)
 	return true
+
+
+func _fields(now):
+	for i in range(rails.size()-1,-1,-1):
+		var track = rails[i]
+		if now>=track.until:
+			rails.remove(i)
+		elif now>=track.pulse:
+			track.pulse = now+0.42
+			var power = actor._power("arc")*1.13
+			for enemy in actor.spawner.get_all_enemies().duplicate():
+				if not actor._alive(enemy):
+					continue
+				var at = enemy.global_position
+				var closest = Geometry.get_closest_point_to_segment_2d(at,track.a,track.b)
+				if closest.distance_squared_to(at)<66*66:
+					actor._damage(enemy,power)
+					actor._count("rail_zap")
+	for i in range(quakes.size()-1,-1,-1):
+		if now<quakes[i].due:
+			continue
+		var wave = quakes[i]
+		quakes.remove(i)
+		actor._flash(wave.pos,312,actor.db.hues.guard)
+		actor.bursts.emit("fault",wave.pos,312,actor.db.hues.guard,0.4,now)
+		for enemy in actor.spawner.get_all_enemies().duplicate():
+			if actor._alive(enemy) and enemy.global_position.distance_squared_to(wave.pos)<=312*312:
+				actor._damage(enemy,wave.power)
+		actor._count("ram_echo")
 
 
 func step():
 	var now = actor.seconds
+	if not rails.empty() or not quakes.empty():
+		_fields(now)
 	if now>=refresh_at:
 		_bind_weapons()
 		refresh_at = now+0.35

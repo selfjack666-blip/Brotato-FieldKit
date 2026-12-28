@@ -39,6 +39,10 @@ func install(db):
 		var label = weapon_id.to_upper()
 		db.words[label] = row.name
 		db.words[label + "_INFO"] = row.detail
+		db.words[label + "_RED"] = ["[color=#ff8169]觉醒  " + row.awaken[0]+"[/color]",
+			"[color=#ff8169]Awake  "+row.awaken[1]+"[/color]"]
+		db.words[label + "_NEXT"] = ["[color=#e8ad76]升红后  "+row.awaken[0]+"[/color]",
+			"[color=#e8ad76]At IV  "+row.awaken[1]+"[/color]"]
 		var extra = load("res://items/sets/%s/%s_set_data.tres" % [row.extra_set, row.extra_set])
 		for tier in 4:
 			var w = load("res://items/global/weapon_data.gd").new()
@@ -57,6 +61,8 @@ func install(db):
 				w.sets.append(extra)
 			w.stats = _stats(stock, row, tier)
 			w.effects = [db._effect("", 0, label + "_INFO")]
+			if tier>=2:
+				w.effects.append(db._effect("", 0, label + ("_RED" if tier==3 else "_NEXT")))
 			w._generate_hashes()
 			if tier > 0:
 				family.back().upgrades_into = w

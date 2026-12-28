@@ -683,3 +683,60 @@ func test_pad():
 	check(not db.auto_cast and a.hud.labels[0].text.begins_with("Q") and a.hud.labels[1].text.begins_with("Space"),"switch back to keyboard")
 	snapshot("en_keys")
 	finish()
+
+
+func test_red():
+	setup("guard",6)
+	RunData.remove_weapon_by_index(0,0)
+	RunData.current_wave=3
+	for family in db.families:
+		var row=db.arms[family]
+		var guns=db.families[family]
+		check(not row.awaken[0] in guns[1].get_effects_text(0) and row.awaken[0] in guns[2].get_effects_text(0) and row.awaken[0] in guns[3].get_effects_text(0),"III preview and IV description "+family)
+		RunData.add_weapon(guns[3],0)
+	RunData.add_stat(Keys.stat_max_hp_hash,200,0)
+	RunData.add_gold(1800,0)
+	for key in ["deed","hive","sickle","nova"]:
+		RunData.forced_shop_items.append([db.families[key][2 if key=="hive" else 3],3])
+	var shop=add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.8),"timeout")
+	snapshot("red_stock")
+	shop._get_go_button(0).emit_signal("pressed")
+	yield(get_tree().create_timer(1.57),"timeout")
+	var a=get_tree().current_scene.get_node("FieldKitPilot0")
+	var inv=a.drive.arsenal
+	check(inv.awakened.size()==6 and inv.guns.size()==6,"all six red evolutions bound")
+	var events=a.totals.events
+	for i in 3:
+		var weak=spawn_near(a,1078-i*31,0.47+i*0.026,1)
+		weak._can_move=false
+	var payout=RunData.get_player_gold(0)
+	inv._release({"key":"deed","rank":4})
+	check(events.get("deed_chain",0)==2 and RunData.get_player_gold(0)==payout+9,"three distinct lethal snipes pay exactly 9")
+	for i in 5:
+		var foe=spawn_near(a,150+i*65,(i%2)*0.18,160000)
+		foe._can_move=false
+		foe.stats=foe.stats.duplicate()
+		foe.stats.knockback_resistance=1.0
+	a.shells.clear()
+	inv._release({"key":"nova","rank":4})
+	a._detonate(0)
+	check(a.shells.size()==3 and events.get("nova_split",0)==3,"three fragments")
+	for i in range(2,-1,-1):
+		a._detonate(i)
+	check(a.shells.empty() and events.get("nova_split",0)==3,"child bombs cannot split recursively")
+	a._plant(a.pilot.global_position,"test_harvest")
+	a._reap(a.growth.size()-1)
+	check(events.get("sickle_seeds",0)==1,"harvest seeks three targets")
+	press(KEY_SPACE)
+	yield(get_tree().create_timer(0.31),"timeout")
+	check(inv.rails.size()==1 and events.get("rail_zap",0)>0,"swept electrified rail damage")
+	check(events.get("hive_bridge",0)==1 and inv.sentries.size()>=2,"hive at each end")
+	snapshot("rail")
+	yield(get_tree().create_timer(0.46),"timeout")
+	check(events.get("ram_echo",0)>0 and events.get("ram_land",0)>0,"delayed larger aftershock")
+	snapshot("shock")
+	yield(get_tree().create_timer(1.7),"timeout")
+	check(inv.rails.empty(),"rail expires")
+	print("RADIO AWAKE ",events)
+	finish()

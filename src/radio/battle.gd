@@ -326,18 +326,20 @@ func _reap(i):
 	_heal(3 if _master("bloom") else 2)
 	_burst(sprout.pos, 220.0, "bloom", 1.0)
 	_count("harvest")
+	if drive!=null:
+		drive.arsenal.on_harvest(sprout.pos)
 	if "arc_bloom" in pairs:
 		_strike("arc_bloom", "arc", 3, 480.0, 0.9, true, false, sprout.pos)
 	if "bloom_fuse" in pairs:
 		_drop(sprout.pos, 0.6, 0.9, "bloom_fuse")
 
 
-func _drop(center, duration, multiplier, source):
+func _drop(center, duration, multiplier, source, split = false):
 	if shells.size() >= 32:
 		return
 	var scale = clamp(1.0 + Utils.get_stat(Keys.explosion_size_hash, slot)/100.0, 0.4, 3.0)
 	var radius = (214.0 if _master("fuse") else 164.0)*scale
-	shells.append({"pos":center,"time":seconds + duration,"length":duration,"r":radius,"power":multiplier})
+	shells.append({"pos":center,"time":seconds + duration,"length":duration,"r":radius,"power":multiplier,"split":split})
 	_count(source)
 
 
@@ -346,6 +348,11 @@ func _detonate(i):
 	shells.remove(i)
 	_burst(bomb.pos, bomb.r, "fuse", bomb.power)
 	_count("detonation")
+	if bomb.split:
+		# Child bombs never inherit the splitter, even on a forced detonation.
+		for j in 3:
+			var point = bomb.pos+Vector2.RIGHT.rotated(seconds+j*TAU/3.0)*bomb.r*0.82
+			_drop(point,0.29+0.07*j,bomb.power*0.46,"nova_split")
 	if "arc_fuse" in pairs and totals.events.detonation % 2 == 0:
 		_strike("arc_fuse", "arc", 2, 490.0, 0.9, true, false, bomb.pos)
 

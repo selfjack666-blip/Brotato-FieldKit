@@ -26,8 +26,8 @@ RULES = [
          "近战、远程伤害各变为两者正值之和的 85%",
          "Melee and Ranged Damage each become 85% of their combined positive values"),
     rule("ticket", "mark", "必中彩票", "Winning Ticket", 1, 38, dict(luck=20),
-         "每 1 幸运 +1% 暴击率。暴击率每超过 100% 一点，+3% 伤害",
-         "+1% Crit Chance per Luck. Each point of Crit above 100% adds 3% Damage"),
+         "每点正幸运 +1% 暴击率。暴击率每超过 100% 一点，+3% 伤害",
+         "+1% Crit Chance per positive Luck. Each point of Crit above 100% adds 3% Damage"),
     rule("anchor", "rig", "陆行锚", "Land Anchor", 1, 35, dict(speed=-20),
          "每负 2% 速度 +1 护甲。冲刺距离翻倍",
          "+1 Armor per 2% negative Speed. Double dash distance"),
@@ -62,27 +62,27 @@ def arm(key, lane, zh, en, source, extra_set, damage, cooldown, reach, critical,
 ARMS = [
     arm("rail", "arc", "逐电轨道枪", "Sliprail", "laser_gun", "fire",
         [8, 12, 18, 27], [26, 24, 22, 20], 540, 0.06, dict(elem=[85, 95, 110, 130], speed=[35, 40, 45, 55]),
-        "冲刺放出连锁闪电。每射击 4 次，冲刺充能快进 1 秒",
+        "冲刺连电，每 4 发冲刺充能快进 1 秒",
         "Dash to chain lightning. Every 4 shots advance dash recharge by 1s", pierce=[2, 3, 4, 6]),
     arm("hive", "rig", "蜂巢铳", "Hive Driver", "pistol", "tool",
         [5, 8, 12, 17], [22, 21, 19, 17], 430, 0.04, dict(eng=[85, 100, 115, 135], gun=[40, 45, 50, 60]),
-        "每 4 次射击在脚下部署一座会连射 3 次的蜂巢炮台",
+        "每 4 发架设一座三连射炮台",
         "Every 4 shots deploy a sentry that fires 3 times", bounce=[1, 1, 2, 3]),
     arm("sickle", "bloom", "丰收弯镰", "Harvest Hook", "hatchet", "blade",
         [9, 14, 21, 30], [28, 26, 24, 21], 175, 0.08, dict(harvest=[20, 25, 30, 40], hp=[35, 40, 45, 55]),
-        "每挥 4 次生长一株幼苗。成熟后靠近可回血并震击",
+        "每 4 刀播种，成熟后靠近可回血并震击",
         "Every 4 swings grow a sprout. Approach when ripe to heal and strike"),
     arm("ram", "guard", "拆城拳", "Gatecrasher", "fist", "heavy",
         [10, 15, 22, 33], [21, 20, 18, 16], 155, 0.08, dict(melee=[85, 100, 125, 150], armor=[135, 160, 190, 235]),
-        "每 4 拳震地。冲刺落地时再震一次，叠加护甲伤害",
+        "每 4 拳或冲刺落地时震地，受护甲加成",
         "Slam every 4 punches and on dash landing. Slams scale with Armor"),
     arm("deed", "mark", "催债左轮", "Debt Collector", "revolver", "precise",
         [11, 16, 23, 32], [19, 18, 17, 15], 530, 0.18, dict(gun=[90, 105, 125, 150], luck=[12, 15, 18, 22]),
-        "每第 6 发额外狙击最远目标，击杀赚 3 材料",
+        "第6发狙最远敌人，击杀+3材料",
         "Every sixth shot snipes the farthest target. Earn 3 materials on kill", crit_mult=2.5, pierce=[0, 1, 1, 2]),
     arm("nova", "fuse", "逆火花筒", "Backfire", "double_barrel_shotgun", "explosive",
         [3, 4, 5, 7], [40, 38, 36, 32], 355, 0.03, dict(elem=[40, 45, 50, 60], gun=[25, 30, 35, 40]),
-        "每 3 轮射击在敌群中埋雷。冲刺引爆场上所有烟花",
+        "每3轮埋雷，冲刺引爆所有烟花",
         "Every third volley plants a bomb. Dash to detonate all fireworks",
         pellets=[4, 5, 6, 7], spread=0.14, pierce=[0, 0, 1, 2]),
 ]
@@ -155,10 +155,21 @@ FORMS = {
 }
 
 
+AWAKEN = {
+    "rail": ["冲刺留下 2 秒电轨", "Dash leaves a live rail for 2s"],
+    "hive": ["冲刺起点和落点都架炮", "Dash deploys a sentry at both ends"],
+    "sickle": ["收割时射出 3 枚种子", "Harvest fires seeds at 3 targets"],
+    "ram": ["0.4 秒后再震一圈", "Larger aftershock 0.4s after each slam"],
+    "deed": ["狙杀可再追 2 人", "Lethal snipes jump to 2 more foes"],
+    "nova": ["地雷分裂成 3 枚子雷", "Each planted bomb splits into 3"],
+}
+
+
 def tuning():
     keys = {r["key"] for r in ARMS + RULES + PETS}
     assert len(keys) == 24 and not keys.intersection(r["key"] for r in catalog()["entries"])
     assert [w["lane"] for w in ARMS] == list(LANES)
     for arm_data in ARMS:
         assert all(len(row) == 4 for row in [arm_data["damage"], arm_data["cooldown"], *arm_data["scales"].values()])
-    return {"forms": FORMS, "pets": PETS, "rules": RULES, "arms": ARMS, "prices": [21, 40, 76, 144]}
+    arms = [dict(row, awaken=AWAKEN[row["key"]]) for row in ARMS]
+    return {"forms": FORMS, "pets": PETS, "rules": RULES, "arms": arms, "prices": [21, 40, 76, 144]}

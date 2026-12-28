@@ -114,6 +114,15 @@ func _draw():
 				for i in fan:
 					var way = axis.rotated((i-(fan-1)*0.5)*0.28)
 					_shard(at+way*r*0.38,way,r*(1.05 if i==fan/2 else 0.62),8,c,a)
+			"track":
+				var end = at+axis*fx.r
+				for side in [-1,1]:
+					var offset = perp*side*18
+					draw_line(at+offset,end+offset,Color(INK,a*0.72),7,true)
+					draw_line(at+offset,end+offset,Color(c,a*0.8),3,true)
+				for j in 4:
+					var p = at.linear_interpolate(end,fmod(u*2+j*0.25,1.0))
+					draw_polyline(PoolVector2Array([p+perp*18,p+axis*12,p-perp*18]),Color(HOT,a),3.0,true)
 			"fault":
 				for i in 7:
 					var ray = axis.rotated(i*TAU/7+sin(i*3.7)*0.14)
