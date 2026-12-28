@@ -616,7 +616,9 @@ func test_showcase():
 	var stat_totals = {}
 	for key in db.entries:
 		var row = db.entries[key]
-		if row.kind != "hero":
+		# This fixture isolates the 15 radio synergies. Rules, pets and the
+		# complete combined loadout have dedicated forge, pets and stress runs.
+		if row.kind != "hero" and not key in db.rules and not key in db.pets:
 			for stat in row.stats:
 				var stat_id = Keys.generate_hash(stat)
 				if not stat_totals.has(stat):
@@ -661,7 +663,7 @@ func test_showcase():
 		check(key in event_names, "link trigger "+key)
 	for key in db.entries:
 		var row = db.entries[key]
-		if row.kind=="hero" or row.detail[0].empty() or key=="winch":
+		if row.kind=="hero" or row.detail[0].empty() or key=="winch" or key in db.rules or key in db.pets:
 			continue
 		check(key in event_names,"module/gear trigger "+key)
 	check(a.totals.healing>0 and a.totals.materials>=8 and a.totals.damage>0,"healing, bounties and damage")

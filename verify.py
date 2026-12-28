@@ -13,8 +13,10 @@ from lab import AUTOMATED, PROJECT, V1, run, stage
 QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
          "market", "v1seed", "legacy", "route", "check_radio", "handoff",
          "repeat", "field", "arena", "showcase", "visual", "edges", "control", "loaded",
-         "listener", "listen_again")
-CAMPAIGNS = ("tour", "stress")
+         "listener", "listen_again", "forge", "odds", "drive_shop", "flight", "arsenal",
+         "red", "overclock", "pad", "pets", "kennel", "pets_again", "v2seed", "v2resume",
+         "v3seed", "v3resume")
+CAMPAIGNS = ("tour", "drive_tour", "stress")
 
 
 def validate_build(package):
@@ -23,10 +25,25 @@ def validate_build(package):
         prefix = "mods-unpacked/SpudLab-FieldKit/"
         assert all(n.startswith(prefix) and ".." not in n for n in names)
         assert len(set(names)) == len(names)
-        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=59, tres=5, gd=6, json=2)
+        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=89, tres=5, gd=14, json=3, pcm=5, tscn=6)
         assert not any(p in n for n in names for p in ("tests/", "lab/", "user://", ".import/"))
         data = json.loads(archive.read(prefix+"catalog.json"))
         assert len(data["links"]) == 15 and len(data["entries"]) == 42
+        manifest = json.loads(archive.read(prefix+"manifest.json"))
+        assert package.stem == "SpudLab-FieldKit-" + manifest["version_number"]
+        tuning = json.loads(archive.read(prefix+"tuning.json"))
+        assert set(tuning["forms"]) == set(data["lanes"])
+        assert len(tuning["rules"]) == 12 and len(tuning["arms"]) == len(tuning["pets"]) == 6
+        for row in tuning["arms"]:
+            assert len(row["damage"]) == 4 and all(row["awaken"])
+        for pet in tuning["pets"]:
+            key = pet["key"]
+            scene = archive.read(prefix+"drive/"+key+".tscn").decode()
+            assert "res://entities/units/pet/pet.tscn" in scene
+            assert f'species = "{key}"' in scene
+        for cue in ("dash", "counter", "recall", "burst", "chip"):
+            clip = archive.read(prefix+"audio/"+cue+".pcm")
+            assert 3000 <= len(clip) < 22050 and len(clip) % 2 == 0 and any(clip)
         assert not any(b"FIELDKIT_CASE" in archive.read(n) for n in names if n.endswith(".gd"))
         assert archive.testzip() is None
     return sha256(package.read_bytes()).hexdigest()
@@ -34,7 +51,7 @@ def validate_build(package):
 
 def main():
     parser = ArgumentParser()
-    parser.add_argument("--full", action="store_true", help="Include two long automated runs")
+    parser.add_argument("--full", action="store_true", help="Include two regular runs and a boosted late-game stress test")
     parser.add_argument("--check", action="store_true", help="Validate only the archive")
     parser.add_argument("cases", nargs="*")
     args = parser.parse_args()
@@ -65,6 +82,8 @@ def main():
         results[mode] = dict(passed=ok, checks=checks)
         print("PASS" if ok else "FAIL", mode, checks, flush=True)
 
+    if sha256(package.read_bytes()).hexdigest() != digest:
+        raise RuntimeError("Package changed before the last case finished")
     record = dict(package=package.name, sha256=digest, tests=results)
     report = V1 / "logs" / ("full.json" if args.full else "suite.json")
     report.write_text(json.dumps(record, indent=2), encoding="utf-8")

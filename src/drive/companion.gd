@@ -27,12 +27,17 @@ var species_size = {"volt":67,"aegis":69,"tuber":68,"maw":72,"magnet":69,"bliste
 
 func _enter_tree():
 	radio = get_tree().get_nodes_in_group("fieldkit_radio")[0]
-	var tex = ImageTexture.new()
-	var art = radio.objects[species].icon.get_data()
-	art.resize(species_size[species],species_size[species],Image.INTERPOLATE_LANCZOS)
-	art.generate_mipmaps()
-	tex.create_from_image(art,Texture.FLAG_FILTER | Texture.FLAG_MIPMAPS)
-	$Animation/Sprite.texture = tex
+	# Share the small version across waves and instances. Never resize the
+	# full-resolution inventory icon or read it back from the GPU per wave.
+	var key = species+"_sprite"
+	if not radio.tex_cache.has(key):
+		var tex = ImageTexture.new()
+		var art = radio.objects[species].icon.get_data()
+		art.resize(species_size[species],species_size[species],Image.INTERPOLATE_LANCZOS)
+		art.generate_mipmaps()
+		tex.create_from_image(art,Texture.FLAG_FILTER | Texture.FLAG_MIPMAPS)
+		radio.tex_cache[key]=tex
+	$Animation/Sprite.texture = radio.tex_cache[key]
 	tint = radio.hues[radio.entries[species].lane]
 	phase = radio.pets.find(species)*TAU/6.0
 	timer = 0.45 + radio.pets.find(species)*0.19
