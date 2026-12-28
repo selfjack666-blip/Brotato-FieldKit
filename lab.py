@@ -4,11 +4,15 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import time
 from build import ROOT, build
 
 LOCAL = ROOT.parent / "Brotato-Modding" / "local"
 PROJECT = LOCAL / "project"
 EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
+AUTOMATED = ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
+             "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field")
+V1 = LOCAL / "fieldkit"
 
 
 def stage(project):
@@ -21,16 +25,25 @@ def stage(project):
         raise FileNotFoundError(EDITOR)
     (project / "lab").mkdir(exist_ok=True)
     package = build()
-    if any(path != package for path in package.parent.glob("*.zip")):
-        raise RuntimeError("Keep just the current Field Kit ZIP in dist.")
-    for name in ("fieldkit.gd", "fieldkit.tscn"):
-        shutil.copyfile(ROOT / "tests" / name, project / "lab" / name)
+    for name in ("fieldkit.gd", "fieldkit.tscn", "radio.gd", "radio.tscn", "briefing.gd"):
+        path = ROOT / "tests" / name
+        if path.exists():
+            shutil.copyfile(path, project / "lab" / name)
     return package
 
 
-def run(mode, project):
-    automated = mode in ("buy", "resume", "check_demo")
-    profile = LOCAL / "fieldkit" / ("profile" if automated else mode)
+def run(mode, project, package):
+    automated = mode in AUTOMATED
+    group = {"buy":"profile", "resume":"profile", "check_demo":"profile",
+             "draft":"signal_save", "rejoin":"signal_save", "v1seed":"old_save", "legacy":"old_save"}.get(mode, mode)
+    profile = V1 / group
+    if mode == "v1seed":
+        package = ROOT / "dist/SpudLab-FieldKit-1.0.0.zip"
+    mods = profile / "mods" / package.stem
+    mods.mkdir(exist_ok=True, parents=True)
+    shutil.copyfile(package, mods / package.name)
+    if len(list(mods.glob("*.zip"))) != 1:
+        raise RuntimeError(f"Unexpected additional mod in {mods}")
     env = os.environ.copy()
     for key, folder in [("APPDATA", "Roaming"), ("LOCALAPPDATA", "Local"), ("TEMP", "Temp"), ("TMP", "Temp")]:
         target = profile / folder
@@ -39,7 +52,7 @@ def run(mode, project):
     (profile / "Roaming/BrotatoBallastLab/logs").mkdir(exist_ok=True, parents=True)
     env["FIELDKIT_CASE"] = mode
     args = [str(EDITOR), "--path", str(project), "--language", "zh",
-            "--mods-path=" + (ROOT / "dist").as_posix()]
+            "--mods-path=" + mods.as_posix()]
     if mode == "editor":
         args += ["--editor"]
     else:
@@ -47,7 +60,8 @@ def run(mode, project):
         if automated:
             args += ["--no-window"]
         if mode != "play":
-            args += ["res://lab/fieldkit.tscn"]
+            scene = "fieldkit" if mode in ("buy", "resume", "check_demo", "demo") else "radio"
+            args += [f"res://lab/{scene}.tscn"]
     log = LOCAL / "fieldkit" / "logs" / f"{mode}.log"
     log.parent.mkdir(exist_ok=True)
     with log.open("wb") as stream:
@@ -56,29 +70,42 @@ def run(mode, project):
         if not automated:
             return
         try:
-            rc = proc.wait(timeout=150)
+            until = time.monotonic() + 270
+            while proc.poll() is None:
+                if time.monotonic() > until:
+                    raise subprocess.TimeoutExpired(args, 270)
+                time.sleep(0.35)
+                if b"SCRIPT ERROR" in log.read_bytes():
+                    try:
+                        proc.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                    break
+            rc = proc.wait()
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
             raise
     output = log.read_bytes().decode("utf-8", errors="replace")
     for line in output.splitlines():
-        if line.startswith(("CHECK", "STATS", "SMG", "NATURAL", "CAPPED", "BATTLE", "RESULT", "SCRIPT ERROR")):
+        if line.startswith(("CHECK", "STATS", "SMG", "NATURAL", "CAPPED", "BATTLE", "RESULT", "SCRIPT ERROR", "RADIO", "ARENA")):
             print(line, flush=True)
     if (rc != 0 or f"RESULT {mode} failures=0" not in output
             or "SCRIPT ERROR" in output or "CHECK FAIL" in output
-            or output.count("SpudLab-FieldKit: Registered item_spudlab_") != 5):
+            or output.count("SpudLab-FieldKit: Registered item_spudlab_") != 5
+            or mode != "v1seed" and "Radio catalog ready: 42" not in output):
         raise RuntimeError(f"Failed {mode}. See {log}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["demo", "test", "check_demo", "play", "editor", "stage"])
+    parser.add_argument("mode", choices=["demo", "test", "play", "editor", "stage", "radio", *AUTOMATED])
     choice = parser.parse_args().mode
     target = LOCAL / "editor-project" if choice == "editor" else PROJECT
-    print(stage(target), flush=True)
+    package = stage(target)
+    print(package, flush=True)
     if choice == "test":
-        run("buy", target)
-        run("resume", target)
+        run("buy", target, package)
+        run("resume", target, package)
     elif choice != "stage":
-        run(choice, target)
+        run(choice, target, package)

@@ -1,0 +1,500 @@
+extends Node
+# Exercises the packaged ZIP against the isolated game. Not shipped with the mod.
+var mode = OS.get_environment("FIELDKIT_CASE")
+var failures = 0
+var db
+var started
+
+
+func check(ok, what):
+	if not ok:
+		failures += 1
+		printerr("CHECK FAIL ", what)
+	else:
+		print("CHECK OK ", what)
+
+
+func finish():
+	print("RESULT ", mode, " failures=", failures)
+	get_tree().quit(0 if failures == 0 else 1)
+
+
+func snapshot(label):
+	var image = get_viewport().get_texture().get_data()
+	if image == null or image.get_width() == 0:
+		check(false, "renderer")
+		return
+	image.flip_y()
+	check(image.save_png("user://" + label + ".png") == OK, "screenshot " + label)
+
+
+func add_scene(path):
+	var scene = load(path).instance()
+	get_tree().root.add_child(scene)
+	get_tree().current_scene = scene
+	return scene
+
+
+func setup(key, weapon = 0):
+	RunData.current_zone = 0
+	RunData.reset()
+	var hero = db.objects[key] if key != "vanilla" else load("res://items/characters/well_rounded/well_rounded_data.tres")
+	RunData.add_character(hero, 0)
+	RunData.add_weapon(hero.starting_weapons[weapon], 0, true)
+	RunData.add_starting_items_and_weapons()
+
+
+func _ready():
+	pause_mode = Node.PAUSE_MODE_PROCESS
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	if not OS.has_feature("editor") or Platform.get_type_as_string() != "LOCAL" or OS.get_user_data_dir().get_file() != "BrotatoBallastLab":
+		check(false, "isolated profile")
+		finish()
+		return
+	print("RADIO LAB ", ProgressData.VERSION, " mode=", mode)
+	TranslationServer.set_locale("zh")
+	ProgressData.settings.language = "zh"
+	ZoneService.set_current_zone(ZoneService.get_zone_data(0))
+	var libs = get_tree().get_nodes_in_group("fieldkit_radio")
+	if mode != "v1seed":
+		if libs.size() != 1:
+			check(false,"archive")
+			finish()
+			return
+		db = libs[0]
+		check(db.objects.size() == 42, "all 42 expansion entries loaded")
+	if not has_method("test_" + mode):
+		check(false, "missing test " + mode)
+		finish()
+		return
+	call("test_" + mode)
+
+
+func test_crew():
+	RunData.reset()
+	var counts = {"hero":0, "good":0, "chip":0}
+	for key in db.entries:
+		var row = db.entries[key]
+		var item = db.objects[key]
+		counts[row.kind] += 1
+		var base = ItemService.characters if row.kind == "hero" else ItemService.items
+		var found = ItemService.get_element_safe(base, item.my_id)
+		var good = found == item and item.icon.get_width() == 128
+		if row.kind == "hero":
+			var n = 0
+			for w in item.starting_weapons:
+				if w.weapon_id_hash in ProgressData.weapons_unlocked:
+					n += 1
+			print("RADIO ", key, " starters=", item.starting_weapons.size(), " available=", n)
+			good = good and n > 0 and item.starting_weapons.size() == 6 and item.my_id_hash in ProgressData.characters_unlocked
+		else:
+			var pool = ItemService.get_pool(item.tier, ItemService.TierData.ITEMS)
+			good = good and pool.has(item) == (row.kind == "good")
+		for lang in ["en","zh"]:
+			TranslationServer.set_locale(lang)
+			good = good and item.get_name_text() == row.name[db.language()]
+			var desc = item.get_effects_text(0)
+			if row.kind == "hero":
+				good = good and row.active[db.language()] in desc
+			if row.kind == "good" and not row.detail[0].empty():
+				good = good and row.detail[db.language()] in desc
+		check(good, "catalog " + key)
+	print("RADIO COUNTS ", counts)
+	for key in db.lane_ids:
+		if db.objects[key].starting_weapons.empty():
+			finish()
+			return
+		setup(key)
+		var ok = db.inventory(0).role == key
+		var record = db.objects[key].serialize()
+		var twin = db.objects[key].duplicate()
+		twin.deserialize_and_merge(record)
+		for layer in twin.item_appearances:
+			ok = ok and layer.sprite != null and layer.sprite.get_width() == 150
+		check(ok and twin.item_appearances.size() == 2, "spawn and serialize " + key)
+	RunData.reset()
+	var select = add_scene("res://ui/menus/run/character_selection.tscn")
+	yield(get_tree().create_timer(0.9), "timeout")
+	var found = []
+	find_crew(select, found)
+	print("RADIO menu elements ",found.size())
+	if found.size() > 0:
+		Utils.focus_player_control(found[0], 0)
+	yield(get_tree().create_timer(0.45), "timeout")
+	snapshot("crew")
+	check(found.size() == 6, "six characters in selection grid")
+	finish()
+
+
+func find_crew(node, output):
+	if node is InventoryElement and node.is_visible_in_tree() and node.item != null and node.item.my_id.begins_with("character_fieldkit_"):
+		output.append(node)
+	for child in node.get_children():
+		find_crew(child, output)
+
+
+func test_draft():
+	setup("arc")
+	RunData.add_gold(250, 0)
+	seed(2786)
+	var shop = add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.85), "timeout")
+	var radio = shop.get_node_or_null("FieldKitRadio")
+	check(radio != null, "radio mounted")
+	if radio == null or not radio.open:
+		check(false, "auto-open")
+		finish()
+		return
+	check(radio.pending == 1 and radio.offers.size() == 3, "first pick")
+	print("RADIO offers ", radio.offers)
+	snapshot("draft")
+	var first = radio.offers.duplicate()
+	check(db.entries[first[0]].lane == "arc", "home offered")
+	radio.reroll()
+	check(first.size() == radio.offers.size() and radio.shuffled, "free reroll")
+	for key in radio.offers:
+		check(not key in first, "reroll excludes " + key)
+	var second = radio.offers.duplicate()
+	radio.reroll()
+	check(second == radio.offers, "no extra reroll")
+	radio.show_page("book")
+	yield(get_tree().create_timer(0.32), "timeout")
+	snapshot("book")
+	radio.show_page("pick")
+	radio.close()
+	check(shop.is_processing_input() and not radio.open, "return shop control")
+	radio.toggle()
+	check(radio.shuffled and radio.offers == second, "reopening keeps roll")
+	var price = RunData.get_player_gold(0)
+	var selected = radio.offers[0]
+	radio.switches[0].emit_signal("pressed")
+	radio.choose(0)
+	yield(get_tree().create_timer(0.45), "timeout")
+	check(RunData.get_player_gold(0) == price and not radio.open, "free reward")
+	check(radio.pending == 0 and db.inventory(0).chips == [selected], "one exact pick")
+	snapshot("after")
+	print("RADIO CHOSEN ", selected)
+	var audit = true
+	for wave in range(1, 130):
+		var n = db.available(wave, [])
+		audit = audit and n >= 1 and n <= 24
+		var used = []
+		for i in n:
+			used.append(1)
+		audit = audit and db.available(wave, used) == 0
+	check(audit, "thresholds and deck exhaustion")
+	finish()
+
+
+func test_rejoin():
+	if not ProgressData.saved_run_state.has_run_state:
+		check(false, "missing saved shop")
+		finish()
+		return
+	RunData.continue_current_run_in_shop()
+	var shop = add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.65), "timeout")
+	var radio = shop.get_node_or_null("FieldKitRadio")
+	var state = db.inventory(0)
+	print("RADIO RELOADED ", state)
+	check(state.role == "arc" and state.signals.arc == 1, "resumed character and one chip")
+	check(not radio.open and radio.pending == 0, "no second draft after reloading")
+	var layers = RunData.get_player_appearances(0)
+	check(layers.size() == 2 and layers[0].sprite != null and layers[1].sprite != null, "outfit textures still loaded")
+	radio.toggle()
+	check(radio.open and radio.page == "book", "view collection from shop")
+	radio.close()
+	finish()
+
+
+func test_field():
+	setup("arc")
+	RunData.add_gold(280,0)
+	var shop = add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.45), "timeout")
+	var radio = shop.get_node("FieldKitRadio")
+	radio.choose(0)
+	shop._get_go_button(0).emit_signal("pressed")
+	yield(get_tree().create_timer(3.85), "timeout")
+	var world = get_tree().current_scene
+	var actor = world.get_node_or_null("FieldKitPilot0")
+	print("RADIO world=",world.filename, " players=", world._players.size())
+	check(actor != null and RunData.wave_in_progress and RunData.current_wave == 2, "shop to battle with actor")
+	if actor == null:
+		finish()
+		return
+	print("ARENA start ",actor.seconds, " enemies=",actor.spawner.get_all_enemies().size(), " skill=",actor.skill)
+	var success = false
+	for i in 35:
+		if actor.ready_in <= 0 and actor._target(actor.pilot.global_position,710) != null:
+			var input = InputEventKey.new()
+			input.scancode = KEY_Q
+			input.pressed = true
+			Input.parse_input_event(input)
+			yield(get_tree().create_timer(0.07), "timeout")
+			success = actor.totals.skills > 0
+			if success:
+				break
+		yield(get_tree().create_timer(0.1), "timeout")
+	snapshot("thunder")
+	check(success and actor.totals.damage > 0 and actor.hit_count > 0, "Q dealt damage")
+	check(not actor.use_skill(), "cooldown blocks repeat")
+	var pos = actor.pilot.global_position
+	var training = spawn_near(actor, 305, 0.1, 450)
+	var hp = training.current_stats.health
+	for i in 72:
+		actor.pilot.global_position = pos + Vector2.RIGHT.rotated(i*0.065)*142
+		yield(get_tree(), "physics_frame")
+	yield(get_tree().create_timer(0.3), "timeout")
+	check(actor.totals.events.get("arc",0) >= 1 and training.current_stats.health < hp, "movement-based chain proc")
+	print("ARENA ",actor.totals)
+	snapshot("field")
+	finish()
+
+
+func spawn_near(actor, radius, direction, durability = 600):
+	var unit = load("res://entities/units/enemies/crash_zone/basic/baby_alien/baby_alien.tscn")
+	var spot = actor.pilot.global_position+Vector2.RIGHT.rotated(direction)*radius
+	var args = EntitySpawner.SpawnEntityArgs.new(spot, EntityType.ENEMY)
+	var foe = actor.spawner.spawn_entity(unit, args)
+	foe.current_stats.health = durability
+	foe.max_stats.health = durability
+	return foe
+
+
+func test_market():
+	setup("vanilla")
+	RunData.current_wave = 18
+	seed(48326)
+	var names = {}
+	var contaminated = false
+	for draw in 3000:
+		var arg = ItemServiceGetShopItemsArgs.new([[],[],[],[]],0)
+		for slot in ItemService.get_player_shop_items(18,0,arg):
+			var id = slot[0].my_id
+			if id.begins_with("item_fieldkit_module_"):
+				contaminated = true
+			elif id.begins_with("item_fieldkit_") or id.begins_with("item_spudlab_"):
+				names[id] = true
+		if names.size() == 17:
+			print("RADIO market complete after ",draw+1," shops")
+			break
+	check(names.size()==17 and not contaminated,"all 17 natural, no private modules on sale")
+	print("RADIO MARKET ",names.keys())
+	var gear = []
+	for key in db.entries:
+		if db.entries[key].kind=="good":
+			gear.append(key)
+	for group in 3:
+		setup("vanilla")
+		RunData.add_gold(1500,0)
+		for j in 4:
+			RunData.forced_shop_items.append([db.objects[gear[group*4+j]],1])
+		var shop = add_scene(RunData.get_shop_scene_path())
+		yield(get_tree().create_timer(0.5),"timeout")
+		var ui = shop.get_node("FieldKitRadio")
+		check(not ui.open,"no forced draft for base character")
+		var slots = shop._get_shop_items_container(0)
+		snapshot("market"+str(group))
+		for j in 4:
+			var card = slots.get_shop_item_node(j)
+			var key = gear[group*4+j]
+			var before = RunData.get_player_gold(0)
+			var price = card.value
+			card._button.emit_signal("pressed")
+			yield(get_tree().create_timer(0.16),"timeout")
+			check(db.inventory(0).gear.get(key,0)==1 and price>0 and RunData.get_player_gold(0)==before-price,"paid for "+key)
+		if group == 2:
+			ui.toggle()
+			check(ui.open and ui.offers.size()==3,"vanilla can opt in")
+			ui.choose(1)
+			check(db.inventory(0).chips.size()==1 and not ui.open,"vanilla has first active")
+		get_tree().current_scene = self
+		shop.queue_free()
+		yield(get_tree(),"idle_frame")
+		yield(get_tree(),"idle_frame")
+	setup("vanilla")
+	var empty = db.inventory(0)
+	check(empty.role.empty() and empty.gear.empty() and empty.chips.empty(),"new run starts empty")
+	finish()
+
+
+func test_arena():
+	var roles = db.lane_ids.duplicate()
+	var target = OS.get_environment("FIELDKIT_HERO")
+	if not target.empty():
+		roles = [target]
+	for role in roles:
+		setup(role, 0)
+		RunData.current_wave = 3
+		seed(20261228)
+		print("ARENA loading ",role)
+		RunData.add_stat(Keys.stat_max_hp_hash, 60, 0)
+		var bridge = Node.new()
+		get_tree().root.add_child(bridge)
+		get_tree().current_scene = bridge
+		get_tree().change_scene(MenuData.game_scene)
+		yield(get_tree().create_timer(0.48),"timeout")
+		var level = get_tree().current_scene
+		var a = level.get_node_or_null("FieldKitPilot0")
+		if a == null:
+			check(false,role + " mounted")
+			finish()
+			return
+		var initial = a.pilot.global_position
+		a.pilot.current_stats.health = max(2,a.pilot.max_stats.health-5)
+		for n in 8:
+			spawn_near(a, 245 if role != "guard" else 184, PI/4*n)
+		if role == "guard":
+			for n in 6:
+				var victim = spawn_near(a, 149, PI/3.0*n, 1)
+				victim.take_damage(20, TakeDamageArgs.new(0))
+			yield(get_tree().create_timer(0.18),"timeout")
+			snapshot(role+"_pulse")
+		if role == "arc":
+			for i in 60:
+				a.pilot.global_position = initial + Vector2.RIGHT.rotated(i*0.105)*86
+				yield(get_tree(), "physics_frame")
+		if role == "bloom":
+			yield(get_tree().create_timer(1.7),"timeout")
+			snapshot("sprout")
+		if role == "fuse":
+			yield(get_tree().create_timer(0.8),"timeout")
+			snapshot("firework")
+		if role == "mark":
+			yield(get_tree().create_timer(0.55),"timeout")
+			snapshot("bounty")
+			if a._alive(a.bounty):
+				a.bounty.take_damage(800,TakeDamageArgs.new(0))
+		if role == "rig":
+			yield(get_tree().create_timer(0.57),"timeout")
+			snapshot("sentry")
+		for frame in 230:
+			if a.seconds >= 2.92:
+				break
+			yield(get_tree(), "physics_frame")
+		print("ARENA before active ",role," t=",a.seconds," hp=",a.pilot.current_stats.health, " paused=",get_tree().paused)
+		var before = a.totals.damage
+		var spell = a.use_skill()
+		check(spell and a.totals.skills == 1, role + " active")
+		if role == "rig":
+			a.pilot.global_position += Vector2(48,0)
+		yield(get_tree().create_timer(0.085),"timeout")
+		snapshot(role+"_skill")
+		if role == "fuse":
+			yield(get_tree().create_timer(0.68),"timeout")
+			snapshot("finale")
+		yield(get_tree().create_timer(0.4),"timeout")
+		print("ARENA ",role, " passive damage ",before," total ",a.totals)
+		check(a.totals.events.get(role,0) > 0, role+" passive")
+		check(a.hit_count > 0 and a.totals.damage > before, role+" skill damage")
+		if role in ["guard","bloom"]:
+			check(a.totals.healing > 0,role+" heals")
+		if role == "mark":
+			check(a.totals.materials == 3, "bounty paid")
+		get_tree().paused = true
+		yield(get_tree(),"idle_frame")
+		yield(get_tree(),"idle_frame")
+		level.free()
+		get_tree().current_scene = self
+		get_tree().paused = false
+		yield(get_tree(), "idle_frame")
+		yield(get_tree(), "idle_frame")
+		check(not is_instance_valid(a),role+" scene cleanup")
+	finish()
+
+
+func show_briefing(interactive):
+	var launch = load("res://lab/briefing.gd").new()
+	launch.configure(db,interactive)
+	add_child(launch)
+	return launch
+
+
+func test_radio():
+	show_briefing(true)
+
+
+func test_check_radio():
+	var launch = show_briefing(false)
+	yield(get_tree().create_timer(0.7),"timeout")
+	snapshot("welcome")
+	var ok = true
+	for idx in 6:
+		launch.buttons[idx].emit_signal("pressed")
+		for n in 6:
+			ok = ok and launch.chosen == db.objects[db.lane_ids[idx]].starting_weapons[n]
+			launch.weapon(1)
+		for item in launch.presets[db.lane_ids[idx]]:
+			ok = ok and (db.objects.has(item) or ItemService.get_element_safe(ItemService.items, "item_spudlab_"+item)!=null)
+		yield(get_tree(),"idle_frame")
+	check(ok,"all 36 weapon choices and six equipment presets")
+	launch.choose(5)
+	yield(get_tree().create_timer(0.25),"timeout")
+	snapshot("firestarter")
+	launch.trial.emit_signal("pressed")
+	yield(get_tree().create_timer(0.65),"timeout")
+	var shop = get_tree().current_scene
+	var radio = shop.get_node_or_null("FieldKitRadio")
+	check(radio!=null and radio.open and db.inventory(0).role=="fuse","demo opens matching radio")
+	check(RunData.get_player_gold(0)==330,"trial wallet")
+	snapshot("fire_radio")
+	radio.choose(0)
+	yield(get_tree().create_timer(0.3),"timeout")
+	snapshot("fire_shop")
+	check(shop.get_player_shop_items(0).size()==4,"four curated shop items")
+	shop._get_go_button(0).emit_signal("pressed")
+	yield(get_tree().create_timer(1.6),"timeout")
+	var a = get_tree().current_scene.get_node_or_null("FieldKitPilot0")
+	check(a != null and a.skill == "fuse" and RunData.wave_in_progress, "demo in battle")
+	snapshot("fire_demo")
+	finish()
+
+
+func test_route():
+	var launch = show_briefing(false)
+	launch.choose(2)
+	launch.weapon(2)
+	launch.fresh.emit_signal("pressed")
+	yield(get_tree().create_timer(1.55),"timeout")
+	var a = get_tree().current_scene.get_node_or_null("FieldKitPilot0")
+	check(a!=null and a.skill=="bloom" and RunData.current_wave==1, "first wave started")
+	check(RunData.get_player_gold(0)<100 and db.inventory(0).chips.empty(), "no test bonuses")
+	snapshot("fresh")
+	finish()
+
+
+func test_v1seed():
+	RunData.current_zone = 0
+	RunData.reset()
+	RunData.add_character(load("res://items/characters/well_rounded/well_rounded_data.tres"), 0)
+	RunData.add_weapon(load("res://weapons/ranged/smg/1/smg_data.tres"),0,true)
+	RunData.add_starting_items_and_weapons()
+	for key in ["glass_nursery","ember_match","medic_mitt","phase_prism","ballast_wrench"]:
+		var item = ItemService.get_element_safe(ItemService.items, "item_spudlab_"+key)
+		RunData.add_item(item,0)
+	RunData.add_gold(326,0)
+	RunData.current_wave = 4
+	add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.6),"timeout")
+	check(ProgressData.saved_run_state.has_run_state,"1.0.0 saved a real shop")
+	finish()
+
+
+func test_legacy():
+	if not ProgressData.saved_run_state.has_run_state:
+		check(false, "v1 fixture missing")
+		finish()
+		return
+	RunData.continue_current_run_in_shop()
+	var shop = add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.55),"timeout")
+	check(RunData.get_player_gold(0) == 356 and RunData.current_wave == 4,"old wallet and wave")
+	for key in ["glass_nursery","ember_match","medic_mitt","phase_prism","ballast_wrench"]:
+		var item = ItemService.get_element_safe(ItemService.items, "item_spudlab_"+key)
+		check(RunData.get_nb_item(item.my_id_hash,0)==1, "legacy "+key)
+	var smg = WeaponService.init_ranged_stats(load("res://weapons/ranged/smg/1/smg_stats.tres"),0)
+	check(smg.piercing==1 and abs(smg.burning_data.chance-0.2)<0.001,"legacy weapon effects")
+	check(not shop.get_node("FieldKitRadio").open,"legacy save unchanged by default")
+	finish()
