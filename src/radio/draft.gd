@@ -88,7 +88,7 @@ func show_page(target):
 	refresh()
 	consumed = false
 	lang = db.language()
-	page = target if pending > 0 else "book"
+	page = "book" if target == "pick" and pending <= 0 else target
 	if page == "pick" and choice_number != bag.chips.size():
 		choice_number = bag.chips.size()
 		shuffled = false
@@ -221,6 +221,8 @@ func _input(event):
 		return
 	elif code == KEY_ESCAPE or joy == JOY_XBOX_B:
 		close()
+	elif code == KEY_C or joy == JOY_R:
+		show_page("book" if page == "links" else "links")
 	elif code == KEY_TAB or joy == JOY_XBOX_Y:
 		show_page("book" if page == "pick" else "pick")
 	elif code == KEY_R or joy == JOY_XBOX_X:
@@ -233,7 +235,7 @@ func _input(event):
 		choose(code - KEY_1)
 	elif page == "pick" and (code in [KEY_ENTER, KEY_SPACE] or joy == JOY_XBOX_A):
 		choose(selected)
-	elif page == "book" and code in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
+	elif page != "pick" and code in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
 		set_lane(code - KEY_1)
 	get_tree().set_input_as_handled()
 
@@ -241,7 +243,7 @@ func _input(event):
 func step(direction):
 	if page == "pick" and not offers.empty():
 		_select(posmod(selected + direction, offers.size()))
-	elif page == "book":
+	elif page != "pick":
 		set_lane(posmod(book_lane + direction, db.lane_ids.size()))
 
 
@@ -259,15 +261,19 @@ func redraw():
 	ui.text(screen, heading, 338, 101, 365, 78, 49)
 	var desc = db.say("第 %d 波    /    电台强化  %02d", "WAVE %d    /    SIGNAL %02d")
 	ui.text(screen, desc % [RunData.current_wave, bag.chips.size() + (1 if pending > 0 else 0)],
-		714, 106, 535, 74, 28, ui.MUTE)
-	var book = page == "book"
+		675, 106, 327, 74, 25, ui.MUTE)
+	var book = page != "pick"
+	var link_text = db.say("C   合频图谱", "C   Links") if page != "links" else db.say("C   流派手册", "C   Guide")
+	ui.button(screen,link_text, 1013,113,215,62,ui.GOLD).connect("pressed",self,"show_page",["links" if page != "links" else "book"])
 	if not book or pending > 0:
 		var to = db.say("Tab   返回选卡", "Tab   Draft") if book else db.say("Tab   流派手册", "Tab   Guide")
 		var flip = ui.button(screen, to, 1250, 113, 245, 62, ui.MINT)
 		flip.connect("pressed", self, "show_page", ["pick" if book else "book"])
 	var cancel = ui.button(screen, db.say("Esc   返回", "Esc   Close"), 1512, 113, 217, 62, ui.PAPER)
 	cancel.connect("pressed", self, "close")
-	if book:
+	if page == "links":
+		draw_links()
+	elif book:
 		draw_book()
 	else:
 		draw_pick()
@@ -330,12 +336,20 @@ func draw_card(i, x):
 
 
 func draw_book():
+	draw_tabs()
+	draw_guide()
+
+
+func draw_tabs():
 	for i in db.lane_ids.size():
 		var lane_id = db.lane_ids[i]
 		var count = bag.signals[lane_id]
 		var name_text = db.lane_names[lane_id][lang] + "   " + str(count) + " / 4"
 		var tab = ui.button(screen, name_text, 184 + i*261, 227, 246, 67, db.hues[lane_id], i == book_lane, 24)
 		tab.connect("pressed", self, "set_lane", [i])
+
+
+func draw_guide():
 	var lane = db.lane_ids[book_lane]
 	var row = db.entries[lane]
 	var c = db.hues[lane]
@@ -373,3 +387,36 @@ func draw_book():
 	var hint = db.say("同系两张获得被动，主系两张强化原有被动。战斗中 Q 施放，H 切换自动。", "Pairs unlock passives. Home pairs improve yours. Q to use, H for auto.")
 	ui.text(screen, hint, 188, 910, 1470, 77, 26, ui.MUTE)
 	ui.text(screen, db.say("1 – 6 切换", "1 – 6"), 1480, 911, 241, 76, 26, ui.MINT, 2)
+
+
+func draw_links():
+	draw_tabs()
+	var here = db.lane_ids[book_lane]
+	var unlocked = db.links_for(bag)
+	var color = db.hues[here]
+	var chart = ui.box(screen,184,321,438,576,ui.INK,color.darkened(0.4),2,22)
+	ui.pic(chart,db.objects[here].icon,119,8,200)
+	ui.text(chart,db.lane_names[here][lang],15,199,408,62,40,color,1)
+	var state = db.say("被动已启用","Passive online") if db.enabled(bag,here) else db.say("需要两张本系卡","Pair to activate")
+	ui.text(chart,state,15,266,408,45,26,ui.MINT if db.enabled(bag,here) else ui.MUTE,1)
+	ui.rect(chart,48,335,342,2,ui.LIFT)
+	ui.text(chart,db.say("已激活合频","Active links")+"   "+str(unlocked.size()),12,349,414,54,28,ui.GOLD,1)
+	var help = db.say("主系自带被动。任意两种被动同时生效，就能触发对应的合频效果。","Your home passive is innate. Each pair of active passives creates a link.")
+	ui.text(chart,help,34,411,370,134,25,ui.MUTE,1,true)
+	var i = 0
+	for key in db.links:
+		var pair = key.split("_")
+		if here != pair[0] and here != pair[1]:
+			continue
+		var other = pair[1] if here == pair[0] else pair[0]
+		var on = key in unlocked
+		var tile = ui.box(screen,647,321+117*i,1088,107,ui.LIFT if on else ui.INK,color if on else ui.LIFT,2,14)
+		ui.pic(tile,db.objects[other].icon,12,7,91)
+		var phrase = db.links[key]
+		ui.text(tile,db.lane_names[other][lang]+"    /    "+phrase[lang],118,8,664,39,27,db.hues[other])
+		ui.text(tile,phrase[2+lang],118,50,916,42,25,ui.PAPER)
+		var flag = db.say("已合频","Linked") if on else db.say("未合频","Offline")
+		ui.text(tile,flag,876,6,180,45,24,ui.MINT if on else ui.MUTE,2)
+		i += 1
+	ui.text(screen,db.say("两种被动组成 1 个合频，三种被动组成 3 个合频，效果可同时生效。","Two passives give one link. Three give three links. All can run at once."),188,911,1368,75,26,ui.MUTE)
+	ui.text(screen,db.say("1 – 6 切换","1 – 6"),1480,911,241,76,26,ui.MINT,2)

@@ -16,6 +16,7 @@ var skill = ""
 var counts = {}
 var modules = {}
 var abilities = {}
+var pairs = []
 var gear = {}
 var totals = {"damage":0, "healing":0, "materials":0, "skills":0, "kills":0, "events":{}}
 var seconds = 0.0
@@ -55,8 +56,9 @@ func configure(archive, scene, player_index, loadout):
 	for key in loadout.chips:
 		modules[key] = true
 	counts = loadout.signals
+	pairs = db.links_for(loadout)
 	for lane in db.lane_ids:
-		abilities[lane] = lane == role or counts[lane] >= 2
+		abilities[lane] = db.enabled(loadout, lane)
 	pilot = world._players[slot]
 	spawner = world._entity_spawner
 	last_pos = pilot.global_position
@@ -137,17 +139,27 @@ func _killed(enemy, args):
 		return
 	totals.kills += 1
 	var where = enemy.global_position
-	if abilities.mark and is_instance_valid(bounty) and bounty == enemy and bounty_ttl > 0.0:
+	var paid = abilities.mark and is_instance_valid(bounty) and bounty == enemy and bounty_ttl > 0.0
+	if paid:
 		_count("mark")
 		_pay(5 if _master("mark") else 3)
 		_flash(where, 95, db.hues.mark)
 		bounty = null
 		next_bounty = seconds + (0.95 if _master("mark") else 1.6)
-	if abilities.guard and where.distance_squared_to(pilot.global_position) <= 57600.0:
-		punch_meter += 1
+		if "bloom_mark" in pairs:
+			_plant(where, "bloom_mark")
+		if "mark_fuse" in pairs:
+			_count("mark_fuse")
+			_burst(where, 198.0, "fuse", 1.2)
+		if "guard_mark" in pairs:
+			_count("guard_mark")
+			punch_meter += 3
+	if abilities.guard:
+		if where.distance_squared_to(pilot.global_position) <= 57600.0:
+			punch_meter += 1
 		if punch_meter >= (4 if _master("guard") else 6):
 			guard_ready = true
-			punch_meter = 0
+			punch_meter -= 4 if _master("guard") else 6
 	if modules.has("tips") and totals.kills % 12 == 0:
 		_count("tips")
 		_pay(2)
@@ -227,9 +239,8 @@ func _target(origin, radius, ignore = [], far = false):
 	return chosen
 
 
-func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false):
-	var start = pilot.global_position
-	var origin = start
+func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, start = null):
+	var origin = pilot.global_position if start == null else start
 	var targets = []
 	var power = _power(lane)*scale
 	for i in n:
@@ -275,6 +286,10 @@ func _reap(i):
 	_heal(3 if _master("bloom") else 2)
 	_burst(sprout.pos, 220.0, "bloom", 1.0)
 	_count("harvest")
+	if "arc_bloom" in pairs:
+		_strike("arc_bloom", "arc", 3, 480.0, 0.9, true, false, sprout.pos)
+	if "bloom_fuse" in pairs:
+		_drop(sprout.pos, 0.6, 0.9, "bloom_fuse")
 
 
 func _drop(center, duration, multiplier, source):
@@ -291,6 +306,14 @@ func _detonate(i):
 	shells.remove(i)
 	_burst(bomb.pos, bomb.r, "fuse", bomb.power)
 	_count("detonation")
+	if "arc_fuse" in pairs and totals.events.detonation % 2 == 0:
+		_strike("arc_fuse", "arc", 2, 490.0, 0.9, true, false, bomb.pos)
+
+
+func _snipe_bounty(lane, link):
+	_count(link)
+	_line(pilot.global_position + Vector2.UP*30, bounty.global_position, lane)
+	_damage(bounty, _power(lane))
 
 
 func _mark(delta):
@@ -304,6 +327,8 @@ func _mark(delta):
 		if is_instance_valid(bounty):
 			bounty_ttl = 4.0
 			_count("lock")
+			if "arc_mark" in pairs:
+				_snipe_bounty("arc", "arc_mark")
 		else:
 			next_bounty = seconds + 0.2
 
@@ -428,9 +453,15 @@ func _physics_process(delta):
 	if abilities.rig or heat > 0.0:
 		visible_counter = held >= (0.4 if _master("rig") else 0.9) or heat > 0.0
 		if visible_counter and _timer("rig", 0.36 if heat > 0.0 else 0.84, 0.0):
-			_strike("rig", "rig", 3 if _master("rig") else 2, 550.0)
-		if not abilities.rig and heat <= 0.0:
-			visible_counter = false
+			var fired = _strike("rig", "rig", 3 if _master("rig") else 2, 550.0)
+			if fired > 0 and "rig_fuse" in pairs and totals.events.rig % 3 == 0:
+				var far = _target(center, 750.0, [], true)
+				if far != null:
+					_drop(far.global_position, 0.55, 1.0, "rig_fuse")
+		if visible_counter and "arc_rig" in pairs and _timer("arc_rig", 2.2, 1.0):
+			_strike("arc_rig", "arc", 2, 510, 0.85, true)
+		if visible_counter and "rig_mark" in pairs and _alive(bounty) and _timer("rig_mark", 1.5, 0.9):
+			_snipe_bounty("rig", "rig_mark")
 	else:
 		visible_counter = false
 	if modules.has("drone") and _timer("drone", 3.0):
@@ -451,6 +482,9 @@ func _physics_process(delta):
 		var sprout = growth[i]
 		if seconds >= sprout.expires:
 			growth.remove(i)
+		elif seconds >= sprout.ready and visible_counter and "rig_bloom" in pairs:
+			_count("rig_bloom")
+			_reap(i)
 		elif seconds >= sprout.ready and center.distance_squared_to(sprout.pos) < 9216:
 			_reap(i)
 	if guard_ready:
@@ -458,6 +492,17 @@ func _physics_process(delta):
 		_count("guard")
 		_burst(center, 265.0 if _master("guard") else 210.0, "guard", 1.0)
 		_heal(1)
+		if "arc_guard" in pairs:
+			_strike("arc_guard", "arc", 3, 430, 0.9, true)
+		if "rig_guard" in pairs:
+			_count("rig_guard")
+			heat = max(heat, 2.0)
+			clocks.rig = seconds
+		if "bloom_guard" in pairs:
+			_plant(center, "bloom_guard")
+		if "guard_fuse" in pairs:
+			for dir in [-1, 1]:
+				_drop(center + Vector2(170*dir, 0), 0.85, 0.7, "guard_fuse")
 	if modules.has("salvo") and _timer("salvo", 4.0):
 		_strike("salvo", "mark", 1, 790.0, 1.3, false, true)
 	if abilities.fuse and _timer("fuse", 2.6, 0.5):

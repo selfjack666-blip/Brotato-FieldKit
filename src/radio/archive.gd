@@ -8,6 +8,7 @@ var identities = {}
 var lane_ids = []
 var hues = {}
 var lane_names = {}
+var links = {}
 var thresholds = []
 var words = {}
 var auto_cast = false
@@ -17,6 +18,7 @@ var panel_script
 var draft_script
 var battle_script
 var telemetry_script
+var character_info
 
 
 func install(folder):
@@ -28,6 +30,7 @@ func install(folder):
 	var spec = parse_json(file.get_as_text())
 	file.close()
 	lane_ids = spec.lanes
+	links = spec.links
 	for wave in spec.waves:
 		thresholds.append(int(wave))
 	for i in lane_ids.size():
@@ -43,6 +46,7 @@ func install(folder):
 
 
 func _ready():
+	set_process(false)
 	add_to_group("fieldkit_radio")
 	call_deferred("_translate")
 	get_tree().connect("node_added", self, "_entered")
@@ -54,6 +58,27 @@ func _entered(node):
 		return
 	if node.filename == "res://ui/menus/shop/shop.tscn" or node.filename == "res://main.tscn":
 		call_deferred("_mount", node)
+	elif node.filename == "res://ui/menus/run/character_selection.tscn":
+		call_deferred("_watch_roster", node)
+
+
+func _watch_roster(scene):
+	if is_instance_valid(scene) and scene.is_inside_tree():
+		character_info = scene.get("_info_panel")
+		set_process(is_instance_valid(character_info))
+
+
+func _process(_delta):
+	# On a clean profile this build prints the literal NOT_SET above an
+	# unplayed mod character's record. Leave all actual records untouched.
+	if not is_instance_valid(character_info) or not character_info.is_inside_tree():
+		set_process(false)
+		return
+	if not character_info.is_visible_in_tree():
+		return
+	var lane = identities.get(character_info.character_currently_displayed, "")
+	if lane in lane_ids and character_info._max_diff_title.text == "NOT_SET":
+		character_info._max_diff_title.text = say("荒野电台 · ", "Radio / ") + lane_names[lane][language()]
 
 
 func _mount(scene):
@@ -224,3 +249,16 @@ func available(wave, owned):
 	if wave >= 21:
 		count += 1 + int((wave - 21) / 5.0)
 	return max(0, min(count, 24) - owned.size())
+
+
+func enabled(bag, lane):
+	return bag.role == lane or bag.signals[lane] >= 2
+
+
+func links_for(bag):
+	var result = []
+	for pair in links:
+		var lanes = pair.split("_")
+		if enabled(bag, lanes[0]) and enabled(bag, lanes[1]):
+			result.append(pair)
+	return result

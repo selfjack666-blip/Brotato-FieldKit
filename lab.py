@@ -11,7 +11,8 @@ LOCAL = ROOT.parent / "Brotato-Modding" / "local"
 PROJECT = LOCAL / "project"
 EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
 AUTOMATED = ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
-             "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field")
+             "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
+             "native", "handoff", "repeat")
 V1 = LOCAL / "fieldkit"
 
 
@@ -70,10 +71,11 @@ def run(mode, project, package):
         if not automated:
             return
         try:
-            until = time.monotonic() + 270
+            timeout = 900 if mode in ("expedition", "stress") else 270
+            until = time.monotonic() + timeout
             while proc.poll() is None:
                 if time.monotonic() > until:
-                    raise subprocess.TimeoutExpired(args, 270)
+                    raise subprocess.TimeoutExpired(args, timeout)
                 time.sleep(0.35)
                 if b"SCRIPT ERROR" in log.read_bytes():
                     try:

@@ -27,6 +27,25 @@ STATS = {
 }
 PERCENT = {"speed", "attack", "damage", "dodge", "leech", "crit"}
 
+# The keys follow LANES order. A build can activate several distinct pairs.
+LINKS = {
+    "arc_rig": ("静电炮台", "Tesla Turret", "架炮时每 2.2 秒额外连击 2 个敌人", "Chain to 2 foes every 2.2s while deployed"),
+    "arc_bloom": ("闪芽", "Flash Bud", "收割时从幼苗处放出 3 段闪电", "Harvesting releases a 3-target chain"),
+    "arc_guard": ("雷拳", "Thunder Fist", "连击冲击波额外触发 3 段闪电", "Combo pulses add 3 lightning hits"),
+    "arc_mark": ("锁定放电", "Live Wire", "每次锁定新悬赏目标时电击它", "Zap newly marked enemies"),
+    "arc_fuse": ("雷管", "Blasting Cap", "每 2 枚烟花炸开时再电击 2 个敌人", "Every other detonation zaps 2 enemies"),
+    "rig_bloom": ("自动温室", "Autofarm", "架炮时自动收割全场成熟的幼苗", "Harvest all ripe sprouts while deployed"),
+    "rig_guard": ("铁拳过载", "Iron Rush", "连击冲击波让双管炮移动开火 2 秒", "Combo pulses allow 2s of mobile fire"),
+    "rig_mark": ("火控雷达", "Fire Control", "架炮时每 1.5 秒额外射击悬赏目标", "Sentries fire at the bounty every 1.5s"),
+    "rig_fuse": ("迫击炮", "Mortar", "炮台每 3 轮齐射向远处敌人投弹", "Every third volley lobs a distant bomb"),
+    "bloom_guard": ("回春拳", "Rebound", "连击冲击波在脚下播种一株幼苗", "Combo pulses plant a sprout"),
+    "bloom_mark": ("赏金果", "Prize Fruit", "击杀悬赏目标后在原地播种", "Bounty kills plant a sprout at the target"),
+    "bloom_fuse": ("爆裂花粉", "Blast Pollen", "收割时留下一枚 0.6 秒引信的烟花", "Harvesting leaves a 0.6s firework"),
+    "guard_mark": ("格斗委托", "Prizefight", "悬赏击杀额外计入 3 次近身击杀", "Each bounty adds 3 combo points"),
+    "guard_fuse": ("拳套引线", "Fire Gloves", "连击冲击波在左右各点燃一枚烟花", "Combo pulses launch 2 side fireworks"),
+    "mark_fuse": ("高危悬赏", "Hot Target", "悬赏目标被击杀时在原地爆炸", "Bounty kills trigger an explosion"),
+}
+
 
 def hero(key, zh, en, skill, active, command, stats, weapons, tags, mastery):
     return dict(key=key, lane=key, name=[zh, en], skill=skill, active=active, command=command,
@@ -177,4 +196,5 @@ def catalog():
                 entry["stats"] = {"stat_" + STATS[k][0]: n for k, n in source["stats"].items()}
                 entries.append(entry)
     assert len({d["key"] for d in entries}) == len(entries) == 42
-    return dict(lanes=LANES, colors=COLORS, titles=TITLES, entries=entries, waves=[1, 4, 8, 12, 16])
+    assert list(LINKS) == [a + "_" + b for i, a in enumerate(LANES) for b in LANES[i+1:]]
+    return dict(lanes=LANES, colors=COLORS, titles=TITLES, entries=entries, links=LINKS, waves=[1, 4, 8, 12, 16])

@@ -465,6 +465,90 @@ func test_route():
 	finish()
 
 
+func press(code):
+	var event = InputEventKey.new()
+	event.pressed = true
+	event.scancode = code
+	Input.parse_input_event(event)
+	var released = event.duplicate()
+	released.pressed = false
+	Input.parse_input_event(released)
+
+
+func test_visual():
+	setup("rig")
+	RunData.current_wave = 12
+	for key in ["dew","orchard","kindle","flare"]:
+		RunData.add_item(db.objects[key],0)
+	var shop = add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.7),"timeout")
+	var r = shop.get_node("FieldKitRadio")
+	check(not r.open and r.pending==0,"no excess draft")
+	press(KEY_V)
+	yield(get_tree().create_timer(0.18),"timeout")
+	check(r.open and r.page=="book","V opens collection")
+	snapshot("guide")
+	press(KEY_C)
+	yield(get_tree().create_timer(0.22),"timeout")
+	check(r.page=="links","C opens link list")
+	snapshot("links")
+	press(KEY_3)
+	yield(get_tree().create_timer(0.15),"timeout")
+	check(r.book_lane==2,"number hotkeys switch tabs")
+	snapshot("garden")
+	press(KEY_ESCAPE)
+	yield(get_tree().create_timer(0.2),"timeout")
+	check(not r.open and not get_tree().paused,"Esc returns to same shop")
+	TranslationServer.set_locale("en")
+	ProgressData.settings.language="en"
+	RunData.current_wave = 16
+	r.refresh()
+	press(KEY_V)
+	yield(get_tree().create_timer(0.3),"timeout")
+	check(r.page=="pick" and r.pending==1,"next choice")
+	snapshot("english")
+	press(KEY_TAB)
+	yield(get_tree().create_timer(0.2),"timeout")
+	snapshot("english_guide")
+	press(KEY_C)
+	yield(get_tree().create_timer(0.18),"timeout")
+	snapshot("english_pair")
+	press(KEY_TAB)
+	yield(get_tree().create_timer(0.1),"timeout")
+	var old = r.offers.duplicate()
+	press(KEY_R)
+	yield(get_tree().create_timer(0.2),"timeout")
+	check(r.shuffled and old != r.offers,"R changes offers")
+	press(KEY_RIGHT)
+	yield(get_tree().create_timer(0.1),"timeout")
+	check(r.selected==1,"keyboard focus")
+	var choice = r.offers[1]
+	press(KEY_ENTER)
+	yield(get_tree().create_timer(0.3),"timeout")
+	check(not r.open and db.inventory(0).chips.has(choice), "return confirms selected module")
+	check(RunData.current_wave==16 and not RunData.wave_in_progress,"no event leaked to shop")
+	var works = true
+	# Use the real draft logic in 1000 seeded late-game and early-game combinations.
+	var deck = []
+	for key in db.entries:
+		if db.entries[key].kind == "chip":
+			deck.append(key)
+	for i in 1000:
+		r.roll_seed = i*993
+		for owned in [0,1,6,15,18,19,20,21,22,23]:
+			r.bag.chips = deck.slice(0,owned-1) if owned>0 else []
+			var offers = r.deal(false,[])
+			var next = r.deal(true,offers)
+			works = works and offers.size()==min(3,24-owned)
+			works = works and next.size()==min(3,24-owned-offers.size())
+			var unique = {}
+			for key in offers+next:
+				works = works and not unique.has(key) and not key in r.bag.chips
+				unique[key]=true
+	check(works,"10,000 seeded offer/refresh pairs")
+	finish()
+
+
 func test_v1seed():
 	RunData.current_zone = 0
 	RunData.reset()
@@ -497,4 +581,346 @@ func test_legacy():
 	var smg = WeaponService.init_ranged_stats(load("res://weapons/ranged/smg/1/smg_stats.tres"),0)
 	check(smg.piercing==1 and abs(smg.burning_data.chance-0.2)<0.001,"legacy weapon effects")
 	check(not shop.get_node("FieldKitRadio").open,"legacy save unchanged by default")
+	finish()
+
+
+func test_showcase():
+	# First verify all 15 links are reachable with one character and two picks.
+	var seen = []
+	for lane in db.lane_ids:
+		for other in db.lane_ids:
+			if lane == other:
+				continue
+			setup(lane)
+			var taken = 0
+			for key in db.entries:
+				if db.entries[key].kind=="chip" and db.entries[key].lane==other and taken < 2:
+					RunData.add_item(db.objects[key],0)
+					taken += 1
+			var enabled = db.links_for(db.inventory(0))
+			check(enabled.size()==1, "pair " + lane + " / " + other)
+			if not enabled.empty() and not enabled[0] in seen:
+				seen.append(enabled[0])
+	check(seen.size()==15, "all links reachable")
+	setup("arc")
+	RunData.add_stat(Keys.stat_max_hp_hash, 280, 0)
+	var stat_totals = {}
+	for key in db.entries:
+		var row = db.entries[key]
+		if row.kind != "hero":
+			for stat in row.stats:
+				var stat_id = Keys.generate_hash(stat)
+				if not stat_totals.has(stat):
+					stat_totals[stat] = RunData.get_player_effect(stat_id,0)
+				stat_totals[stat] += int(row.stats[stat])
+			RunData.add_item(db.objects[key], 0)
+	for stat in stat_totals:
+		check(RunData.get_player_effect(Keys.generate_hash(stat),0)==stat_totals[stat], "stacked " + stat)
+	RunData.current_wave = 6
+	var bridge = Node.new()
+	get_tree().root.add_child(bridge)
+	get_tree().current_scene = bridge
+	get_tree().change_scene(MenuData.game_scene)
+	yield(get_tree().create_timer(0.4), "timeout")
+	var world = get_tree().current_scene
+	var a = world.get_node("FieldKitPilot0")
+	check(a.pairs.size()==15 and a._master("arc"),"six active branches and mastery")
+	a.pilot.current_stats.health = 90
+	var center = a.pilot.global_position
+	for n in 12:
+		spawn_near(a, 310, PI/6*n, 4200)
+	var hurt = TakeDamageArgs.new(-1)
+	hurt.armor_applied = false
+	hurt.dodgeable = false
+	a.pilot.take_damage(1, hurt)
+	yield(get_tree().create_timer(1.2), "timeout")
+	if a._alive(a.bounty):
+		a.bounty.take_damage(8000,TakeDamageArgs.new(0))
+	for n in 20:
+		var victim = spawn_near(a, 150, PI/10*n, 1)
+		victim.take_damage(500, TakeDamageArgs.new(0))
+	yield(get_tree().create_timer(0.3),"timeout")
+	check(a.ready_in==0, "hand dynamo uses stationary time")
+	check(a.use_skill(),"cross-branch skill")
+	for t in 105:
+		a.pilot.global_position = center + Vector2.RIGHT.rotated(0.064*t)*116
+		yield(get_tree(),"physics_frame")
+	yield(get_tree().create_timer(4.15),"timeout")
+	var event_names = a.totals.events.keys()
+	print("ARENA COMBO ", a.totals)
+	for key in db.links:
+		check(key in event_names, "link trigger "+key)
+	for key in db.entries:
+		var row = db.entries[key]
+		if row.kind=="hero" or row.detail[0].empty() or key=="winch":
+			continue
+		check(key in event_names,"module/gear trigger "+key)
+	check(a.totals.healing>0 and a.totals.materials>=8 and a.totals.damage>0,"healing, bounties and damage")
+	check(a.totals.kills>=20,"credit for real enemy deaths")
+	check(a.shells.size()<=32 and a.growth.size()<=8 and a.effects.size()<=70, "bounded effects")
+	snapshot("mixed")
+	finish()
+
+
+func test_expedition():
+	expedition(false)
+
+
+func test_stress():
+	expedition(true)
+
+
+func expedition(boost):
+	# Let every in-game wave clock run down. No timer edits or developer
+	# buttons. Bonus HP in the separate stress mode ensures we see late waves.
+	Engine.time_scale = 3.4
+	Engine.iterations_per_second = 120
+	seed(942)
+	var launch = show_briefing(false)
+	launch.choose(1 if boost else 0)
+	if not boost:
+		launch.weapon(3)
+	launch.fresh.emit_signal("pressed")
+	if boost:
+		RunData.add_stat(Keys.stat_max_hp_hash, 2200, 0)
+		RunData.add_stat(Keys.stat_armor_hash, 120, 0)
+		RunData.add_stat(Keys.stat_engineering_hash, 16, 0)
+	db.auto_cast = true
+	var last_id = -1
+	var shop_count = 0
+	var wave_count = 0
+	var rewards = 0
+	var choices = []
+	var started_at = OS.get_ticks_msec()
+	var arrived_at = started_at
+	var entering = 0
+	for pass_id in 8500:
+		yield(get_tree().create_timer(0.32),"timeout")
+		var scene = get_tree().current_scene
+		if not is_instance_valid(scene) or scene.is_queued_for_deletion():
+			continue
+		var new_scene = scene.get_instance_id()!=last_id
+		if new_scene:
+			last_id = scene.get_instance_id()
+			arrived_at = OS.get_ticks_msec()
+			entering = 0
+			print("RADIO RUN ",mode," wave=",RunData.current_wave," scene=",scene.filename," materials=",RunData.get_player_gold(0)," deck=",db.inventory(0).chips)
+		entering += 1
+		if OS.get_ticks_msec()-arrived_at>100000:
+			print("RADIO STUCK ",scene.filename," wave=",RunData.current_wave)
+			snapshot("stuck")
+			check(false,"transition timeout")
+			break
+		if scene.filename == MenuData.game_scene:
+			if scene._retry_wave.is_visible_in_tree():
+				steer(Vector2.ZERO)
+				snapshot("retry")
+				scene._retry_wave._on_CancelButton_pressed()
+				continue
+			var actor = scene.get_node_or_null("FieldKitPilot0")
+			if entering == 2:
+				wave_count += 1
+				check(actor!=null and actor.role==("rig" if boost else "arc"), "player recreated at wave "+str(wave_count))
+				if actor!=null:
+					print("RADIO TACTICS ",actor.pairs, " hp=",actor.pilot.max_stats.health)
+			if not is_instance_valid(actor):
+				continue
+			if not boost:
+				if RunData.wave_in_progress and not actor.settled and not actor.pilot.dead:
+					navigate(actor)
+				else:
+					steer(Vector2.ZERO)
+			if entering == 21 and RunData.current_wave in [1,5,9,13,17,20]:
+				snapshot("wave"+str(RunData.current_wave))
+			if scene._upgrades_ui.visible:
+				var p = scene._upgrades_ui._player_container1
+				if not p._button_pressed and p._take_button.is_visible_in_tree():
+					p._discard_button.emit_signal("pressed")
+					rewards += 1
+				elif not p._button_pressed and p._upgrade_ui_1.button.is_visible_in_tree():
+					var best = p._upgrade_ui_1
+					var best_score = -1
+					for option in p._get_upgrade_uis():
+						if not option.button.is_visible_in_tree():
+							continue
+						var score = rate(option.upgrade_data)
+						if score > best_score:
+							best = option
+							best_score = score
+					best.button.emit_signal("pressed")
+					rewards += 1
+		elif scene.filename == RunData.get_shop_scene_path():
+			steer(Vector2.ZERO)
+			if entering != 3:
+				continue
+			shop_count += 1
+			var radio = scene.get_node("FieldKitRadio")
+			var eligible = RunData.current_wave in [1,4,8,12,16]
+			check(radio.open==eligible,"correct wave for radio "+str(RunData.current_wave))
+			if radio.open:
+				var goal = "bloom" if radio.bag.signals.bloom<2 else ("fuse" if radio.bag.signals.fuse<2 else "rig")
+				if not boost:
+					goal = "arc" if radio.bag.signals.arc<2 else ("mark" if radio.bag.signals.mark<2 else "guard")
+				var offer = -1
+				for attempts in 2:
+					for i in radio.offers.size():
+						if db.entries[radio.offers[i]].lane == goal:
+							offer = i
+							break
+					if offer<0 and attempts==0:
+						radio.reroll()
+				if offer < 0:
+					offer = 0
+				choices.append(radio.offers[offer])
+				radio.choose(offer)
+				yield(get_tree().create_timer(0.5),"timeout")
+			check(db.inventory(0).chips==choices, "no lost or doubled choices")
+			var shelf = scene._get_shop_items_container(0)
+			var moves = []
+			for j in 4:
+				var card = shelf.get_shop_item_node(j)
+				if not is_instance_valid(card) or card.item_data==null:
+					continue
+				var priority = rate(card.item_data)
+				if card.item_data is WeaponData:
+					priority += 70
+					if "wrench" in card.item_data.my_id or "screwdriver" in card.item_data.my_id or "smg" in card.item_data.my_id:
+						priority += 100
+				moves.append([priority,j])
+			for _idx in range(moves.size()):
+				var best = moves[0]
+				for m in moves:
+					if m[0]>best[0]:
+						best=m
+				moves.erase(best)
+				var card = shelf.get_shop_item_node(best[1])
+				if card.item_data == null or card.value>RunData.get_player_gold(0):
+					continue
+				if not (card.item_data is WeaponData) and best[0]<=0:
+					continue
+				if card.item_data is WeaponData and not RunData.can_take_weapon(card.item_data,0):
+					continue
+				card._button.emit_signal("pressed")
+				yield(get_tree().create_timer(0.3),"timeout")
+			yield(get_tree().create_timer(0.36),"timeout")
+			print("RADIO BOUGHT wave=",RunData.current_wave," gear=",RunData.get_player_items_ref(0).size()," weapons=",RunData.get_player_weapons_ref(0).size())
+			scene._get_go_button(0).emit_signal("pressed")
+		elif scene is BaseEndRun:
+			if entering<4:
+				continue
+			snapshot("result")
+			print("RADIO COMPLETED ",mode," waves=",wave_count," shops=",shop_count," rewards=",rewards," picks=",choices," elapsed_ms=",OS.get_ticks_msec()-started_at)
+			check(wave_count==20 and shop_count==19 and choices.size()==5 if boost else wave_count>=5,"campaign coverage")
+			finish()
+			return
+	check(false,"no end screen")
+	finish()
+
+
+func rate(item):
+	var score = 0
+	var priority = {"stat_engineering":16 if mode=="stress" else 0, "stat_elemental_damage":12, "stat_speed":5,"stat_armor":12,"stat_max_hp":8,"stat_hp_regeneration":7,
+		"stat_dodge":6,"stat_attack_speed":4,"stat_harvesting":4,"stat_lifesteal":4,"stat_melee_damage":3,
+		"stat_luck":2,"stat_percent_damage":6,"stat_range":1,"stat_crit_chance":1,"stat_ranged_damage":1}
+	for ef in item.effects:
+		score += priority.get(ef.key,0)*sign(ef.value)
+	return score
+
+
+func steer(axis):
+	for d in ["left","right","up","down"]:
+		Input.action_release("button_move_"+d)
+	if abs(axis.x)>0.38:
+		Input.action_press("button_move_right" if axis.x>0 else "button_move_left")
+	if abs(axis.y)>0.38:
+		Input.action_press("button_move_down" if axis.y>0 else "button_move_up")
+
+
+func navigate(actor):
+	# Lab-only movement through normal input actions, limited to this test.
+	var sum = Vector2.ZERO
+	var center = actor.pilot.global_position
+	var start = actor.spawner._zone_min_pos
+	var end = actor.spawner._zone_max_pos
+	var near = []
+	var coins = []
+	for enemy in actor.spawner.get_all_enemies():
+		if actor._alive(enemy) and center.distance_to(enemy.global_position)<385:
+			near.append(enemy.global_position)
+	for g in actor.world._active_golds:
+		if is_instance_valid(g) and center.distance_to(g.global_position)<650:
+			coins.append(g.global_position)
+	var best = -999999
+	var dir = Vector2.ZERO
+	var walk_to = (start + end)*0.5 + Vector2.RIGHT.rotated(actor.seconds*0.52)*375
+	for i in 8:
+		var axis = Vector2.RIGHT.rotated(0.25*PI*i)
+		var spot = center + axis*137
+		var margin = min(min(spot.x-start.x,end.x-spot.x),min(spot.y-start.y,end.y-spot.y))
+		var value = 0.0
+		if margin<90:
+			value -= 40+0.6*(90-margin)
+		value -= walk_to.distance_to(spot)*0.020
+		for e in near:
+			var dist = max(spot.distance_to(e), 24)
+			if dist<290:
+				value -= pow(300/dist,2.1)
+			if (center+axis*66).distance_to(e)<68:
+				value-=28
+		for gold in coins:
+			value += 1450.0 / max(65,gold.distance_to(spot))
+		if value>best:
+			best = value
+			dir = axis
+	steer(dir)
+
+
+func match_item(root, ident):
+	if root is InventoryElement and root.is_visible_in_tree() and root.item != null:
+		if (ident == "difficulty" and root.item.value == 0) or root.item.my_id == ident:
+			return root
+	for child in root.get_children():
+		var result = match_item(child,ident)
+		if result != null:
+			return result
+	return null
+
+
+func test_native():
+	RunData.current_zone=0
+	RunData.reset()
+	var bridge = Node.new()
+	get_tree().root.add_child(bridge)
+	get_tree().current_scene = bridge
+	get_tree().change_scene(MenuData.character_selection_scene)
+	var steps=[["character_fieldkit_arc","character"],["weapon_smg_1","weapon"],["difficulty","difficulty"]]
+	for step in steps:
+		yield(get_tree().create_timer(0.9),"timeout")
+		var scene = get_tree().current_scene
+		var cell = match_item(scene,step[0])
+		if cell==null:
+			print("RADIO STEP failed ",step," in ",scene.filename)
+			snapshot("native_failed")
+			check(false, "native "+step[0])
+			finish()
+			return
+		Utils.focus_player_control(cell,0)
+		yield(get_tree().create_timer(0.38),"timeout")
+		snapshot("native_"+step[1])
+		if step[1]=="character":
+			check(scene._info_panel._max_diff_title.text!="NOT_SET","fresh player record title")
+		print("RADIO STEP ",step," found ",cell.item.my_id)
+		cell.emit_signal("pressed")
+	yield(get_tree().create_timer(1.6),"timeout")
+	var world = get_tree().current_scene
+	var actor = world.get_node_or_null("FieldKitPilot0")
+	check(actor!=null and actor.role=="arc" and RunData.current_wave==1,"normal selection to combat")
+	if actor!=null:
+		check(not db.auto_cast, "manual by default")
+		press(KEY_H)
+		yield(get_tree().create_timer(0.12),"timeout")
+		check(db.auto_cast, "H turns on auto")
+		yield(get_tree().create_timer(4.3),"timeout")
+		check(actor.totals.skills==1,"actual auto skill")
+		snapshot("native_play")
 	finish()
