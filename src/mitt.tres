@@ -1,0 +1,45 @@
+[gd_resource type="Resource" load_steps=6 format=2]
+
+[ext_resource path="res://items/global/item_data.gd" type="Script" id=1]
+[ext_resource path="res://items/global/effect.gd" type="Script" id=2]
+
+[sub_resource type="Resource" id=1]
+script = ExtResource( 2 )
+key = "stat_melee_damage"
+text_key = ""
+value = 3
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+
+[sub_resource type="Resource" id=2]
+script = ExtResource( 2 )
+key = "stat_lifesteal"
+text_key = ""
+value = 3
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+
+[sub_resource type="Resource" id=3]
+script = ExtResource( 2 )
+key = "stat_range"
+text_key = ""
+value = -25
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+
+[resource]
+script = ExtResource( 1 )
+my_id = "item_spudlab_medic_mitt"
+name = "ITEM_SPUDLAB_MEDIC_MITT"
+unlocked_by_default = true
+can_be_looted = true
+tier = 1
+value = 43
+effects = [ SubResource( 1 ), SubResource( 2 ), SubResource( 3 ) ]
+max_nb = -1
+item_appearances = [  ]
+tags = [ "stat_melee_damage", "stat_lifesteal" ]
+minimum_difficulty = 0

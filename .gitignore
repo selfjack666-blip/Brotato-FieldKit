@@ -1,0 +1,9 @@
+/dist/
+/local/
+__pycache__/
+*.pyc
+*.pck
+*.zip
+.godot/
+.import/
+*.import

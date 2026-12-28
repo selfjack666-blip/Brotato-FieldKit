@@ -1,0 +1,16 @@
+{
+  "name": "FieldKit",
+  "namespace": "SpudLab",
+  "version_number": "1.0.0",
+  "description": "野战工具箱 · 五件可叠加道具，适合工程、经济、燃烧、近战和穿透流派。\nField Kit · Five items for Engineering, Harvesting, Burn, Melee and Piercing.",
+  "website_url": "",
+  "dependencies": [],
+  "extra": {
+    "godot": {
+      "authors": ["SpudLab"],
+      "tags": ["items"],
+      "compatible_mod_loader_version": ["6.3.0"],
+      "compatible_game_version": ["1.2.0.4"]
+    }
+  }
+}

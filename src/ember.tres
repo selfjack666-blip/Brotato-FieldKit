@@ -1,0 +1,48 @@
+[gd_resource type="Resource" load_steps=8 format=2]
+
+[ext_resource path="res://items/global/item_data.gd" type="Script" id=1]
+[ext_resource path="res://items/global/effect.gd" type="Script" id=2]
+[ext_resource path="res://effects/burning_data.gd" type="Script" id=3]
+[ext_resource path="res://effects/items/burn_chance_effect.gd" type="Script" id=4]
+
+[sub_resource type="Resource" id=1]
+script = ExtResource( 3 )
+chance = 0.20
+damage = 2
+duration = 3
+spread = 0
+scaling_stats = [ [ "stat_elemental_damage", 1.0 ] ]
+is_global_burn = true
+
+[sub_resource type="Resource" id=2]
+script = ExtResource( 4 )
+key = "burn_chance"
+text_key = "effect_burn_chance"
+value = 0
+storage_method = 0
+effect_sign = 0
+custom_args = [  ]
+burning_data = SubResource( 1 )
+
+[sub_resource type="Resource" id=3]
+script = ExtResource( 2 )
+key = "stat_ranged_damage"
+text_key = ""
+value = -1
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+
+[resource]
+script = ExtResource( 1 )
+my_id = "item_spudlab_ember_match"
+name = "ITEM_SPUDLAB_EMBER_MATCH"
+unlocked_by_default = true
+can_be_looted = true
+tier = 1
+value = 39
+effects = [ SubResource( 2 ), SubResource( 3 ) ]
+max_nb = 3
+item_appearances = [  ]
+tags = [ "stat_elemental_damage" ]
+minimum_difficulty = 0

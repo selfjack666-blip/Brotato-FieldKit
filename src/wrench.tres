@@ -1,0 +1,34 @@
+[gd_resource type="Resource" load_steps=5 format=2]
+
+[ext_resource path="res://items/global/item_data.gd" type="Script" id=1]
+[ext_resource path="res://items/global/effect.gd" type="Script" id=2]
+
+[sub_resource type="Resource" id=1]
+script = ExtResource( 2 )
+key = "stat_engineering"
+value = 2
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+
+[sub_resource type="Resource" id=2]
+script = ExtResource( 2 )
+key = "stat_speed"
+value = -2
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+
+[resource]
+script = ExtResource( 1 )
+my_id = "item_spudlab_ballast_wrench"
+name = "ITEM_SPUDLAB_BALLAST_WRENCH"
+unlocked_by_default = true
+can_be_looted = true
+tier = 0
+value = 18
+effects = [ SubResource( 1 ), SubResource( 2 ) ]
+max_nb = -1
+item_appearances = [  ]
+tags = [ "stat_engineering" ]
+minimum_difficulty = 0

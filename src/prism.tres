@@ -1,0 +1,45 @@
+[gd_resource type="Resource" load_steps=6 format=2]
+
+[ext_resource path="res://items/global/item_data.gd" type="Script" id=1]
+[ext_resource path="res://items/global/effect.gd" type="Script" id=2]
+
+[sub_resource type="Resource" id=1]
+script = ExtResource( 2 )
+key = "piercing"
+text_key = "effect_piercing"
+value = 1
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+
+[sub_resource type="Resource" id=2]
+script = ExtResource( 2 )
+key = "piercing_damage"
+text_key = "effect_piercing_damage"
+value = 10
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+
+[sub_resource type="Resource" id=3]
+script = ExtResource( 2 )
+key = "stat_attack_speed"
+text_key = ""
+value = -8
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+
+[resource]
+script = ExtResource( 1 )
+my_id = "item_spudlab_phase_prism"
+name = "ITEM_SPUDLAB_PHASE_PRISM"
+unlocked_by_default = true
+can_be_looted = true
+tier = 2
+value = 79
+effects = [ SubResource( 1 ), SubResource( 2 ), SubResource( 3 ) ]
+max_nb = 3
+item_appearances = [  ]
+tags = [ "stat_ranged_damage" ]
+minimum_difficulty = 0
