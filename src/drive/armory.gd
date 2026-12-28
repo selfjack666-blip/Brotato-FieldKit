@@ -9,6 +9,7 @@ func install(db):
 		return
 	var book = parse_json(file.get_as_text())
 	file.close()
+	db.forms = book.forms
 	for rule in book.rules:
 		db._register(rule)
 		var item = db.objects[rule.key]

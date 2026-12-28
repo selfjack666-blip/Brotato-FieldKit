@@ -143,10 +143,22 @@ species = "{key}"
 '''
 
 
+# The newest radio choice retunes the five-second burst, without removing
+# stat bonuses or the passive effects of the earlier choices.
+FORMS = {
+    "arc": dict(name=["雷蛇", "Voltage"], detail=["连锁闪电，冲刺加速充能", "Chain lightning and faster dash recharge"]),
+    "rig": dict(name=["蜂群", "Swarm"], detail=["左右炮台边走边扫射", "Two flanking cannons fire on the move"]),
+    "bloom": dict(name=["繁花", "Bloom"], detail=["脚下开花，回血并震伤周围", "Healing shockwaves at your feet"]),
+    "guard": dict(name=["铁壁", "Bulwark"], detail=["先免伤 1.5 秒，连续砸地", "1.5 s immunity and repeated ground slams"]),
+    "mark": dict(name=["赏金雨", "Payday"], detail=["连狙远敌，击杀赚材料", "Hunt distant targets for materials"]),
+    "fuse": dict(name=["流星雨", "Meteor"], detail=["追着敌群投下一串炸弹", "Drop a barrage of homing bombs"]),
+}
+
+
 def tuning():
     keys = {r["key"] for r in ARMS + RULES + PETS}
     assert len(keys) == 24 and not keys.intersection(r["key"] for r in catalog()["entries"])
     assert [w["lane"] for w in ARMS] == list(LANES)
     for arm_data in ARMS:
         assert all(len(row) == 4 for row in [arm_data["damage"], arm_data["cooldown"], *arm_data["scales"].values()])
-    return {"pets": PETS, "rules": RULES, "arms": ARMS, "prices": [21, 40, 76, 144]}
+    return {"forms": FORMS, "pets": PETS, "rules": RULES, "arms": ARMS, "prices": [21, 40, 76, 144]}

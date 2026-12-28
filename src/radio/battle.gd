@@ -38,6 +38,8 @@ var shells = []
 var effects = []
 var hud
 var drive
+var bursts
+var form = ""
 var settled = false
 var visible_counter = false
 var feedback = ""
@@ -63,6 +65,7 @@ func configure(archive, scene, player_index, loadout):
 			if key in ["anchor","tape","axle"]:
 				skill = db.entries[key].lane
 				break
+	form = skill if loadout.chips.empty() else db.entries[loadout.chips.back()].lane
 	for key in loadout.chips:
 		modules[key] = true
 	counts = loadout.signals
@@ -86,12 +89,12 @@ func _ready():
 		hud = db.telemetry_script.new()
 		hud.configure(self)
 		add_child(hud)
-	if abilities.guard or abilities.mark or modules.has("tips") or modules.has("ash") or gear.has("voucher"):
+	if (drive!=null and drive.solo) or abilities.guard or abilities.mark or modules.has("tips") or modules.has("ash") or gear.has("voucher"):
 		spawner.connect("enemy_spawned", self, "_watch")
 		spawner.connect("enemy_respawned", self, "_watch")
 		for enemy in spawner.get_all_enemies():
 			_watch(enemy)
-	if modules.has("parry") or gear.has("gong"):
+	if modules.has("parry") or gear.has("gong") or gear.has("oath") or gear.has("glass"):
 		pilot.connect("took_damage", self, "_hurt")
 	world.connect("end_of_the_wave", self, "_settle")
 	set_process_input(not skill.empty() and not RunData.is_coop_run)
@@ -109,6 +112,7 @@ func _settle():
 		db.last_wave = {"player":RunData.players_data[slot].get_instance_id(), "wave":RunData.current_wave,
 			"stats":totals.duplicate(true), "active":abilities.duplicate(), "links":pairs.duplicate(), "skill":skill}
 	settled = true
+	bursts.hide()
 	hide()
 	if is_instance_valid(hud):
 		hud.hide()
@@ -162,6 +166,8 @@ func _killed(enemy, args):
 		return
 	totals.kills += 1
 	var where = enemy.global_position
+	if drive!=null and drive.solo:
+		drive.surge.drop(where)
 	var paid = abilities.mark and is_instance_valid(bounty) and bounty == enemy and bounty_ttl > 0.0
 	if paid:
 		_count("mark")
@@ -196,6 +202,8 @@ func _killed(enemy, args):
 func _hurt(_who, value, _knockback, _crit, dodge, protected_hit, _armor, _args, _type, _fatal):
 	if not _valid() or value <= 0 or dodge or protected_hit:
 		return
+	if gear.has("glass") or gear.has("oath"):
+		bursts.emit("shatter",pilot.global_position,135,bursts.RED if gear.has("glass") else bursts.GOLD,0.34,seconds)
 	# Defer area hits until the engine is done iterating its collision list.
 	if modules.has("parry") and seconds >= hurt_last:
 		hurt_last = seconds + 2.0
@@ -288,6 +296,15 @@ func _burst(center, radius, lane, scale):
 	var r2 = radius*radius
 	var power = _power(lane)*scale
 	var hits = 0
+	match lane:
+		"fuse":
+			bursts.emit("burst",center,radius,db.hues.fuse,0.4,seconds)
+		"guard":
+			bursts.emit("fault",center,radius,db.hues.guard,0.44,seconds)
+		"bloom":
+			bursts.emit("petals",center,radius,db.hues.bloom,0.48,seconds)
+		"mark":
+			bursts.emit("target",center,radius,db.hues.mark,0.3)
 	_flash(center, radius, db.hues[lane])
 	for enemy in spawner.get_all_enemies().duplicate():
 		if _alive(enemy) and center.distance_squared_to(enemy.global_position) <= r2:
@@ -435,6 +452,15 @@ func use_skill():
 			if enemy != null:
 				seen.append(enemy)
 				_drop(enemy.global_position, 0.65, 1.0, "flare")
+	if gear.has("ticket"):
+		bursts.emit("jackpot",center,180,bursts.GOLD,0.54)
+	if gear.has("glass") or gear.has("idle"):
+		bursts.emit("shatter",center,225,bursts.RED,0.42,seconds)
+	if gear.has("fold") or gear.has("mirror"):
+		for side in [-1,1]:
+			bursts.emit("slice",center,165,bursts.PURPLE,0.34,PI/2*side)
+	if gear.has("twin") or gear.has("rings"):
+		bursts.emit("nest",center,128,bursts.MINT,0.42)
 	ready_in = COOLDOWN
 	totals.skills += 1
 	_announce(db.entries[skill].active[db.language()])
@@ -461,6 +487,7 @@ func _physics_process(delta):
 	if not _valid():
 		return
 	seconds += delta
+	bursts.step(seconds)
 	if drive!=null:
 		drive.step(delta)
 	var center = pilot.global_position
@@ -562,6 +589,8 @@ func _flash(at, radius, tint):
 func _line(a, b, lane):
 	var points = PoolVector2Array([a])
 	if lane == "arc":
+		if a.distance_squared_to(b)>125*125:
+			bursts.emit("branch",a.linear_interpolate(b,0.63),min(130,a.distance_to(b)*0.45),db.hues.arc,0.2,(b-a).angle()+0.82,true)
 		var side = a.direction_to(b).tangent()
 		for i in range(1, 8):
 			var offset = (7.0 + 7.0*abs(sin(i*11.1 + seconds*3.0))) * (1 if i%2 else -1)
@@ -631,8 +660,9 @@ func _draw():
 		draw_circle(at+Vector2(12,-24), 6+sin(seconds*30)*2, LIGHT)
 	for fx in effects:
 		if fx.kind == "pulse":
-			var left = clamp((fx.end-seconds)/0.38,0.0,1.0)
-			var radius = fx.r*(1.0 - 0.83*left*left)
+			var life = clamp((fx.end-seconds)/0.38,0.0,1.0)
+			var left = life*ProgressData.settings.explosion_opacity
+			var radius = fx.r*(1.0 - 0.83*life*life)
 			draw_circle(fx.pos, radius, Color(fx.c, 0.14*left))
 			_ring(fx.pos, radius, Color(fx.c, left), 5.0 + left*5.0)
 			_ring(fx.pos, radius*0.88, Color(LIGHT, left), 3.0)
@@ -640,7 +670,7 @@ func _draw():
 				var dir = Vector2.RIGHT.rotated(s*TAU/10.0+left*0.38)
 				draw_line(fx.pos+dir*radius*1.04,fx.pos+dir*radius*1.13, Color(fx.c, left),4.5)
 		else:
-			var left = clamp((fx.end-seconds)/0.22,0.0,1.0)
+			var left = clamp((fx.end-seconds)/0.22,0.0,1.0)*ProgressData.settings.projectile_opacity
 			draw_polyline(fx.pts,Color(INK,0.48*left),12,true)
 			draw_polyline(fx.pts,Color(fx.c,left),8.5,true)
 			draw_polyline(fx.pts,Color(LIGHT,left),3.0,true)

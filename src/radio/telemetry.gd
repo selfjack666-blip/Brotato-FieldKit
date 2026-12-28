@@ -15,6 +15,8 @@ var rewind_label
 var pips = []
 var return_bar
 var return_base
+var surge_label
+var clear_after = -1.0
 
 
 func configure(source):
@@ -58,6 +60,7 @@ func _ready():
 	rewind_label = ui.text(recall,"",84,2,66,43,21,Color.white,2)
 	return_base = ui.rect(recall,10,46,142,5,Color("#514d50"))
 	return_bar = ui.rect(return_base,0,0,1,5,Color("#a5d877"))
+	surge_label = _floating(944,402,22,ui.GOLD)
 	sub = _floating(944,565,21,Color("#eceae1"))
 	indicator = _floating(891,560,26,Color.white)
 	link_label = _floating(847,584,25,ui.GOLD)
@@ -72,6 +75,10 @@ func _process(delta):
 		hide()
 		return
 	show()
+	# Follow the real notification state and leave room for its exit animation.
+	if actor.world._is_chal_ui_displayed:
+		clear_after = actor.seconds+0.32
+	offset.y = -105.0 if actor.seconds<clear_after else 0.0
 	var drive = actor.drive
 	var width = (154.0-(drive.capacity-1)*5.0)/drive.capacity
 	for i in pips.size():
@@ -89,7 +96,15 @@ func _process(delta):
 	var ready = actor.ready_in <= 0.0
 	amount.text = db.say("就绪", "GO") if ready else ("%.1f" % actor.ready_in)
 	bar.rect_size.x = (180.0 if db.language()==0 else 223.0)*clamp(1.0-actor.ready_in/actor.COOLDOWN, 0, 1)
+	var surge = drive.surge
+	var powered = surge.active()
+	surge_label.add_color_override("font_color",surge.tint if powered else ui.GOLD)
+	var tag = db.say("超频 ","Burst ") + surge.title
+	surge_label.text = tag + ("  %.1fs" % (surge.until-actor.seconds) if powered else "  " + str(surge.charge) + "/3")
+	sub.rect_position.x = 252 if db.language()==0 else 309
 	indicator.text = actor.feedback if actor.feedback_until > actor.seconds else ""
+	if actor.seconds<6 and RunData.current_wave<=2 and not powered and indicator.text=="":
+		indicator.text = db.say("捡金芯或冲穿敌人，集满 3 颗超频", "Grab 3 cores or dash through foes to power up")
 	link_label.text = ""
 	if actor.link_until > actor.seconds:
 		link_label.text = db.say("合频  ", "Link  ") + db.links[actor.link_flash][db.language()]
@@ -97,7 +112,7 @@ func _process(delta):
 	var detail = ""
 	match actor.skill:
 		"arc":
-			detail = db.say("蓄电 ", "Charge ") + str(int(100*actor.distances.get("arc",0.0)/(270 if actor._master("arc") else 360))) + "%"
+			detail = db.say("蓄电 ", "Charge ") + str(min(100,int(100*actor.distances.get("arc",0.0)/(270 if actor._master("arc") else 360)))) + "%"
 		"rig":
 			detail = db.say("架炮中", "Turret") if actor.visible_counter else db.say("站定架炮", "Hold still")
 		"bloom":

@@ -3,7 +3,7 @@ extends Node2D
 # A volley is counted once by the native weapon, independent of pellet,
 # piercing or bouncing counts. Counters belong to this particular instance.
 const PERIOD = {"rail":4, "hive":4, "sickle":4, "ram":4, "deed":6, "nova":3}
-const SIZE = {"rail":92, "hive":82, "sickle":94, "ram":73, "deed":91, "nova":91}
+const SIZE = {"rail":77, "hive":73, "sickle":87, "ram":70, "deed":81, "nova":80}
 var actor
 var drive
 var guns = {}
@@ -49,6 +49,7 @@ func _slam(at, rank, kind):
 	var bonus = WeaponService.apply_damage_bonus(int(armor*(1.5+0.5*rank)),actor.slot) if armor>0 else 0
 	var power = actor._power("guard")*(1.0+rank*0.25) + bonus
 	actor._flash(at,radius,actor.db.hues.guard)
+	actor.bursts.emit("fault",at,radius,actor.db.hues.guard,0.42,actor.seconds*0.9)
 	for enemy in actor.spawner.get_all_enemies().duplicate():
 		if actor._alive(enemy) and at.distance_squared_to(enemy.global_position) <= radius*radius:
 			actor._damage(enemy,power)
@@ -87,6 +88,7 @@ func _trigger(info):
 				sentries.pop_front()
 			sentries.append({"pos":here+Vector2(0,-15),"rank":rank,"next":actor.seconds,
 				"left":3,"expire":actor.seconds+3.5})
+			actor.bursts.emit("nest",here,92,actor.db.hues.rig,0.32)
 			actor._count("hive")
 		"sickle":
 			actor._plant(here,"sickle")
@@ -106,6 +108,7 @@ func _release(info):
 	var at = target.global_position
 	if snipe:
 		actor._line(origin,at,"mark")
+		actor.bursts.emit("target",at,105,actor.db.hues.mark,0.32)
 		actor._flash(at,56,actor.db.hues.mark)
 		var power = actor._power("mark")*(2.0+0.55*info.rank)
 		actor._damage(target,power)
@@ -128,6 +131,7 @@ func step():
 			continue
 		var n = info.gun._nb_shots_taken
 		if n!=info.shots:
+			actor.bursts.fire(info)
 			if int(n/PERIOD[info.key]) > int(info.shots/PERIOD[info.key]):
 				_trigger(info)
 			info.shots = n

@@ -10,6 +10,9 @@ const DEEP = Color("#101626")
 var actor
 var player
 var arsenal
+var surge
+var motion_sound
+var impact_sound
 var solo = false
 var capacity = 2
 var charges = 2
@@ -44,6 +47,30 @@ func configure(unit):
 	arsenal = actor.db.weapon_script.new()
 	arsenal.configure(actor, self)
 	add_child(arsenal)
+	if solo:
+		motion_sound = _channel()
+		impact_sound = _channel()
+		surge = actor.db.surge_script.new()
+		surge.configure(actor,self)
+		add_child(surge)
+
+
+func _channel():
+	var voice = AudioStreamPlayer.new()
+	voice.bus = "Sound"
+	add_child(voice)
+	return voice
+
+
+func cue(key):
+	if not solo or not actor.db.sounds.has(key) or AudioServer.get_bus_index("Sound")<0:
+		return
+	var voice = motion_sound if key=="dash" or key=="recall" else impact_sound
+	if voice.playing and voice.stream==actor.db.sounds.burst:
+		return
+	voice.stream = actor.db.sounds[key]
+	voice.volume_db = {"dash":-14,"recall":-11,"chip":-15,"counter":-11,"burst":-8}[key]
+	voice.play()
 
 
 func _set_slots():
@@ -105,7 +132,12 @@ func dash(wanted = Vector2.ZERO):
 	dashing = true
 	charges -= 1
 	victims.clear()
+	surge.risked = false
+	surge.parried = false
+	if actor.gear.has("flywheel") or actor.gear.has("anchor"):
+		actor.bursts.emit("wheel",origin,130,GRID,0.32)
 	protect(0.32)
+	cue("dash")
 	actor._count("dash")
 	actor._flash(origin,60,GRID)
 	if actor.gear.has("axle"):
@@ -129,6 +161,7 @@ func _move_dash():
 	if dash_dist > 0.01:
 		if trail.empty() or previous.distance_squared_to(trail.back().pos)>750:
 			trail.append({"pos":previous, "end":actor.seconds+0.23})
+		surge.intercept(previous,next)
 		var power = WeaponService.apply_damage_bonus(int(8+RunData.current_wave+max(0,max(actor._stat(Keys.stat_melee_damage_hash),actor._stat(Keys.stat_elemental_damage_hash)))*0.8),actor.slot)
 		for enemy in actor.spawner.get_all_enemies().duplicate():
 			if not actor._alive(enemy) or victims.has(enemy.get_instance_id()):
@@ -138,6 +171,7 @@ func _move_dash():
 				victims[enemy.get_instance_id()] = true
 				actor._count("dash_hit")
 				actor._damage(enemy,power)
+				surge.counter(spot)
 				actor._flash(spot,46,GRID)
 	if fraction>=1.0 or blocked:
 		dashing = false
@@ -165,12 +199,15 @@ func rewind():
 	afterglow.clear()
 	for i in range(0,history.size(),4):
 		afterglow.append({"pos":history[i].pos, "end":actor.seconds+0.43})
+	afterglow.append({"pos":now, "end":actor.seconds+0.43})
+	actor.bursts.emit("clock",now,280 if actor.gear.has("tape") else 146,TEAL,0.54)
 	protect(0.62)
 	player.global_position = then
 	actor.last_pos = then
 	if damage_taken > 0:
 		actor._heal(damage_taken)
 	var healed = int(player.current_stats.health-before)
+	cue("recall")
 	actor._count("rewind")
 	actor._flash(now,130,TEAL)
 	actor._flash(then,104,TEAL)
@@ -209,6 +246,7 @@ func step(delta):
 			trail.pop_front()
 		if not afterglow.empty() and afterglow[0].end <= now:
 			afterglow.clear()
+		surge.step(delta)
 		update()
 	arsenal.step()
 
@@ -241,6 +279,15 @@ func _draw():
 		draw_line(at,at+Vector2(9,3),tint,3,true)
 		for off in [-10,0]:
 			draw_polyline(PoolVector2Array([at+Vector2(off+4,-31),at+Vector2(off-2,-27),at+Vector2(off+4,-23)]),tint,2.5,true)
-	for i in range(1,afterglow.size()):
-		var alpha = clamp((afterglow[i].end-now)/0.43,0,1)
-		draw_line(afterglow[i-1].pos,afterglow[i].pos,Color(TEAL,alpha*0.6),7.0,true)
+	if afterglow.size()>1:
+		var life = clamp((afterglow[0].end-now)/0.43,0.0,1.0)
+		var index = life*(afterglow.size()-1)
+		for i in range(1,int(ceil(index))+1):
+			var here = afterglow[i-1].pos
+			var to = here.linear_interpolate(afterglow[i].pos,min(1.0,index-i+1))
+			draw_line(here,to,Color(TEAL,life*0.6),6.0,true)
+		for j in range(3):
+			var cursor = min(afterglow.size()-1,index+1.55*j)
+			var i = int(floor(cursor))
+			var pos = afterglow[i].pos.linear_interpolate(afterglow[min(i+1,afterglow.size()-1)].pos,cursor-i)
+			draw_texture_rect(portrait,Rect2(pos+Vector2(-42,-63),Vector2(84,84)),false,Color(0.43,1.0,0.8,(0.55-0.15*j)*life))

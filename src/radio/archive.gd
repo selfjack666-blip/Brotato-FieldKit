@@ -19,6 +19,10 @@ var draft_script
 var battle_script
 var drive_script
 var weapon_script
+var fx_script
+var surge_script
+var forms = {}
+var sounds = {}
 var telemetry_script
 var character_info
 var families = {}
@@ -47,11 +51,23 @@ func install(folder):
 		_register(row)
 	ModLoaderLog.info("Radio catalog ready: " + str(objects.size()), ID)
 	load(home.plus_file("drive/armory.gd")).new().install(self)
+	for cue in ["dash","recall","chip","counter","burst"]:
+		var audio = File.new()
+		if audio.open(home.plus_file("audio/"+cue+".pcm"), File.READ)!=OK:
+			continue
+		var clip = AudioStreamSample.new()
+		clip.format = AudioStreamSample.FORMAT_16_BITS
+		clip.mix_rate = 22050
+		clip.data = audio.get_buffer(audio.get_len())
+		audio.close()
+		sounds[cue] = clip
 	panel_script = load(home.plus_file("radio/panel.gd"))
 	draft_script = load(home.plus_file("radio/draft.gd"))
 	battle_script = load(home.plus_file("radio/battle.gd"))
 	drive_script = load(home.plus_file("drive/pilot.gd"))
 	weapon_script = load(home.plus_file("drive/weapons.gd"))
+	fx_script = load(home.plus_file("drive/spectacle.gd"))
+	surge_script = load(home.plus_file("drive/surge.gd"))
 	telemetry_script = load(home.plus_file("radio/telemetry.gd"))
 
 
@@ -114,6 +130,11 @@ func _mount(scene):
 			var pilot = battle_script.new()
 			pilot.name = node_name
 			pilot.configure(self, scene, index, loadout)
+			pilot.bursts = fx_script.new()
+			scene.add_child(pilot.bursts)
+			var units = scene.get_node_or_null("Entities")
+			if units!=null:
+				scene.move_child(pilot.bursts,units.get_index())
 			scene.add_child(pilot)
 
 
@@ -192,6 +213,7 @@ func _register(row):
 	if is_hero:
 		for j in 2:
 			help[j] = row.skill[j] + "\n[color=#" + hues[key].to_html(false) + "]Q  " + row.active[j] + "[/color]  " + row.command[j]
+			help[j] += "\n[color=#ffcf55]" + ("空格 冲刺免伤    E 回溯    3 金芯开启超频" if j == 0 else "Space: dash    E: rewind    3 cores: overdrive") + "[/color]"
 	elif is_chip or not row.detail[0].empty():
 		for j in 2:
 			if is_chip:
@@ -229,12 +251,36 @@ func say(zh, en):
 	return zh if language() == 0 else en
 
 
+const PICK_TAG = "fieldkit_pick_"
+
+
+func module_for_pick(key, number):
+	# Native mutation removes and re-adds an item. Save the choice order on
+	# our inert text-only effect so it survives both that path and a reload.
+	# Never stamp the shared catalog resource or the player's save format.
+	var item = objects[key].duplicate()
+	item.effects = objects[key].effects.duplicate()
+	var caption = objects[key].effects[0].duplicate()
+	caption.custom_key = PICK_TAG+str(number)
+	caption._generate_hashes()
+	item.effects[0] = caption
+	return item
+
+
+func pick_number(item):
+	for effect in item.effects + item.mutation_removed_effects:
+		if effect.custom_key.begins_with(PICK_TAG):
+			return int(effect.custom_key.trim_prefix(PICK_TAG))
+	return 0
+
+
 func inventory(index):
 	var role = ""
 	var character = RunData.get_player_character(index)
 	if character != null:
 		role = identities.get(character.my_id, "")
 	var chips = []
+	var order = []
 	var gear = {}
 	var signals = {}
 	for lane in lane_ids:
@@ -245,7 +291,12 @@ func inventory(index):
 			continue
 		var row = entries[key]
 		if row.kind == "chip" and not key in chips:
-			chips.append(key)
+			var index_of_pick = pick_number(item)
+			var cursor = order.size()
+			while cursor>0 and order[cursor-1]>index_of_pick:
+				cursor -= 1
+			order.insert(cursor,index_of_pick)
+			chips.insert(cursor,key)
 			signals[row.lane] += 1
 		elif row.kind == "good":
 			gear[key] = gear.get(key, 0) + 1

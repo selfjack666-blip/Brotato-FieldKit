@@ -219,7 +219,7 @@ func choose(i):
 	consumed = true
 	var summary = preview(key, true)
 	# Skip purchase effects, duplication and mutation. Grant exactly one module.
-	RunData.add_item(db.objects[key], 0)
+	RunData.add_item(db.module_for_pick(key, latest.chips.size()+1), 0)
 	shop._get_gear_container(0).set_items_data(RunData.get_player_items(0))
 	shop._update_stats(0)
 	ProgressData.save_run_state(shop._shop_items, shop._reroll_count, shop._paid_reroll_count,
@@ -268,7 +268,8 @@ func _select(i):
 		return
 	selected = i
 	if is_instance_valid(pick_hint):
-		pick_hint.text = preview(offers[i])
+		var form = db.forms[db.entries[offers[i]].lane]
+		pick_hint.text = db.say("超频 · ","Overdrive · ") + form.name[lang] + "   " + form.detail[lang] + "\n" + preview(offers[i])
 		pick_hint.add_color_override("font_color",db.hues[db.entries[offers[i]].lane])
 	for j in cards.size():
 		var accent = db.hues[db.entries[offers[j]].lane]
@@ -365,7 +366,7 @@ func redraw():
 
 
 func draw_pick():
-	var heading = db.say("选择一张强化，效果持续至本局结束", "Choose a module for the rest of this run")
+	var heading = db.say("强化本局有效，最新一张决定超频形态", "Keep each module. The latest sets your Overdrive")
 	ui.text(screen, heading, 189, 216, 1020, 63, 34)
 	var swap = ui.button(screen, db.say("R    免费刷新   ", "R   Reroll   ") + ("0 / 1" if shuffled else "1 / 1"),
 		1395, 218, 332, 60, ui.GOLD)
@@ -393,8 +394,9 @@ func draw_card(i, x):
 	if lane == bag.role:
 		label = db.say("主系", "Home") if here < 1 else db.say("专精", "Mastery")
 	ui.text(card, label + "  " + str(min(2, here + 1)) + " / 2", 227, 22, 239, 54, 24, c, 2)
-	ui.pic(card, db.objects[key].icon, 178, 75, 144)
-	ui.text(card, row.name[lang], 12, 213, 476, 61, 40 if lang == 0 else 35, ui.PAPER, 1)
+	ui.pic(card, db.objects[key].icon, 185, 68, 130)
+	ui.text(card, row.name[lang], 12, 191, 476, 57, 38 if lang == 0 else 34, ui.PAPER, 1)
+	ui.text(card, db.say("超频 · ", "Overdrive · ")+db.forms[lane].name[lang], 12, 242, 476, 42, 23, c, 1)
 	ui.rect(card, 55, 286, 390, 2, Color("#54504d"))
 	ui.text(card, row.detail[lang], 37, 296, 426, 93, 25, ui.PAPER, 1, true)
 	var labels = row.labels[lang]
@@ -548,5 +550,6 @@ func draw_report():
 			ui.pic(entry,db.objects[split[1]].icon,72,6,62)
 			ui.text(entry,db.links[key][lang],150,10,412,55,26)
 			ui.text(entry,str(sums.events.get(key,0)),548,8,172,59,32,ui.GOLD,2)
-	var foot = db.say("不计普通武器伤害。按 B 返回，或按 Esc 关闭。战报仅保留到下次出发。","Weapons excluded. Press B to return or Esc to close. The report resets at departure.")
+	var foot = db.say("冲刺 %d    反击 %d    拦弹 %d    超频 %d    回溯 %d        B 返回     Esc 关闭     不计武器普攻", "Dash %d    Counter %d    Deflect %d    Burst %d    Rewind %d       B Back    Esc Close    Weapon attacks excluded")
+	foot = foot % [sums.events.get("dash",0),sums.events.get("counter",0),sums.events.get("deflect",0),sums.events.get("surge",0),sums.events.get("rewind",0)]
 	ui.text(screen,foot,186,932,1545,55,25,ui.MUTE)
