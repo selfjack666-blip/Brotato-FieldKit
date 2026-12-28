@@ -11,6 +11,7 @@ const LABELS = {
 }
 const LANGUAGES = {"en": 0, "zh": 1, "zh_CN": 1, "zh_TW": 2}
 var names = {}
+var archive
 
 
 func _init() -> void:
@@ -53,7 +54,12 @@ func _ready() -> void:
 			ProgressData.items_unlocked.append(data.my_id_hash)
 		names[data.name] = LABELS[stem]
 		ModLoaderLog.info("Registered " + data.my_id, ID)
+	archive = load(root.plus_file("radio/archive.gd")).new()
+	archive.name = "FieldKitArchive"
+	archive.install(root)
+	add_child(archive)
 	ItemService.invalidate_items_cache()
+	ItemService.invalidate_characters_cache()
 	call_deferred("_localize")
 
 

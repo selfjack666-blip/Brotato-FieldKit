@@ -1,0 +1,226 @@
+extends Node
+# The inventory is the source of truth. No private save file is required.
+const ID = "SpudLab-FieldKit"
+var home = ""
+var entries = {}
+var objects = {}
+var identities = {}
+var lane_ids = []
+var hues = {}
+var lane_names = {}
+var thresholds = []
+var words = {}
+var auto_cast = false
+var display_hud = true
+var tex_cache = {}
+var panel_script
+var draft_script
+var battle_script
+var telemetry_script
+
+
+func install(folder):
+	home = folder
+	var file = File.new()
+	if file.open(home.plus_file("catalog.json"), File.READ) != OK:
+		ModLoaderLog.error("Missing Field Kit catalog", ID)
+		return
+	var spec = parse_json(file.get_as_text())
+	file.close()
+	lane_ids = spec.lanes
+	for wave in spec.waves:
+		thresholds.append(int(wave))
+	for i in lane_ids.size():
+		hues[lane_ids[i]] = Color(spec.colors[i])
+		lane_names[lane_ids[i]] = spec.titles[i]
+	for row in spec.entries:
+		_register(row)
+	ModLoaderLog.info("Radio catalog ready: " + str(objects.size()), ID)
+	panel_script = load(home.plus_file("radio/panel.gd"))
+	draft_script = load(home.plus_file("radio/draft.gd"))
+	battle_script = load(home.plus_file("radio/battle.gd"))
+	telemetry_script = load(home.plus_file("radio/telemetry.gd"))
+
+
+func _ready():
+	add_to_group("fieldkit_radio")
+	call_deferred("_translate")
+	get_tree().connect("node_added", self, "_entered")
+
+
+func _entered(node):
+	# Inspect root scenes only. Never walk the player's full node tree per frame.
+	if node.get_parent() != get_tree().root:
+		return
+	if node.filename == "res://ui/menus/shop/shop.tscn" or node.filename == "res://main.tscn":
+		call_deferred("_mount", node)
+
+
+func _mount(scene):
+	if not is_instance_valid(scene) or not scene.is_inside_tree() or scene.is_queued_for_deletion():
+		return
+	if RunData.players_data.empty():
+		return
+	if scene.filename == "res://ui/menus/shop/shop.tscn":
+		if not RunData.is_coop_run and not scene.has_node("FieldKitRadio"):
+			var radio = draft_script.new()
+			radio.name = "FieldKitRadio"
+			radio.configure(self, scene)
+			scene.add_child(radio)
+	elif scene.filename == "res://main.tscn":
+		for index in scene._players.size():
+			var loadout = inventory(index)
+			if loadout.role.empty() and loadout.chips.empty() and loadout.gear.empty():
+				continue
+			var node_name = "FieldKitPilot" + str(index)
+			if scene.has_node(node_name):
+				continue
+			var pilot = battle_script.new()
+			pilot.name = node_name
+			pilot.configure(self, scene, index, loadout)
+			scene.add_child(pilot)
+
+
+func _image(key):
+	if tex_cache.has(key):
+		return tex_cache[key]
+	var filename = home.plus_file("art/" + key + ".png")
+	var pixels = Image.new()
+	if pixels.load(filename) != OK:
+		ModLoaderLog.error("Missing artwork: " + key, ID)
+		return null
+	var texture = ImageTexture.new()
+	texture.create_from_image(pixels, Texture.FLAG_FILTER)
+	# When saving the game only stores the path of an appearance. Keep this
+	# resource cached and resolvable at that path before the save is loaded.
+	texture.take_over_path(filename)
+	tex_cache[key] = texture
+	return texture
+
+
+func _effect(key, amount, text_key = ""):
+	var ef = load("res://items/global/effect.gd").new()
+	ef.key = key
+	ef.text_key = text_key
+	ef.value = amount
+	ef.custom_args = []
+	ef._generate_hashes()
+	return ef
+
+
+func _appearance(key, position, depth):
+	var layer = load("res://items/global/item_appearance_data.gd").new()
+	layer.sprite = _image(key)
+	layer.is_character_appearance = true
+	layer.position = position
+	layer.display_priority = 3
+	layer.depth = depth
+	return layer
+
+
+func _register(row):
+	var is_hero = row.kind == "hero"
+	var is_chip = row.kind == "chip"
+	var data
+	var key = row.key
+	if is_hero:
+		data = load("res://items/characters/character_data.gd").new()
+		data.my_id = "character_fieldkit_" + key
+		data.wanted_tags = row.tags
+		data.starting_weapons = []
+		for weapon_id in row.weapons:
+			var wpn = ItemService.get_element_safe(ItemService.weapons, "weapon_" + weapon_id + "_1")
+			if wpn != null:
+				data.starting_weapons.append(wpn)
+		data.item_appearances = [_appearance(key + "_hat", 4, 410.0), _appearance(key + "_face", 6, 510.0)]
+	else:
+		data = load("res://items/global/item_data.gd").new()
+		data.my_id = ("item_fieldkit_module_" if is_chip else "item_fieldkit_") + key
+		data.tier = 2 if is_chip else int(row.tier)
+		data.value = 0 if is_chip else int(row.price)
+		data.max_nb = 1 if is_chip else int(row.limit)
+		data.is_lockable = not is_chip
+		data.tags = [] if is_chip else row.stats.keys().slice(0, 0)
+	var pool = ItemService.base_game_item_set.characters if is_hero else ItemService.base_game_item_set.items
+	if ItemService.get_element_safe(pool, data.my_id) != null:
+		ModLoaderLog.error("Conflicting ID " + data.my_id, ID)
+		return
+	data.can_be_looted = not is_chip
+	data.unlocked_by_default = not is_chip
+	data.name = data.my_id.to_upper()
+	data.icon = _image(key)
+	data.effects = []
+	data._generate_hashes()
+	words[data.name] = row.name
+	var help = ["", ""]
+	if is_hero:
+		for j in 2:
+			help[j] = row.skill[j] + "\n[color=#" + hues[key].to_html(false) + "]Q  " + row.active[j] + "[/color]  " + row.command[j]
+	elif is_chip or not row.detail[0].empty():
+		for j in 2:
+			if is_chip:
+				help[j] = "[color=#" + hues[row.lane].to_html(false) + "]" + lane_names[row.lane][j] + (" · 电台强化" if j == 0 else " · Radio") + "[/color]"
+			if not row.detail[j].empty():
+				help[j] += ("\n" if is_chip else "") + row.detail[j]
+	if not help[0].empty():
+		words[data.name + "_INFO"] = help
+		data.effects.append(_effect("", 0, data.name + "_INFO"))
+	for stat in row.stats:
+		data.effects.append(_effect(stat, int(row.stats[stat])))
+	pool.append(data)
+	var unlocked = ProgressData.characters_unlocked if is_hero else ProgressData.items_unlocked
+	if not is_chip and not unlocked.has(data.my_id_hash):
+		unlocked.append(data.my_id_hash)
+	objects[key] = data
+	identities[data.my_id] = key
+	entries[key] = row
+
+
+func _translate():
+	for locale in ["en", "zh", "zh_CN", "zh_TW"]:
+		var table = Translation.new()
+		table.locale = locale
+		for key in words:
+			table.add_message(key, words[key][1 if locale == "en" else 0])
+		TranslationServer.add_translation(table)
+
+
+func language():
+	return 0 if TranslationServer.get_locale().begins_with("zh") else 1
+
+
+func say(zh, en):
+	return zh if language() == 0 else en
+
+
+func inventory(index):
+	var role = ""
+	var character = RunData.get_player_character(index)
+	if character != null:
+		role = identities.get(character.my_id, "")
+	var chips = []
+	var gear = {}
+	var signals = {}
+	for lane in lane_ids:
+		signals[lane] = 0
+	for item in RunData.get_player_items_ref(index):
+		var key = identities.get(item.my_id, "")
+		if key.empty():
+			continue
+		var row = entries[key]
+		if row.kind == "chip" and not key in chips:
+			chips.append(key)
+			signals[row.lane] += 1
+		elif row.kind == "good":
+			gear[key] = gear.get(key, 0) + 1
+	return {"role":role, "chips":chips, "gear":gear, "signals":signals}
+
+
+func available(wave, owned):
+	var count = 0
+	for threshold in thresholds:
+		if wave >= threshold:
+			count += 1
+	if wave >= 21:
+		count += 1 + int((wave - 21) / 5.0)
+	return max(0, min(count, 24) - owned.size())

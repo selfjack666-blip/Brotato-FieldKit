@@ -1,0 +1,567 @@
+extends Node2D
+# One short-lived actor per participating player. The containing main scene
+# frees it, the HUD, signal connections, projectiles and timers as a unit.
+const DAMAGE_ARGS = preload("res://entities/units/unit/take_damage_args.gd")
+const INK = Color("#171325")
+const LIGHT = Color("#fffce6")
+const COOLDOWN = 14.0
+const MAX_FX = 70
+var db
+var world
+var pilot
+var spawner
+var slot = 0
+var role = ""
+var skill = ""
+var counts = {}
+var modules = {}
+var abilities = {}
+var gear = {}
+var totals = {"damage":0, "healing":0, "materials":0, "skills":0, "kills":0, "events":{}}
+var seconds = 0.0
+var ready_in = 2.0
+var last_pos = Vector2.ZERO
+var held = 0.0
+var distances = {}
+var clocks = {}
+var heat = 0.0
+var hurt_charges = 3
+var hurt_last = 0.0
+var punch_meter = 0
+var guard_ready = false
+var bounty = null
+var bounty_ttl = 0.0
+var next_bounty = 0.45
+var growth = []
+var shells = []
+var effects = []
+var hud
+var settled = false
+var visible_counter = false
+var feedback = ""
+var feedback_until = 0.0
+var hit_count = 0
+
+
+func configure(archive, scene, player_index, loadout):
+	db = archive
+	world = scene
+	slot = player_index
+	gear = loadout.gear
+	role = loadout.role
+	skill = role
+	if skill.empty() and not loadout.chips.empty():
+		skill = db.entries[loadout.chips[0]].lane
+	for key in loadout.chips:
+		modules[key] = true
+	counts = loadout.signals
+	for lane in db.lane_ids:
+		abilities[lane] = lane == role or counts[lane] >= 2
+	pilot = world._players[slot]
+	spawner = world._entity_spawner
+	last_pos = pilot.global_position
+	z_index = 11
+	pause_mode = Node.PAUSE_MODE_STOP
+
+
+func _ready():
+	if not skill.empty() and not RunData.is_coop_run:
+		hud = db.telemetry_script.new()
+		hud.configure(self)
+		add_child(hud)
+	if abilities.guard or abilities.mark or modules.has("tips") or modules.has("ash") or gear.has("voucher"):
+		spawner.connect("enemy_spawned", self, "_watch")
+		spawner.connect("enemy_respawned", self, "_watch")
+		for enemy in spawner.get_all_enemies():
+			_watch(enemy)
+	if modules.has("parry") or gear.has("gong"):
+		pilot.connect("took_damage", self, "_hurt")
+	world.connect("end_of_the_wave", self, "_settle")
+	set_process_input(not skill.empty() and not RunData.is_coop_run)
+
+
+func _watch(enemy):
+	if is_instance_valid(enemy) and not enemy.is_connected("died", self, "_killed"):
+		enemy.connect("died", self, "_killed")
+
+
+func _settle():
+	settled = true
+	hide()
+	if is_instance_valid(hud):
+		hud.hide()
+	set_physics_process(false)
+	set_process_input(false)
+
+
+func _valid():
+	return not settled and RunData.wave_in_progress and is_instance_valid(pilot) and not pilot.dead and not pilot._pending_die and not get_tree().paused
+
+
+func _alive(enemy):
+	return is_instance_valid(enemy) and enemy.is_inside_tree() and not enemy.dead and not enemy._pending_die and not enemy._is_charmed and not enemy.is_queued_for_deletion()
+
+
+func _master(key):
+	return role == key and counts[key] >= 2
+
+
+func _count(key):
+	totals.events[key] = totals.events.get(key, 0) + 1
+
+
+func _announce(message):
+	feedback = message
+	feedback_until = seconds + 1.55
+
+
+func _heal(amount):
+	if not _valid():
+		return
+	var restored = pilot.on_healing_effect(amount)
+	totals.healing += max(0, restored)
+	if restored > 0:
+		_flash(pilot.global_position, 70.0, db.hues.bloom)
+
+
+func _pay(amount):
+	if not _valid():
+		return
+	RunData.add_gold(amount, slot)
+	totals.materials += amount
+	_announce(db.say("赏金  +", "Bounty  +") + str(amount))
+
+
+func _killed(enemy, args):
+	if not _valid() or args.cleaning_up or not args.enemy_killed_by_player or args.killed_by_player_index != slot:
+		return
+	totals.kills += 1
+	var where = enemy.global_position
+	if abilities.mark and is_instance_valid(bounty) and bounty == enemy and bounty_ttl > 0.0:
+		_count("mark")
+		_pay(5 if _master("mark") else 3)
+		_flash(where, 95, db.hues.mark)
+		bounty = null
+		next_bounty = seconds + (0.95 if _master("mark") else 1.6)
+	if abilities.guard and where.distance_squared_to(pilot.global_position) <= 57600.0:
+		punch_meter += 1
+		if punch_meter >= (4 if _master("guard") else 6):
+			guard_ready = true
+			punch_meter = 0
+	if modules.has("tips") and totals.kills % 12 == 0:
+		_count("tips")
+		_pay(2)
+	if gear.has("voucher") and totals.kills % 20 == 0:
+		_count("voucher")
+		_pay(3)
+	if modules.has("ash") and totals.kills % 8 == 0:
+		_drop(where, 1.3, 0.9, "ash")
+
+
+func _hurt(_who, value, _knockback, _crit, dodge, protected_hit, _armor, _args, _type, _fatal):
+	if not _valid() or value <= 0 or dodge or protected_hit:
+		return
+	# Defer area hits until the engine is done iterating its collision list.
+	if modules.has("parry") and seconds >= hurt_last:
+		hurt_last = seconds + 2.0
+		call_deferred("_counter", "parry")
+	if gear.has("gong") and hurt_charges > 0:
+		hurt_charges -= 1
+		call_deferred("_counter", "gong")
+
+
+func _counter(key):
+	if _valid():
+		_count(key)
+		_burst(pilot.global_position, 202, "guard", 1.0)
+
+
+func _stat(key):
+	return RunData.get_stat(key, slot)
+
+
+func _power(lane):
+	var wave = float(min(RunData.current_wave, 35))
+	var amount = 1.0
+	match lane:
+		"arc":
+			amount = 2 + wave*0.45 + 0.9*_stat(Keys.stat_elemental_damage_hash)
+		"rig":
+			amount = 2 + wave*0.60 + 1.1*_stat(Keys.stat_engineering_hash)
+		"bloom":
+			amount = 7 + wave*1.25 + 0.40*max(0, _stat(Keys.stat_harvesting_hash))
+		"guard":
+			amount = 5 + wave*0.85 + 1.2*_stat(Keys.stat_melee_damage_hash)
+		"mark":
+			amount = 7 + wave*1.2 + 1.75*_stat(Keys.stat_ranged_damage_hash)
+		"fuse":
+			amount = 6 + wave*1.0 + 1.4*_stat(Keys.stat_elemental_damage_hash)
+			amount *= max(0.1, 1.0 + Utils.get_stat(Keys.explosion_damage_hash, slot)/100.0)
+	return max(1, amount * max(0.1, 1.0 + _stat(Keys.stat_percent_damage_hash)/100.0))
+
+
+func _damage(enemy, value):
+	if not _alive(enemy):
+		return
+	var args = DAMAGE_ARGS.new(slot)
+	args.from = pilot
+	var before = enemy.current_stats.health
+	enemy.take_damage(int(max(1, round(value))), args)
+	var result = max(0, before - enemy.current_stats.health)
+	totals.damage += result
+	if result > 0:
+		hit_count += 1
+
+
+func _target(origin, radius, ignore = [], far = false):
+	var chosen = null
+	var limit = radius * radius
+	var best = -1.0 if far else limit
+	for enemy in spawner.get_all_enemies():
+		if not _alive(enemy) or enemy in ignore:
+			continue
+		var dist = origin.distance_squared_to(enemy.global_position)
+		if dist <= limit and ((far and dist > best) or (not far and dist <= best)):
+			best = dist
+			chosen = enemy
+	return chosen
+
+
+func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false):
+	var start = pilot.global_position
+	var origin = start
+	var targets = []
+	var power = _power(lane)*scale
+	for i in n:
+		var enemy = _target(origin, radius, targets, far)
+		if enemy == null:
+			break
+		targets.append(enemy)
+		var destination = enemy.global_position
+		var from = origin + Vector2(0,-25)
+		if lane == "rig":
+			from += Vector2(-46 if i % 2 == 0 else 46, -27)
+		_line(from, destination + Vector2(0,-15), lane)
+		_damage(enemy, power)
+		if chain:
+			origin = destination
+	if not targets.empty():
+		_count(key)
+	return targets.size()
+
+
+func _burst(center, radius, lane, scale):
+	var r2 = radius*radius
+	var power = _power(lane)*scale
+	var hits = 0
+	_flash(center, radius, db.hues[lane])
+	for enemy in spawner.get_all_enemies().duplicate():
+		if _alive(enemy) and center.distance_squared_to(enemy.global_position) <= r2:
+			_damage(enemy, power)
+			hits += 1
+	return hits
+
+
+func _plant(origin, source):
+	if growth.size() >= 8:
+		growth.pop_front()
+	growth.append({"pos":origin, "ready":seconds+2.0, "expires":seconds+13.0})
+	_count(source)
+
+
+func _reap(i):
+	var sprout = growth[i]
+	growth.remove(i)
+	_heal(3 if _master("bloom") else 2)
+	_burst(sprout.pos, 220.0, "bloom", 1.0)
+	_count("harvest")
+
+
+func _drop(center, duration, multiplier, source):
+	if shells.size() >= 32:
+		return
+	var scale = clamp(1.0 + Utils.get_stat(Keys.explosion_size_hash, slot)/100.0, 0.4, 3.0)
+	var radius = (214.0 if _master("fuse") else 164.0)*scale
+	shells.append({"pos":center,"time":seconds + duration,"length":duration,"r":radius,"power":multiplier})
+	_count(source)
+
+
+func _detonate(i):
+	var bomb = shells[i]
+	shells.remove(i)
+	_burst(bomb.pos, bomb.r, "fuse", bomb.power)
+	_count("detonation")
+
+
+func _mark(delta):
+	if is_instance_valid(bounty):
+		bounty_ttl -= delta
+		if not _alive(bounty) or bounty_ttl <= 0:
+			bounty = null
+			next_bounty = seconds + 0.5
+	if not is_instance_valid(bounty) and seconds >= next_bounty:
+		bounty = _target(pilot.global_position, 920.0, [], true)
+		if is_instance_valid(bounty):
+			bounty_ttl = 4.0
+			_count("lock")
+		else:
+			next_bounty = seconds + 0.2
+
+
+func _input(event):
+	if not _valid() or skill.empty():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.scancode:
+			KEY_Q:
+				use_skill()
+			KEY_H:
+				db.auto_cast = not db.auto_cast
+				_announce(db.say("自动施放", "Auto") if db.auto_cast else db.say("手动施放", "Manual"))
+			_:
+				return
+		get_tree().set_input_as_handled()
+
+
+func use_skill():
+	if not _valid() or skill.empty() or ready_in > 0:
+		return false
+	var center = pilot.global_position
+	var trigger = true
+	match skill:
+		"arc":
+			trigger = _strike("thunder", "arc", 9, 740, 2.25, true) > 0
+		"rig":
+			heat = 5.0
+			clocks.rig = seconds
+			_flash(center, 110.0, db.hues.rig)
+		"bloom":
+			for i in range(growth.size()-1, -1, -1):
+				_reap(i)
+			_heal(3)
+			_burst(center, 315.0, "bloom", 1.55)
+		"guard":
+			var count = _burst(center, 296.0, "guard", 2.55)
+			if count > 0:
+				_heal(4)
+			else:
+				trigger = false
+		"mark":
+			var enemy = bounty if _alive(bounty) else _target(center, 940)
+			if enemy != null:
+				var spot = enemy.global_position
+				_line(center, spot, "mark")
+				_damage(enemy, _power("mark")*2.8)
+				_burst(spot, 175.0, "mark", 1.0)
+			else:
+				trigger = false
+		"fuse":
+			for i in range(shells.size()-1, -1, -1):
+				_detonate(i)
+			for i in 6:
+				_drop(center + Vector2.RIGHT.rotated(i*PI/3.0)*209, 0.35+i*0.085, 1.15, "finale")
+	if not trigger:
+		ready_in = 0.22
+		_announce(db.say("射程内没有目标", "No target in reach"))
+		return false
+	if modules.has("capacitor"):
+		_strike("capacitor", "arc", 4, 630, 1.0, true)
+	if modules.has("salve") and pilot.current_stats.health*2 < pilot.max_stats.health:
+		_heal(5)
+		_count("salve")
+	if modules.has("rhizome"):
+		_plant(center, "rhizome")
+	if modules.has("flare"):
+		var seen = []
+		for i in 2:
+			var enemy = _target(center, 780.0, seen)
+			if enemy != null:
+				seen.append(enemy)
+				_drop(enemy.global_position, 0.65, 1.0, "flare")
+	ready_in = COOLDOWN
+	totals.skills += 1
+	_announce(db.entries[skill].active[db.language()])
+	return true
+
+
+func _timer(key, period, first = -1.0):
+	var when = clocks.get(key, period if first < 0 else first)
+	if seconds < when:
+		return false
+	clocks[key] = seconds + period
+	return true
+
+
+func _charge(key, distance, threshold, targets, scale):
+	var progress = min(threshold + distance, distances.get(key, 0.0) + distance)
+	if progress >= threshold and _timer(key, 0.16, 0.0):
+		if _strike(key, "arc", targets, 505.0, scale, true) > 0:
+			progress -= threshold
+	distances[key] = min(threshold, progress)
+
+
+func _physics_process(delta):
+	if not _valid():
+		return
+	seconds += delta
+	var center = pilot.global_position
+	var moved = last_pos.distance_to(center)
+	last_pos = center
+	held = held + delta if moved < 0.36 else 0.0
+	# Ignore discontinuous teleports and reuse accumulated distance in the
+	# absence of targets. Sampling unscaled screen pixels would break co-op.
+	moved = min(moved, 1100.0*delta)
+	heat = max(0.0, heat - delta)
+	var recharge = 2.0 if modules.has("winch") and held >= 0.3 else 1.0
+	ready_in = max(0.0, ready_in - delta*recharge)
+	if abilities.mark:
+		_mark(delta)
+	if not skill.empty() and ready_in <= 0 and (RunData.is_coop_run or db.auto_cast):
+		if skill != "guard" or _target(center, 265) != null:
+			use_skill()
+	if abilities.arc:
+		_charge("arc", moved, 270.0 if _master("arc") else 360.0, 5 if _master("arc") else 3, 1.0)
+	if modules.has("static"):
+		_charge("static", moved, 240.0, 1, 0.82)
+	if gear.has("cell"):
+		_charge("cell", moved, 500.0, 2, 0.90)
+	if abilities.rig or heat > 0.0:
+		visible_counter = held >= (0.4 if _master("rig") else 0.9) or heat > 0.0
+		if visible_counter and _timer("rig", 0.36 if heat > 0.0 else 0.84, 0.0):
+			_strike("rig", "rig", 3 if _master("rig") else 2, 550.0)
+		if not abilities.rig and heat <= 0.0:
+			visible_counter = false
+	else:
+		visible_counter = false
+	if modules.has("drone") and _timer("drone", 3.0):
+		_strike("drone", "rig", 2, 690.0)
+	if gear.has("tripod"):
+		if held < 0.12:
+			clocks.tripod = seconds + 1.5
+		elif _timer("tripod", 1.5):
+			_strike("tripod", "rig", 1, 660.0, 1.35)
+	if abilities.bloom and _timer("bloom", 4.0 if _master("bloom") else 6.0, 0.7):
+		_plant(center, "bloom")
+	if gear.has("cress") and _timer("cress", 10.0, 3.0):
+		_plant(center, "cress")
+	if modules.has("dew") and _timer("dew", 5.0):
+		_heal(1)
+		_count("dew")
+	for i in range(growth.size()-1, -1, -1):
+		var sprout = growth[i]
+		if seconds >= sprout.expires:
+			growth.remove(i)
+		elif seconds >= sprout.ready and center.distance_squared_to(sprout.pos) < 9216:
+			_reap(i)
+	if guard_ready:
+		guard_ready = false
+		_count("guard")
+		_burst(center, 265.0 if _master("guard") else 210.0, "guard", 1.0)
+		_heal(1)
+	if modules.has("salvo") and _timer("salvo", 4.0):
+		_strike("salvo", "mark", 1, 790.0, 1.3, false, true)
+	if abilities.fuse and _timer("fuse", 2.6, 0.5):
+		_drop(center, 0.9 if _master("fuse") else 1.3, 1.0, "fuse")
+	if gear.has("clock") and _timer("clock", 5.0, 1.5):
+		_drop(center, 1.3, 1.0, "clock")
+	for i in range(shells.size()-1, -1, -1):
+		if seconds >= shells[i].time:
+			_detonate(i)
+	for i in range(effects.size()-1, -1, -1):
+		if seconds >= effects[i].end:
+			effects.remove(i)
+	update()
+
+
+func _flash(at, radius, tint):
+	if effects.size() >= MAX_FX:
+		effects.pop_front()
+	effects.append({"kind":"pulse", "pos":at, "r":radius, "c":tint, "end":seconds+0.38})
+
+
+func _line(a, b, lane):
+	var points = PoolVector2Array([a])
+	if lane == "arc":
+		var side = a.direction_to(b).tangent()
+		for i in range(1, 8):
+			var offset = (7.0 + 7.0*abs(sin(i*11.1 + seconds*3.0))) * (1 if i%2 else -1)
+			points.append(a.linear_interpolate(b, i/8.0) + side*offset)
+	points.append(b)
+	if effects.size() >= MAX_FX:
+		effects.pop_front()
+	effects.append({"kind":"ray","pos":b,"pts":points,"c":db.hues[lane],"end":seconds+0.22})
+
+
+func _ring(point, radius, tint, width):
+	draw_arc(point, max(1.0,radius), 0.0, TAU, 56, tint, width, true)
+
+
+func _draw():
+	if settled or not is_instance_valid(pilot) or pilot.dead:
+		return
+	var center = pilot.global_position
+	# Sentries flank the character. Keeping decorations away from the body
+	# makes hostile projectiles easier to see.
+	if visible_counter:
+		var glow = db.hues.rig if heat <= 0.0 else db.hues.fuse
+		for side in [-1, 1]:
+			var pos = center + Vector2(48*side, -53+sin(seconds*7)*3.0)
+			draw_line(pos, pos + Vector2(12*side,-8), INK, 10.0)
+			draw_line(pos, pos + Vector2(12*side,-8), glow, 4.0)
+			draw_circle(pos, 14, INK)
+			draw_circle(pos, 10, glow)
+			draw_circle(pos, 5, INK)
+			draw_circle(pos, 3, LIGHT)
+	if is_instance_valid(bounty) and _alive(bounty):
+		var at = bounty.global_position + Vector2.UP*20.0
+		var tint = db.hues.mark
+		_ring(at, 41.0, INK, 6.0)
+		draw_arc(at, 41.0, -PI/2.0, -PI/2.0+TAU*clamp(bounty_ttl/4.0,0.0,1.0), 48, tint, 3.5, true)
+		for i in 4:
+			var vec = Vector2.RIGHT.rotated(PI/2.0*i)
+			draw_line(at + vec*31, at + vec*53, INK, 8.0)
+			draw_line(at + vec*31, at + vec*53, LIGHT, 3.0)
+	for sprout in growth:
+		var at = sprout.pos
+		var ripe = seconds >= sprout.ready
+		var tint = db.hues.bloom if ripe else Color("#cebb88")
+		_ring(at, 87.0 if ripe else 47.0, Color(tint, 0.7), 2.8)
+		var stem = at + Vector2.UP * (40.0 if ripe else 23.0)
+		draw_line(at, stem, INK, 10.0)
+		draw_line(at, stem, tint, 5.0)
+		for side in [-1, 1]:
+			var tip = stem + Vector2(side*11.0, -4.0)
+			draw_circle(tip, 11.0, INK)
+			draw_circle(tip, 8.0, tint)
+		if ripe:
+			var plus = stem + Vector2.UP*(28.0 + 4.0*sin(seconds*5.0))
+			draw_line(plus+Vector2.UP*9,plus+Vector2.DOWN*9,LIGHT,6.0)
+			draw_line(plus+Vector2.LEFT*9,plus+Vector2.RIGHT*9,LIGHT,6.0)
+	for bomb in shells:
+		var at = bomb.pos
+		var remaining = clamp((bomb.time-seconds)/bomb.length, 0.0, 1.0)
+		var tint = db.hues.fuse
+		_ring(at, bomb.r, Color(tint,0.58), 2.5)
+		draw_arc(at, bomb.r, -PI/2.0, -PI/2.0 + TAU*remaining, 50, Color(LIGHT,0.78), 3.0, true)
+		draw_circle(at, 18.0, INK)
+		draw_circle(at, 13.5, tint)
+		draw_line(at+Vector2(-6,-3),at+Vector2(6,3),INK,5.0)
+		draw_line(at+Vector2(6,-3),at+Vector2(-6,3),INK,5.0)
+		draw_line(at+Vector2(5,-15),at+Vector2(12,-24),INK,5.0)
+		draw_circle(at+Vector2(12,-24), 6+sin(seconds*30)*2, LIGHT)
+	for fx in effects:
+		if fx.kind == "pulse":
+			var left = clamp((fx.end-seconds)/0.38,0.0,1.0)
+			var radius = fx.r*(1.0 - 0.83*left*left)
+			draw_circle(fx.pos, radius, Color(fx.c, 0.14*left))
+			_ring(fx.pos, radius, Color(fx.c, left), 5.0 + left*5.0)
+			_ring(fx.pos, radius*0.88, Color(LIGHT, left), 3.0)
+			for s in 10:
+				var dir = Vector2.RIGHT.rotated(s*TAU/10.0+left*0.38)
+				draw_line(fx.pos+dir*radius*1.04,fx.pos+dir*radius*1.13, Color(fx.c, left),4.5)
+		else:
+			var left = clamp((fx.end-seconds)/0.22,0.0,1.0)
+			draw_polyline(fx.pts,Color(INK,0.48*left),12,true)
+			draw_polyline(fx.pts,Color(fx.c,left),8.5,true)
+			draw_polyline(fx.pts,Color(LIGHT,left),3.0,true)
+			draw_circle(fx.pos,14.0*left, Color(LIGHT,left))

@@ -2,6 +2,7 @@
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import json
+from content import catalog
 
 ROOT = Path(__file__).resolve().parent
 
@@ -13,14 +14,26 @@ def build():
     out = ROOT / "dist" / f"{ident}-{spec['version_number']}.zip"
     out.parent.mkdir(exist_ok=True)
     members = [src / "manifest.json", src / "mod_main.gd"]
+    data = catalog()
+    members += [src / "radio" / f"{stem}.gd" for stem in
+                ("archive", "battle", "panel", "draft", "telemetry")]
     for stem in ("wrench", "nursery", "ember", "mitt", "prism"):
         members.extend([src / (stem + ".tres"), ROOT / "art" / (stem + ".png")])
-    expected = {}
+    prefix = f"mods-unpacked/{ident}"
+    expected = {f"{prefix}/catalog.json": json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")}
+    for row in data["entries"]:
+        for part in ("", "_hat", "_face") if row["kind"] == "hero" else ("",):
+            file = ROOT / "art" / "radio" / (row["key"] + part + ".png")
+            raw = file.read_bytes()
+            size = 150 if part else 128
+            if not raw.startswith(b"\x89PNG\r\n\x1a\n") or raw[16:24] != size.to_bytes(4, "big") * 2:
+                raise ValueError(f"Unexpected icon format: {file}")
+            expected[f"{prefix}/art/{file.name}"] = raw
     for file in members:
         data = file.read_bytes()
         if file.suffix != ".png":
             data = data.replace(b"\r\n", b"\n")
-        expected[f"mods-unpacked/{ident}/{file.name}"] = data
+        expected[f"{prefix}/{file.relative_to(src).as_posix() if file.is_relative_to(src) else file.name}"] = data
     with ZipFile(out, "w") as archive:
         for name, data in expected.items():
             archive.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)

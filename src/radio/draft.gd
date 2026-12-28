@@ -1,0 +1,375 @@
+extends CanvasLayer
+# Shop-only radio. Ownership is derived from registered, non-lootable items.
+var db
+var shop
+var ui
+var screen
+var badge
+var bag
+var lang
+var open = false
+var page = "pick"
+var cards = []
+var switches = []
+var offers = []
+var original = []
+var shuffled = false
+var selected = 0
+var book_lane = 0
+var choice_number = -1
+var previous_focus
+var previous_input
+var consumed = false
+var roll_seed = 0
+var pending = 0
+
+
+func configure(archive, scene):
+	db = archive
+	shop = scene
+	layer = 34
+	ui = db.panel_script.new()
+
+
+func _ready():
+	lang = db.language()
+	screen = ui.put(self, Control.new(), 0, 0, 1920, 1080)
+	screen.hide()
+	var shelf = ""
+	for slot in shop.get_player_shop_items(0):
+		if slot.size() > 0 and slot[0] != null:
+			shelf += slot[0].my_id
+	roll_seed = (shelf + RunData.get_player_character(0).my_id + str(RunData.current_wave)).hash()
+	badge = ui.button(self, "", 410, 36, 236, 55, ui.MINT, false, 24)
+	badge.connect("pressed", self, "toggle")
+	refresh()
+	if not bag.role.empty():
+		book_lane = db.lane_ids.find(bag.role)
+	if pending > 0 and (not bag.role.empty() or not bag.chips.empty()):
+		call_deferred("show_page", "pick")
+
+
+func refresh():
+	bag = db.inventory(0)
+	pending = db.available(RunData.current_wave, bag.chips)
+	if bag.role.empty() and bag.chips.empty():
+		badge.text = db.say("V   加入电台", "V   Join radio")
+	elif pending > 0:
+		badge.text = db.say("V   待选强化  ", "V   Signals  ") + str(pending)
+	else:
+		badge.text = db.say("V   我的电台  ", "V   Radio  ") + str(bag.chips.size())
+	badge.visible = not open
+
+
+func _process(_delta):
+	if not open and is_instance_valid(shop):
+		badge.visible = shop.get_node("Content").visible and not shop._block_background.visible and not get_tree().paused
+
+
+func toggle():
+	if open:
+		close()
+	else:
+		show_page("pick" if pending > 0 else "book")
+
+
+func show_page(target):
+	if not is_instance_valid(shop) or shop.is_queued_for_deletion() or get_tree().paused:
+		return
+	if not open and (shop._block_background.visible or not shop.get_node("Content").visible):
+		return
+	if not open:
+		previous_focus = shop.get_focus_owner()
+		previous_input = shop.is_processing_input()
+		shop.set_process_input(false)
+		if is_instance_valid(previous_focus):
+			previous_focus.release_focus()
+	open = true
+	refresh()
+	consumed = false
+	lang = db.language()
+	page = target if pending > 0 else "book"
+	if page == "pick" and choice_number != bag.chips.size():
+		choice_number = bag.chips.size()
+		shuffled = false
+		selected = 0
+		original = deal(false, [])
+		offers = original.duplicate()
+	redraw()
+	screen.show()
+
+
+func close():
+	open = false
+	screen.hide()
+	refresh()
+	if is_instance_valid(shop):
+		shop.set_process_input(previous_input)
+	if is_instance_valid(previous_focus) and previous_focus.is_inside_tree() and previous_focus.is_visible_in_tree():
+		Utils.focus_player_control(previous_focus, 0)
+
+
+func _take(pool, rng):
+	var idx = rng.randi_range(0, pool.size() - 1)
+	var result = pool[idx]
+	pool.remove(idx)
+	return result
+
+
+func deal(again, excluded):
+	var rng = RandomNumberGenerator.new()
+	rng.seed = int(roll_seed) + 1009 * bag.chips.size() + (107 if again else 0)
+	var lanes = {}
+	for key in db.entries:
+		var row = db.entries[key]
+		if row.kind != "chip" or key in bag.chips or key in excluded:
+			continue
+		if not lanes.has(row.lane):
+			lanes[row.lane] = []
+		lanes[row.lane].append(key)
+	var result = []
+	var priority = []
+	for lane in lanes:
+		if bag.signals[lane] == 1 and lane != bag.role:
+			priority.append(lane)
+	# Early offers always include your home discipline while you still have room
+	# to specialise. Prefer one open pair to make hybrid builds attainable.
+	if lanes.has(bag.role) and bag.signals[bag.role] < 2:
+		result.append(_take(lanes[bag.role], rng))
+	if not priority.empty():
+		var other = _take(priority, rng)
+		result.append(_take(lanes[other], rng))
+	while result.size() < 3:
+		var choices = []
+		var fallback = []
+		for lane in lanes:
+			if lanes[lane].empty():
+				continue
+			fallback.append(lane)
+			var present = false
+			for key in result:
+				if db.entries[key].lane == lane:
+					present = true
+					break
+			if not present:
+				choices.append(lane)
+		if choices.empty():
+			choices = fallback
+		if choices.empty():
+			break
+		result.append(_take(lanes[_take(choices, rng)], rng))
+	return result
+
+
+func reroll():
+	if not open or page != "pick" or consumed or shuffled or 24 - bag.chips.size() - offers.size() < offers.size():
+		return
+	var next = deal(true, offers)
+	if next.size() != offers.size():
+		return
+	offers = next
+	shuffled = true
+	selected = 0
+	redraw()
+
+
+func choose(i):
+	if not open or page != "pick" or consumed or i < 0 or i >= offers.size():
+		return
+	var latest = db.inventory(0)
+	var key = offers[i]
+	if latest.chips.has(key) or db.available(RunData.current_wave, latest.chips) <= 0:
+		close()
+		return
+	consumed = true
+	# Skip purchase effects, duplication and mutation. Grant exactly one module.
+	RunData.add_item(db.objects[key], 0)
+	shop._get_gear_container(0).set_items_data(RunData.get_player_items(0))
+	shop._update_stats(0)
+	ProgressData.save_run_state(shop._shop_items, shop._reroll_count, shop._paid_reroll_count,
+		shop._initial_free_rerolls, shop._free_rerolls, shop._item_steals)
+	book_lane = db.lane_ids.find(db.entries[key].lane)
+	close()
+
+
+func _select(i):
+	if i < 0 or i >= cards.size():
+		return
+	selected = i
+	for j in cards.size():
+		var accent = db.hues[db.entries[offers[j]].lane]
+		cards[j].add_stylebox_override("panel", ui.style(Color("#1b2a40") if i == j else ui.INK,
+			accent if i == j else Color("#354460"), 4 if i == j else 2, 25))
+		switches[j].add_stylebox_override("normal", ui.style(accent if i == j else ui.LIFT, accent, 2, 13))
+		switches[j].add_color_override("font_color", ui.INK if i == j else accent)
+
+
+func _input(event):
+	if get_tree().paused:
+		return
+	var code = -1
+	var joy = -1
+	if event is InputEventKey and event.pressed and not event.echo:
+		code = event.scancode
+	elif event is InputEventJoypadButton and event.pressed:
+		joy = event.button_index
+	else:
+		return
+	if code == KEY_V or (not open and joy == JOY_XBOX_Y):
+		toggle()
+	elif not open:
+		return
+	elif code == KEY_ESCAPE or joy == JOY_XBOX_B:
+		close()
+	elif code == KEY_TAB or joy == JOY_XBOX_Y:
+		show_page("book" if page == "pick" else "pick")
+	elif code == KEY_R or joy == JOY_XBOX_X:
+		reroll()
+	elif code in [KEY_LEFT, KEY_A] or joy == JOY_DPAD_LEFT:
+		step(-1)
+	elif code in [KEY_RIGHT, KEY_D] or joy == JOY_DPAD_RIGHT:
+		step(1)
+	elif page == "pick" and code in [KEY_1, KEY_2, KEY_3]:
+		choose(code - KEY_1)
+	elif page == "pick" and (code in [KEY_ENTER, KEY_SPACE] or joy == JOY_XBOX_A):
+		choose(selected)
+	elif page == "book" and code in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
+		set_lane(code - KEY_1)
+	get_tree().set_input_as_handled()
+
+
+func step(direction):
+	if page == "pick" and not offers.empty():
+		_select(posmod(selected + direction, offers.size()))
+	elif page == "book":
+		set_lane(posmod(book_lane + direction, db.lane_ids.size()))
+
+
+func set_lane(idx):
+	book_lane = idx
+	redraw()
+
+
+func redraw():
+	ui.clear(screen)
+	cards = []
+	switches = []
+	ui.backdrop(screen)
+	var heading = db.say("荒野电台", "WILDWAVE")
+	ui.text(screen, heading, 338, 101, 365, 78, 49)
+	var desc = db.say("第 %d 波    /    电台强化  %02d", "WAVE %d    /    SIGNAL %02d")
+	ui.text(screen, desc % [RunData.current_wave, bag.chips.size() + (1 if pending > 0 else 0)],
+		714, 106, 535, 74, 28, ui.MUTE)
+	var book = page == "book"
+	if not book or pending > 0:
+		var to = db.say("Tab   返回选卡", "Tab   Draft") if book else db.say("Tab   流派手册", "Tab   Guide")
+		var flip = ui.button(screen, to, 1250, 113, 245, 62, ui.MINT)
+		flip.connect("pressed", self, "show_page", ["pick" if book else "book"])
+	var cancel = ui.button(screen, db.say("Esc   返回", "Esc   Close"), 1512, 113, 217, 62, ui.PAPER)
+	cancel.connect("pressed", self, "close")
+	if book:
+		draw_book()
+	else:
+		draw_pick()
+
+
+func draw_pick():
+	var heading = db.say("选择一张强化，效果持续至本局结束", "Choose a module for the rest of this run")
+	ui.text(screen, heading, 189, 216, 1020, 63, 34)
+	var swap = ui.button(screen, db.say("R    免费换频   ", "R   Reroll   ") + ("0 / 1" if shuffled else "1 / 1"),
+		1395, 218, 332, 60, ui.GOLD)
+	swap.disabled = shuffled or 24 - bag.chips.size() - offers.size() < offers.size()
+	swap.connect("pressed", self, "reroll")
+	var start_x = 960 - 261 * offers.size() + 11
+	for i in offers.size():
+		draw_card(i, start_x + i*522)
+	_select(selected)
+	var hint = db.say("同系两张解锁该系被动，主系两张升级为专精。", "Pair two modules to learn a passive, or master your own.")
+	if bag.role.empty() and bag.chips.empty():
+		hint = db.say("首张决定你的 Q 主动技。同系两张解锁该系被动。", "Your first pick sets your Q skill. Pairs unlock passives.")
+	ui.text(screen, hint, 190, 906, 1080, 78, 27, ui.MUTE)
+	ui.text(screen, db.say("左右切换     回车确认     V 稍后选", "Arrows   Enter   V to defer"), 1150, 906, 575, 78, 25, ui.MINT, 2)
+
+
+func draw_card(i, x):
+	var key = offers[i]
+	var row = db.entries[key]
+	var lane = row.lane
+	var c = db.hues[lane]
+	var here = bag.signals[lane]
+	var card = ui.box(screen, x, 305, 500, 580, ui.INK, c, 2, 25)
+	cards.append(card)
+	ui.box(card, 27, 25, 136, 48, c.darkened(0.67), Color.transparent, 0, 12)
+	ui.text(card, db.lane_names[lane][lang], 27, 25, 136, 48, 23, c, 1)
+	var label = [db.say("首张", "New"), db.say("配对", "Pair"), db.say("已激活", "Active")][min(2,here)]
+	if lane == bag.role:
+		label = db.say("主系", "Home") if here < 1 else db.say("专精", "Mastery")
+	ui.text(card, label + "  " + str(min(2, here + 1)) + " / 2", 227, 22, 239, 54, 24, c, 2)
+	ui.pic(card, db.objects[key].icon, 178, 75, 144)
+	ui.text(card, row.name[lang], 12, 213, 476, 61, 40 if lang == 0 else 35, ui.PAPER, 1)
+	ui.rect(card, 55, 286, 390, 2, Color("#344460"))
+	ui.text(card, row.detail[lang], 37, 296, 426, 93, 25, ui.PAPER, 1, true)
+	var labels = row.labels[lang]
+	var start = 390 if not row.detail[lang].empty() else 327
+	for j in labels.size():
+		var color = ui.RED if labels[j].begins_with("-") else ui.MINT
+		ui.text(card, labels[j], 23, start+39*j, 454, 42, 27, color, 1)
+	var choose_button = ui.button(card, str(i+1) + "     " + db.say("接收", "Take"), 34, 481, 432, 70, c, false, 29)
+	choose_button.connect("pressed", self, "choose", [i])
+	choose_button.connect("mouse_entered", self, "_select", [i])
+	switches.append(choose_button)
+	# Clicking the art also selects the module.
+	var surface = ui.put(card, Button.new(), 10, 10, 480, 464, true)
+	surface.flat = true
+	surface.focus_mode = Control.FOCUS_NONE
+	surface.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for keyname in ["normal", "hover", "pressed", "focus"]:
+		surface.add_stylebox_override(keyname, StyleBoxEmpty.new())
+	surface.connect("mouse_entered", self, "_select", [i])
+	surface.connect("pressed", self, "choose", [i])
+
+
+func draw_book():
+	for i in db.lane_ids.size():
+		var lane_id = db.lane_ids[i]
+		var count = bag.signals[lane_id]
+		var name_text = db.lane_names[lane_id][lang] + "   " + str(count) + " / 4"
+		var tab = ui.button(screen, name_text, 184 + i*261, 227, 246, 67, db.hues[lane_id], i == book_lane, 24)
+		tab.connect("pressed", self, "set_lane", [i])
+	var lane = db.lane_ids[book_lane]
+	var row = db.entries[lane]
+	var c = db.hues[lane]
+	var own = bag.role == lane
+	var active = own or bag.signals[lane] >= 2
+	var portrait = ui.box(screen, 184, 321, 526, 575, ui.INK, c.darkened(0.4), 2, 22)
+	ui.pic(portrait, db.objects[lane].icon, 173, 6, 180)
+	ui.text(portrait, row.name[lang], 7, 177, 512, 61, 39, ui.PAPER, 1)
+	var message = db.say("两张解锁被动", "Pair to unlock")
+	if active:
+		message = db.say("主系被动", "Home passive") if own else db.say("已习得被动", "Passive online")
+		if own and bag.signals[lane] >= 2:
+			message = db.say("已专精", "Mastered")
+	ui.text(portrait, message, 15, 241, 496, 48, 28, c, 1)
+	ui.text(portrait, row.skill[lang], 32, 291, 462, 111, 25, ui.PAPER, 1, true)
+	ui.rect(portrait, 50, 410, 427, 2, ui.LIFT)
+	var caption = db.say("主系专精", "Mastery") if own else "Q   " + row.active[lang]
+	ui.text(portrait, caption, 18, 418, 490, 45, 23, ui.GOLD, 1)
+	var detail = row.mastery[lang] if own else row.command[lang]
+	ui.text(portrait, detail, 30, 464, 466, 90, 24, ui.MUTE, 1, true)
+	var number = 0
+	for key in db.entries:
+		var item = db.entries[key]
+		if item.kind != "chip" or item.lane != lane:
+			continue
+		var have = key in bag.chips
+		var tile = ui.box(screen, 735, 321 + 146*number, 1000, 136, ui.LIFT if have else ui.INK, c if have else ui.LIFT, 2, 17)
+		ui.pic(tile, db.objects[key].icon, 22, 18, 98)
+		ui.text(tile, item.name[lang], 144, 8, 615, 43, 29, c)
+		var info = db.say("已装备", "Equipped") if have else ("0" + str(number + 1))
+		ui.text(tile, info, 779, 9, 185, 41, 24, ui.MINT if have else ui.MUTE, 2)
+		ui.text(tile, item.detail[lang], 144, 47, 834, 40, 23, ui.PAPER)
+		ui.text(tile, PoolStringArray(item.labels[lang]).join("    "), 144, 83, 834, 40, 22, ui.MUTE)
+		number += 1
+	var hint = db.say("同系两张获得被动，主系两张强化原有被动。战斗中 Q 施放，H 切换自动。", "Pairs unlock passives. Home pairs improve yours. Q to use, H for auto.")
+	ui.text(screen, hint, 188, 910, 1470, 77, 26, ui.MUTE)
+	ui.text(screen, db.say("1 – 6 切换", "1 – 6"), 1480, 911, 241, 76, 26, ui.MINT, 2)

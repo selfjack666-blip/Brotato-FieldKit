@@ -1,0 +1,180 @@
+"""Authored character, module and shop data. Compiled to JSON by build.py."""
+
+# Keys are part of the save format. Positions in these lists are not IDs.
+LANES = ("arc", "rig", "bloom", "guard", "mark", "fuse")
+COLORS = ("52DFFC", "FFC051", "8CE574", "FF7187", "C39BFF", "FF8D4C")
+TITLES = [
+    ("逐电", "Storm"), ("阵地", "Fort"), ("培育", "Garden"),
+    ("搏击", "Boxing"), ("悬赏", "Hunt"), ("焰火", "Demolition"),
+]
+STATS = {
+    "hp": ("max_hp", "最大生命", "Max HP"),
+    "armor": ("armor", "护甲", "Armor"),
+    "attack": ("attack_speed", "攻速", "Attack speed"),
+    "damage": ("percent_damage", "伤害", "Damage"),
+    "dodge": ("dodge", "闪避", "Dodge"),
+    "eng": ("engineering", "工程学", "Engineering"),
+    "elem": ("elemental_damage", "元素伤害", "Elemental damage"),
+    "range": ("range", "范围", "Range"),
+    "gun": ("ranged_damage", "远程伤害", "Ranged damage"),
+    "melee": ("melee_damage", "近战伤害", "Melee damage"),
+    "harvest": ("harvesting", "收获", "Harvesting"),
+    "luck": ("luck", "幸运", "Luck"),
+    "speed": ("speed", "速度", "Speed"),
+    "crit": ("crit_chance", "暴击率", "Crit chance"),
+    "regen": ("hp_regeneration", "生命再生", "HP regeneration"),
+    "leech": ("lifesteal", "生命窃取", "Life steal"),
+}
+PERCENT = {"speed", "attack", "damage", "dodge", "leech", "crit"}
+
+
+def hero(key, zh, en, skill, active, command, stats, weapons, tags, mastery):
+    return dict(key=key, lane=key, name=[zh, en], skill=skill, active=active, command=command,
+                stats=stats, weapons=weapons.split(), tags=tags.split(), mastery=mastery)
+
+
+HEROES = [
+    hero("arc", "引雷员", "Storm Runner",
+         ["每移动 360 距离，闪电连击至多 3 个敌人", "Move 360 units to chain lightning through up to 3 enemies"],
+         ["雷暴", "Thunderstorm"], ["闪电扫过附近 9 个敌人", "Strike up to 9 nearby enemies"],
+         dict(elem=3, speed=10, armor=-3), "wand taser lightning_shiv smg stick shuriken",
+         "stat_elemental_damage stat_speed", ["连击增至 5 个目标，充能距离降至 270", "5 targets, charges in 270 units"]),
+    hero("rig", "铆钉师", "Riveter",
+         ["站定 0.9 秒架起双管炮，移动时收起", "Stand still for 0.9s to deploy a twin sentry. Moving recalls it"],
+         ["交叉火力", "Crossfire"], ["移动中也能连射 5 秒", "Fire on the move for 5s"],
+         dict(eng=5, armor=2, speed=-10), "wrench screwdriver plank rock pistol stick",
+         "stat_engineering structure", ["架炮只需 0.4 秒，并加装第三根炮管", "Deploy in 0.4s with a third barrel"]),
+    hero("bloom", "育种师", "Seedkeeper",
+         ["每 6 秒播种，2 秒后靠近收割，回复 2 生命并震伤敌人", "Plant every 6s. Step near a 2s-old sprout to heal 2 and hit nearby enemies"],
+         ["春雷", "Spring Tide"], ["立刻收割全部幼苗，额外回复 3 生命并震击", "Harvest all sprouts, heal 3 more and release a pulse"],
+         dict(harvest=15, hp=4, attack=-15), "pruner hand chopper scissors stick wand",
+         "stat_harvesting stat_max_hp", ["播种间隔降至 4 秒，每次收割额外回复 1", "Plant every 4s and heal 1 more per harvest"]),
+    hero("guard", "擂台手", "Ringsider",
+         ["近身击杀 6 个敌人后打出冲击波，回复 1 生命", "Every 6 kills within 240 units, release a shockwave and heal 1"],
+         ["重锤", "Haymaker"], ["引爆近身冲击波，命中时回复 4 生命", "Heavy shockwave. Heal 4 if it hits"],
+         dict(melee=4, hp=5, range=-45, gun=-3), "fist knife rock spiky_shield scissors stick",
+         "stat_melee_damage stat_lifesteal", ["只需击杀 4 个，冲击波半径增加 55", "Only 4 kills needed. Radius +55"]),
+    hero("mark", "悬赏客", "Bounty Scout",
+         ["猎杀带准星的目标，4 秒内击杀可得 3 材料", "Kill the marked enemy within 4s to earn 3 materials"],
+         ["结算", "Cash Out"], ["狙击悬赏目标，在落点造成范围伤害", "Snipe the bounty and hit nearby targets"],
+         dict(gun=3, range=55, harvest=-15), "pistol smg revolver crossbow slingshot knife",
+         "stat_ranged_damage stat_crit_chance", ["每次赏金增至 5，换目标更快", "Earn 5 per bounty, shorter delay"]),
+    hero("fuse", "烟火师", "Fusekeeper",
+         ["每 2.6 秒在脚下埋一枚烟花，1.3 秒后炸开", "Drop a firework every 2.6s. It detonates after 1.3s"],
+         ["压轴礼炮", "Finale"], ["立即引爆烟花并在身边点燃一圈礼炮", "Detonate all fuses and light a ring of fireworks"],
+         dict(elem=3, damage=12, speed=-7, armor=-1), "shredder plank torch double_barrel_shotgun pistol wand",
+         "stat_elemental_damage explosion", ["引信缩至 0.9 秒，炸开半径增加 50", "0.9s fuse and +50 blast radius"]),
+]
+
+
+def card(key, zh, en, stats, text="", eng=""):
+    return dict(key=key, name=[zh, en], stats=stats, detail=[text, eng])
+
+
+# Each channel offers two trigger modules and two stat packages.
+MODULES = {
+    "arc": [
+        card("static", "静电鞋", "Static Soles", dict(speed=4),
+             "每移动 240 距离，向最近敌人放电一次", "Zap the nearest enemy every 240 units moved"),
+        card("capacitor", "并联电容", "Capacitor", dict(elem=2),
+             "施放主动技时，额外连击 4 个敌人", "Your active skill also chains to 4 enemies"),
+        card("slipstream", "顺风道", "Slipstream", dict(speed=9, dodge=7, hp=-2)),
+        card("ion", "离子风", "Ion Wind", dict(elem=5, attack=7, armor=-1)),
+    ],
+    "rig": [
+        card("drone", "蜂鸟机", "Hummingbird", dict(eng=2),
+             "每 3 秒自动向至多 2 个目标开火，可移动", "Shoot up to 2 targets every 3s, even while moving"),
+        card("winch", "手摇发电机", "Hand Dynamo", dict(armor=1),
+             "站定时主动技冷却速度翻倍", "Recharge your active twice as fast while stationary"),
+        card("bulkhead", "铆接壁垒", "Bulkhead", dict(armor=4, eng=3, speed=-5)),
+        card("gears", "精密齿轮", "Gear Train", dict(eng=5, range=35)),
+    ],
+    "bloom": [
+        card("dew", "晨露", "Morning Dew", dict(harvest=6),
+             "每 5 秒回复 1 生命", "Heal 1 every 5s"),
+        card("rhizome", "共生根", "Root Network", dict(hp=3),
+             "施放主动技时播种一株可回复 2 生命的爆裂幼苗", "Using your active plants a burst sprout that heals 2"),
+        card("orchard", "立体果园", "Orchard", dict(harvest=16, luck=6, damage=-6)),
+        card("graft", "嫁接", "Grafting", dict(regen=4, hp=5, speed=-3)),
+    ],
+    "guard": [
+        card("parry", "反震拳", "Counterpunch", dict(melee=2),
+             "受伤时震击近身敌人，冷却 2 秒", "Release a pulse when hurt. 2s cooldown"),
+        card("salve", "止血带", "Tourniquet", dict(hp=3),
+             "生命不足一半时，主动技额外回复 5 生命", "Actives heal 5 more below half HP"),
+        card("spar", "贴身缠斗", "Infighting", dict(melee=5, leech=4, range=-30)),
+        card("footwork", "蝴蝶步", "Footwork", dict(dodge=10, speed=5, armor=-1)),
+    ],
+    "mark": [
+        card("tips", "零头赏金", "Loose Change", dict(luck=5),
+             "每击杀 12 个敌人获得 2 材料", "Gain 2 materials per 12 enemies killed"),
+        card("salvo", "狙击手记", "Spotter", dict(crit=4),
+             "每 4 秒狙击范围内最远的敌人", "Snipe the farthest target in reach every 4s"),
+        card("eagle", "鹰眼", "Eagle Eye", dict(gun=4, range=50, hp=-3)),
+        card("lucky", "幸运弹壳", "Lucky Brass", dict(crit=10, luck=12, attack=-5)),
+    ],
+    "fuse": [
+        card("ash", "余烬接力", "Ash Relay", dict(elem=2),
+             "每击杀 8 个敌人，在其脚下埋一枚烟花", "Drop a firework at every 8th kill"),
+        card("flare", "信号弹", "Signal Flare", dict(damage=6),
+             "主动技额外向附近 2 个敌人投掷烟花", "Actives lob fireworks at 2 enemies"),
+        card("kindle", "烈性燃料", "Hot Fuel", dict(damage=17, armor=-2)),
+        card("fanfare", "连珠炮", "Cannonade", dict(attack=14, elem=3, range=-20)),
+    ],
+}
+
+
+def gear(key, zh, en, tier, price, limit, stats, text="", eng=""):
+    return dict(card(key, zh, en, stats, text, eng), tier=tier, price=price, limit=limit)
+
+
+GOODS = {
+    "arc": [
+        gear("fin", "尾翼", "Tail Fin", 0, 18, -1, dict(speed=4, attack=3, hp=-1)),
+        gear("cell", "摩擦电池", "Friction Cell", 1, 42, 1, dict(elem=1),
+             "每移动 500 距离，向 2 个敌人放电", "Zap 2 enemies every 500 units moved"),
+    ],
+    "rig": [
+        gear("ruler", "游标卡尺", "Calipers", 0, 21, -1, dict(eng=2, range=15, attack=-4)),
+        gear("tripod", "折叠脚架", "Tripod", 2, 72, 1, dict(armor=1),
+             "站定后每 1.5 秒发射一发工程弹", "Fire an engineering shot every 1.5s standing still"),
+    ],
+    "bloom": [
+        gear("loam", "营养土", "Rich Soil", 0, 21, -1, dict(harvest=6, regen=1, speed=-2)),
+        gear("cress", "口袋菜园", "Pocket Garden", 2, 69, 1, dict(harvest=4),
+             "每 10 秒播种一株幼苗，2 秒后靠近可回血并震击", "Every 10s plant a sprout. Approach after 2s to heal and pulse"),
+    ],
+    "guard": [
+        gear("wrap", "拳击绷带", "Hand Wraps", 0, 19, -1, dict(hp=3, melee=1, range=-12)),
+        gear("gong", "开场锣", "Opening Bell", 1, 40, 1, dict(melee=2),
+             "每波前 3 次受伤时震击近身敌人", "Pulse the first 3 times you take damage each wave"),
+    ],
+    "mark": [
+        gear("lens", "单筒镜", "Monocular", 1, 36, -1, dict(gun=2, crit=4, speed=-3)),
+        gear("voucher", "委托单", "Contract", 2, 68, 1, dict(luck=4),
+             "每击杀 20 个敌人获得 3 材料", "Gain 3 materials per 20 enemies killed"),
+    ],
+    "fuse": [
+        gear("flint", "打火石", "Flint", 0, 20, -1, dict(elem=2, damage=3, regen=-1)),
+        gear("clock", "发条雷", "Clock Mine", 1, 45, 1, dict(speed=-2),
+             "每 5 秒埋一枚烟花，1.3 秒后炸开", "Drop a firework every 5s. It detonates after 1.3s"),
+    ],
+}
+
+
+def caption(stats, lang):
+    return ["{:+d}{} {} ".format(n, "%" if key in PERCENT else "", STATS[key][lang+1]).strip()
+            for key, n in stats.items()]
+
+
+def catalog():
+    entries = []
+    for i, lane in enumerate(LANES):
+        for kind, group in (("hero", [HEROES[i]]), ("chip", MODULES[lane]), ("good", GOODS[lane])):
+            for source in group:
+                entry = dict(source, kind=kind, lane=lane)
+                entry["labels"] = [caption(source["stats"], j) for j in range(2)]
+                entry["stats"] = {"stat_" + STATS[k][0]: n for k, n in source["stats"].items()}
+                entries.append(entry)
+    assert len({d["key"] for d in entries}) == len(entries) == 42
+    return dict(lanes=LANES, colors=COLORS, titles=TITLES, entries=entries, waves=[1, 4, 8, 12, 16])
