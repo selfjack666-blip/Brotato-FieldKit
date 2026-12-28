@@ -9,7 +9,7 @@ func _init():
 	if art_dir.empty():
 		quit(1)
 		return
-	import_sheet("heads", 3, 2, "arc rig bloom guard mark fuse")
+	# Run art/lineup.py for the two accessory layers on the native white body.
 	import_sheet("arms", 3, 2, "rail hive sickle ram deed nova")
 	import_sheet("rules", 4, 3, "flywheel oath rings twin mirror ticket anchor axle fold idle tape glass")
 	import_sheet("pets", 3, 2, "volt aegis tuber maw magnet blister")
@@ -73,9 +73,15 @@ func import_sheet(source, columns, rows, labels):
 		var index = Vector2(i%columns, int(i/columns))
 		var location = index*cell_size
 		var cut = Rect2(location,cell_size)
-		if source in ["heads","pets"] and i==5:
+		if source=="pets" and i==5:
 			cut.position.x-=12
 			cut.size.x+=12
+		if source=="rules":
+			# The gauge rises higher than the other icons in the bottom row.
+			var gutters = [0,375,703 if i%columns==1 else 731,sheet.get_height()]
+			var row = int(index.y)
+			cut.position.y = gutters[row]
+			cut.size.y = gutters[row+1]-gutters[row]
 		var sprite = crop_cell(sheet, cut)
 		var normal = fit(sprite, 123, 123)
 		var icon = blank(128)
@@ -87,16 +93,4 @@ func import_sheet(source, columns, rows, labels):
 			var full = fit(sprite,128,128)
 			hand.blit_rect(full,Rect2(Vector2.ZERO,full.get_size()),((hand.get_size()-full.get_size())*0.5).floor())
 			asset(hand,key + "_hand")
-		if source=="heads":
-			var head = fit(sprite,100,103)
-			var face = blank(150)
-			var hat = blank(150)
-			var pos = Vector2(floor((150-head.get_width())/2.0),112-head.get_height())
-			if key=="arc":
-				pos.x-=7
-			var seam = 57 - pos.y
-			hat.blit_rect(head, Rect2(0,0,head.get_width(),seam), pos)
-			face.blit_rect(head, Rect2(0,seam,head.get_width(),head.get_height()-seam), pos+Vector2(0,seam))
-			asset(hat,key + "_hat")
-			asset(face,key + "_face")
 	assert(preview.save_png(art_dir.plus_file(source + "_d_preview.png"))==OK)
