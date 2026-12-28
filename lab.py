@@ -13,7 +13,7 @@ if not (PROJECT / "project.godot").is_file():
     PROJECT = LOCAL / "project"
 EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
 DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "v2seed", "v2resume", "v3seed", "v3resume",
-         "drive_shop", "overclock", "drive_tour", "range", "odds_live")
+         "drive_shop", "overclock", "drive_tour")
 AUTOMATED = DRIVE + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
@@ -89,7 +89,7 @@ def run(mode, project, package):
         if not automated:
             return
         try:
-            timeout = 900 if mode in ("expedition", "stress", "tour", "drive_tour", "odds", "odds_live") else 270
+            timeout = 900 if mode in ("expedition", "stress", "tour", "drive_tour", "odds", "drive_shop") else 270
             until = time.monotonic() + timeout
             while proc.poll() is None:
                 if time.monotonic() > until:

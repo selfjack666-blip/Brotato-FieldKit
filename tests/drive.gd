@@ -80,18 +80,18 @@ func test_odds():
 	var result = []
 	for boosted in [false,true]:
 		ItemService.fieldkit_weighted = boosted
-		var total = [0,0,0,0,0,0,0]
+		var total = [0,0,0,0,0,0,0,0,0]
 		for wave in [1,6,12,18]:
 			setup("arc",6)
 			RunData.current_wave = wave
 			seed(86171+wave)
 			var previous = []
-			var counts = [0,0,0,0,0,0,0]
+			var counts = [0,0,0,0,0,0,0,0,0]
 			for _roll in n:
 				var args = ItemServiceGetShopItemsArgs.new([[],[],[],[]],0)
 				args.prev_items = previous
 				var offers = ItemService.get_player_shop_items(wave,0,args)
-				var flags = [false,false,false]
+				var flags = [false,false,false,false]
 				for slot in offers:
 					var item = slot[0]
 					if item is WeaponData:
@@ -106,29 +106,34 @@ func test_odds():
 						if item.my_id_hash in ItemService.fieldkit_shelf:
 							flags[0]=true
 							counts[5]+=1
+						if item.my_id_hash in ItemService.fieldkit_pets:
+							flags[3]=true
+							counts[8]+=1
 						if item.my_id.begins_with("item_fieldkit_module_"):
 							check(false,"private card in shop")
 				for k in 3:
 					counts[k] += int(flags[k])
+				counts[7] += int(flags[3])
 				previous=offers
-			print("RADIO ODDS boosted=",boosted," wave=",wave," n=",n," rules/arms/match/armslots/goodslots/rulehits/matchhits=",counts)
-			for k in 7:
+			print("RADIO ODDS boosted=",boosted," wave=",wave," n=",n," rules/arms/match/armslots/goodslots/rulehits/matchhits/pets/pethits=",counts)
+			for k in 9:
 				total[k]+=counts[k]
 		result.append(total)
 		print("RADIO TOTAL boosted=",boosted," n=",n*4," counts=",total)
 	check(result[1][0] > result[0][0]*1.7, "rule discovery boost")
 	check(result[1][1] > result[0][1]*1.15,"weapon discovery boost")
 	check(result[1][2] > result[0][2]*1.12,"held family boost")
-	check(result[1][5] < result[1][4]*0.52,"reserve regular item slots")
-	for key in db.rules:
+	check(result[1][5]+result[1][8] < result[1][4]*0.55,"reserve regular item slots")
+	check(result[1][7]>result[0][7]*1.2,"pets found more often")
+	for key in db.rules + db.pets:
 		RunData.add_item(db.objects[key],0)
 	var respected = true
 	for _roll in 250:
 		var args = ItemServiceGetShopItemsArgs.new([[],[],[],[]],0)
 		for slot in ItemService.get_player_shop_items(18,0,args):
-			if slot[0] is ItemData and slot[0].my_id_hash in ItemService.fieldkit_shelf:
+			if slot[0] is ItemData and (slot[0].my_id_hash in ItemService.fieldkit_shelf or slot[0].my_id_hash in ItemService.fieldkit_pets):
 				respected=false
-	check(respected,"all twelve native purchase limits")
+	check(respected,"all eighteen native purchase limits")
 	finish()
 
 
@@ -141,6 +146,7 @@ func begin_arena():
 
 func test_flight():
 	setup("arc",6)
+	RunData.current_wave=2
 	RunData.add_stat(Keys.stat_max_hp_hash,100,0)
 	RunData.add_item(db.objects.tape,0)
 	RunData.add_item(db.objects.axle,0)
@@ -398,4 +404,209 @@ func test_v2resume():
 	var a=get_tree().current_scene.get_node_or_null("FieldKitPilot0")
 	check(a!=null and a._master("bloom") and a.drive.charges==2 and a.growth.size()>0,"continued a 2.0 run in a 3.0 battle")
 	snapshot("migrated")
+	finish()
+
+
+func test_v3seed():
+	setup("arc",6)
+	RunData.current_wave = 16
+	RunData.add_gold(2600,0)
+	for key in ["deed","hive","nova","ram","rail"]:
+		RunData.add_weapon(db.families[key][2],0)
+	var order = ["static","capacitor","lucky","salvo","salve"]
+	for i in order.size():
+		RunData.add_item(db.module_for_pick(order[i],i+1),0)
+	var lucky = RunData.get_player_item(db.objects.lucky.my_id_hash,0)
+	var after = RunData.mutate_item(lucky,0)
+	if after==null:
+		RunData.remove_item(lucky,0,false,false)
+		RunData.add_item(lucky,0)
+	check(db.inventory(0).chips==order and db.objects.lucky.effects[0].custom_key=="","native item reorder preserves acquisition order and shared catalog")
+	print("RADIO MUTATION ",after!=null," deck=",db.inventory(0).chips)
+	for item in [db.families.rail[2],db.objects.flywheel,db.objects.tape,db.objects.maw]:
+		RunData.forced_shop_items.append([item,16])
+	var shop=add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.9),"timeout")
+	snapshot("full_inventory")
+	for j in 4:
+		var card=shop._get_shop_items_container(0).get_shop_item_node(j)
+		var price=card.value
+		var before=RunData.get_player_gold(0)
+		card._button.emit_signal("pressed")
+		yield(get_tree().create_timer(0.24),"timeout")
+		check(price>0 and RunData.get_player_gold(0)==before-price,"actual price paid "+str(j))
+	check(has_red() and RunData.get_player_weapons_ref(0).size()==6,"native full inventory auto-combine to IV")
+	check(at("attack_speed")>0 and db.inventory(0).gear.has("tape") and RunData.get_nb_pets(0)==1,"combination of rule, pet and weapon")
+	snapshot("auto_combined")
+	shop.on_paused()
+	yield(get_tree().create_timer(0.42),"timeout")
+	check(ProgressData.saved_run_state.has_run_state,"saved rule and weapon progress")
+	finish()
+
+
+func has_red():
+	for gun in RunData.get_player_weapons_ref(0):
+		if gun.my_id=="weapon_fieldkit_rail_4":
+			return gun.upgrades_into==null and gun.get_current_stats(0).damage>0
+	return false
+
+
+func test_v3resume():
+	if not ProgressData.saved_run_state.has_run_state:
+		check(false,"no v3 fixture")
+		finish()
+		return
+	RunData.continue_current_run_in_shop()
+	var shop=add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.76),"timeout")
+	var bag = db.inventory(0)
+	check(bag.chips==["static","capacitor","lucky","salvo","salve"],"module chronology survived a complete restart")
+	check(bag.gear.has("flywheel") and bag.gear.has("tape") and has_red() and RunData.get_nb_pets(0)==1,"rules, red weapon and pet reloaded")
+	shop._get_go_button(0).emit_signal("pressed")
+	yield(get_tree().create_timer(2.4),"timeout")
+	var a = get_tree().current_scene.get_node("FieldKitPilot0")
+	check(a.drive.arsenal.guns.size()==6 and a.drive.rewind_period==6.0 and a.spawner.pets.size()==1,"restored equipment bound to live actors")
+	check(a.skill=="arc" and a.form=="guard" and a.drive.surge.lane=="guard" and a.abilities.mark,"separate hero, latest form and paired passives")
+	snapshot("v3_restored")
+	finish()
+
+
+func test_overclock():
+	setup("arc",6)
+	RunData.add_stat(Keys.stat_max_hp_hash,650,0)
+	begin_arena()
+	yield(get_tree().create_timer(1.38),"timeout")
+	var a=get_tree().current_scene.get_node("FieldKitPilot0")
+	var d=a.drive
+	var s=d.surge
+	check(s.prime and s.charge==2 and not s.active(),"first wave has two free initial cores")
+	check(db.sounds.size()==5 and AudioServer.get_bus_index("Sound")>=0 and d.impact_sound.bus=="Sound","five cues route through game sound volume")
+	for i in 4:
+		var foe=spawn_near(a,370,i*PI/2,90000)
+		foe._can_move=false
+	var bullet=load("res://projectiles/bullet_enemy/enemy_projectile.tscn")
+	var shot=a.world.get_node_from_pool(bullet.get_instance_id(),a.world._enemy_projectiles)
+	if shot==null:
+		shot=bullet.instance()
+		shot.set_meta("pool_id",bullet.get_instance_id())
+		a.world.add_enemy_projectile(shot)
+	else:
+		shot.shoot()
+	shot.global_position=a.pilot.global_position+Vector2(135,0)
+	shot.velocity=Vector2.LEFT*16
+	press(KEY_SPACE)
+	yield(get_tree().create_timer(0.21),"timeout")
+	check(a.totals.events.get("deflect",0)==1 and not shot._hitbox.active,"dash catches active enemy shot via the native hitbox")
+	check(s.active() and s.charge==0 and a.totals.events.get("counter",0)==1 and a.totals.events.get("surge",0)==1,"one counter activates first overdrive")
+	check(d.impact_sound.stream==db.sounds.burst and d.motion_sound.stream==db.sounds.dash,"distinct impact and dash streams")
+	var until=s.until
+	var check_time=a.seconds
+	get_tree().paused=true
+	yield(get_tree().create_timer(0.27,true),"timeout")
+	check(abs(check_time-a.seconds)<0.001 and s.until==until,"pause freezes overdrive")
+	get_tree().paused=false
+	snapshot("first_counter")
+	s.collect("test_extra")
+	check(s.charge==0 and s.until==until,"no charge or extension while active")
+	yield(get_tree().create_timer(5.1),"timeout")
+	a.world.on_chal_popup()
+	yield(get_tree().create_timer(0.15),"timeout")
+	check(a.hud.offset.y<=-100,"clear the native achievement panel")
+	a.world.on_chal_popout()
+	yield(get_tree().create_timer(0.54),"timeout")
+	check(a.hud.offset.y==0,"return to the lower margin")
+	check(not s.active() and a.totals.events.get("pulse_arc",0)>=7,"five-second burst ends in real time")
+	Engine.time_scale=2.0
+	for lane in db.lane_ids:
+		s.until=-1.0
+		s.next_drop=0
+		s.gems.clear()
+		s.charge=0
+		a.form=lane
+		s.configure(a,d)
+		s.prime=false
+		s.charge=0
+		s.drop(a.pilot.global_position)
+		yield(get_tree().create_timer(0.08),"timeout")
+		check(s.charge==1 and s.gems.empty(),"floor pickup "+lane)
+		s.collect("core")
+		s.collect("risk_core")
+		yield(get_tree().create_timer(0.22),"timeout")
+		check(s.active() and a.totals.events.get("pulse_"+lane,0)>=1 and s.title==db.forms[lane].name[0],"running form "+lane)
+		if lane=="guard":
+			check(a.pilot._invincibility_timer.time_left>0.95,"temporary protection on Bulwark")
+		if lane=="fuse":
+			check(a.totals.events.get("surge_bomb",0)>0,"targeted barrage")
+		snapshot("form_"+lane)
+	for i in 92:
+		a.bursts.emit("burst",a.pilot.global_position,85,s.CORE,0.4)
+	check(a.bursts.layers.size()==a.bursts.LIMIT,"bounded effect list")
+	print("RADIO OVERCLOCK ",a.totals.events)
+	finish()
+
+
+func test_drive_shop():
+	seed(1674)
+	for rule in ["melee","ranged","empty","red","ban","lock"]:
+		setup("arc",6)
+		var fx=RunData.get_player_effects(0)
+		match rule:
+			"melee":
+				fx[Keys.no_ranged_weapons_hash]=1
+			"ranged":
+				fx[Keys.no_melee_weapons_hash]=1
+			"empty":
+				fx[Keys.effect_no_weapon_in_shop_hash]=1
+			"red":
+				fx[Keys.min_weapon_tier_hash]=3
+			"ban":
+				RunData.players_data[0].banned_items.append(db.families.rail[0].my_id_hash)
+				RunData.players_data[0].banned_items.append(db.objects.oath.my_id_hash)
+			"lock":
+				fx[Keys.guaranteed_shop_items_hash]=[[db.objects.rings.my_id_hash,1]]
+		var ok = true
+		for trial in 110:
+			var args=ItemServiceGetShopItemsArgs.new([[],[],[],[]],0)
+			var offers=ItemService.get_player_shop_items(1,0,args)
+			var count = 0
+			for offer in offers:
+				var item=offer[0]
+				if item is WeaponData:
+					count+=1
+					if rule=="melee":
+						ok=ok and item.type==WeaponData.Type.MELEE
+					if rule=="ranged":
+						ok=ok and item.type==WeaponData.Type.RANGED
+					if rule=="red":
+						ok=ok and int(item.tier)==3
+				if rule=="ban":
+					ok=ok and not item.my_id_hash in RunData.players_data[0].banned_items
+			if rule=="lock":
+				ok=ok and offers[2][0].my_id_hash==db.objects.rings.my_id_hash
+			ok=ok and count==(0 if rule=="empty" else 2)
+		check(ok,"native shop constraints "+rule)
+	setup("arc",6)
+	var picked = 0
+	var good = 0
+	for key in ["rail","deed","ram","hive","nova"]:
+		RunData.add_weapon(db.families[key][2],0)
+	RunData.current_wave=14
+	for boost in [false,true]:
+		ItemService.fieldkit_weighted=boost
+		var usable = 0
+		var weapons = 0
+		seed(12345)
+		for trial in 500:
+			var args = ItemServiceGetShopItemsArgs.new([[],[],[],[]],0)
+			for offer in ItemService.get_player_shop_items(14,0,args):
+				var item=offer[0]
+				if item is WeaponData:
+					weapons+=1
+					if item.weapon_id in db.arm_ids and RunData.can_take_weapon(item,0):
+						usable+=1
+		print("RADIO USABLE boost=",boost," n=",weapons," direct_merges=",usable)
+		if boost:
+			check(usable*float(picked)>weapons*float(good)*1.3,"weight ready-to-merge weapons at full inventory")
+		picked=weapons
+		good=usable
 	finish()

@@ -50,10 +50,14 @@ func _get_rand_item_for_wave(wave: int, player_index: int, type: int, args: GetR
 		# the shop's previous offers and the character's weapon constraints.
 		var attempts = 2 if not fieldkit_loadout.empty() else 1
 		for _try in attempts:
-			if fieldkit_loadout.has(pick.weapon_id_hash):
+			if fieldkit_loadout.has(pick.weapon_id_hash) and RunData.can_take_weapon(pick,player_index):
 				break
 			var extra = ._get_rand_item_for_wave(wave, player_index, type, args)
-			if fieldkit_loadout.has(extra.weapon_id_hash) or (not fieldkit_shelf.has(pick.my_id_hash) and fieldkit_shelf.has(extra.my_id_hash)):
+			# At six weapons a lower-grade duplicate may be unusable. Keep
+			# the native roll, but only boost candidates the player can buy.
+			if not fieldkit_shelf.has(extra.my_id_hash) or not RunData.can_take_weapon(extra,player_index):
+				continue
+			if fieldkit_loadout.has(extra.weapon_id_hash) or not fieldkit_shelf.has(pick.my_id_hash) or not RunData.can_take_weapon(pick,player_index):
 				pick = extra
 	args.fixed_tier = old_tier
 	args.skip_item_effect_modifications = false

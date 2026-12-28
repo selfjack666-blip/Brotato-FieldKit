@@ -675,6 +675,10 @@ func test_expedition():
 	expedition(false)
 
 
+func test_drive_tour():
+	expedition(false)
+
+
 func test_tour():
 	expedition(false)
 
@@ -689,21 +693,50 @@ func expedition(boost):
 	Engine.time_scale = 3.4
 	Engine.iterations_per_second = 120
 	seed(942)
-	var launch = show_briefing(false)
-	launch.choose(1 if boost else 0)
-	if mode!="drive_tour":
-		launch.weapon(6 if boost else 9)
-	launch.fresh.emit_signal("pressed")
+	if mode=="drive_tour":
+		RunData.current_zone=0
+		RunData.reset()
+		var bridge = Node.new()
+		get_tree().root.add_child(bridge)
+		get_tree().current_scene = bridge
+		get_tree().change_scene(MenuData.character_selection_scene)
+		for id in ["character_fieldkit_arc","weapon_fieldkit_rail_1","difficulty"]:
+			yield(get_tree().create_timer(1.6),"timeout")
+			var menu = get_tree().current_scene
+			var cell = match_item(menu,id)
+			if cell==null:
+				check(false,"absent "+id)
+				finish()
+				return
+			Utils.focus_player_control(cell,0)
+			yield(get_tree().create_timer(0.55),"timeout")
+			check(cell.item.my_id.begins_with(id),"selected "+cell.item.my_id)
+			snapshot("select_"+id)
+			cell.emit_signal("pressed")
+	else:
+		var launch = show_briefing(false)
+		launch.choose(1 if boost else 0)
+		launch.weapon(0 if boost else 9)
+		launch.fresh.emit_signal("pressed")
 	if boost:
 		RunData.add_stat(Keys.stat_max_hp_hash, 2200, 0)
 		RunData.add_stat(Keys.stat_armor_hash, 120, 0)
 		RunData.add_stat(Keys.stat_engineering_hash, 16, 0)
+		for key in db.pets + db.rules:
+			RunData.add_item(db.objects[key],0)
+		for family in ["ram","sickle","deed","nova","rail"]:
+			RunData.add_weapon(db.families[family][2],0)
 	db.auto_cast = true
 	var last_id = -1
 	var shop_count = 0
 	var wave_count = 0
 	var rewards = 0
 	var choices = []
+	var bursts = 0
+	var per_wave = {}
+	var recovered = 0
+	var failed_order = 0
+	var shots = 0
 	var started_at = OS.get_ticks_msec()
 	var arrived_at = started_at
 	var entering = 0
@@ -741,8 +774,30 @@ func expedition(boost):
 			if not boost:
 				if RunData.wave_in_progress and not actor.settled and not actor.pilot.dead:
 					navigate(actor)
+					if mode=="drive_tour":
+						drive_input(actor)
 				else:
 					steer(Vector2.ZERO)
+			elif RunData.wave_in_progress and not actor.settled and not actor.pilot.dead:
+				if entering%10==0:
+					steer(Vector2.RIGHT if entering%20==0 else Vector2.LEFT)
+					press(KEY_SPACE)
+				if entering%37==0:
+					press(KEY_E)
+			if actor.drive!=null and actor.drive.surge!=null:
+				var surge=actor.drive.surge
+				if surge.active() and not per_wave.has(RunData.current_wave):
+					per_wave[RunData.current_wave] = actor.seconds
+					print("RADIO FIRST BURST wave=",RunData.current_wave," time=",actor.seconds," form=",surge.lane)
+					if RunData.current_wave in [1,2,5,9,13,17,20]:
+						snapshot("surge_"+str(RunData.current_wave))
+			if entering==21 and boost:
+				var species = {}
+				for pet in actor.spawner.pets:
+					if "species" in pet and pet.loaded:
+						species[pet.species]=true
+				check(species.size()==6 and actor.drive.arsenal.guns.size()==6,"six pets and six weapons live at wave "+str(RunData.current_wave))
+				print("RADIO STRESS wave=",RunData.current_wave," layers=",actor.bursts.layers.size()," fps=",Engine.get_frames_per_second()," hp=",actor.pilot.max_stats.health)
 			if entering == 21 and RunData.current_wave in [1,5,9,13,17,20]:
 				snapshot("wave"+str(RunData.current_wave))
 			if scene._upgrades_ui.visible:
@@ -769,6 +824,15 @@ func expedition(boost):
 			shop_count += 1
 			var radio = scene.get_node("FieldKitRadio")
 			var eligible = RunData.current_wave in [1,4,8,12,16]
+			if not radio.report.empty():
+				var records = radio.report.stats.events
+				bursts += records.get("surge",0)
+				recovered += records.get("rewind",0)
+				shots += records.get("dash",0)
+			if mode=="drive_tour" or boost:
+				print("RADIO TALLY ",RunData.current_wave," skill events ",radio.report.stats.events)
+				if RunData.current_wave in [1,3,7,11,15,19]:
+					snapshot("shelf_"+str(RunData.current_wave))
 			check(not radio.report.empty() and radio.report.wave==RunData.current_wave,"wave summary matches completed fight")
 			check(not radio.open and scene.is_processing_input(),"native shelf has focus")
 			if eligible:
@@ -803,12 +867,18 @@ func expedition(boost):
 						radio.reroll()
 				if offer < 0:
 					offer = 0
+				if RunData.current_wave in [1,8,16]:
+					radio._select(offer)
+					yield(get_tree().create_timer(0.2),"timeout")
+					snapshot("draft_"+str(RunData.current_wave))
 				choices.append(radio.offers[offer])
 				radio.choose(offer)
 				yield(get_tree().create_timer(0.5),"timeout")
+			if db.inventory(0).chips!=choices:
+				failed_order += 1
 			check(db.inventory(0).chips==choices, "no lost or doubled choices")
 			var shelf = scene._get_shop_items_container(0)
-			for turn in (6 if mode=="tour" else 1):
+			for turn in (6 if mode in ["tour","drive_tour"] else 1):
 				if turn>0:
 					var left = RunData.get_player_gold(0)
 					if left < scene._reroll_price[0]+28+RunData.current_wave*2:
@@ -825,6 +895,14 @@ func expedition(boost):
 						priority += 70
 						if "wrench" in card.item_data.my_id or "screwdriver" in card.item_data.my_id or "smg" in card.item_data.my_id:
 							priority += 100
+					if mode=="drive_tour" and card.item_data is WeaponData:
+						var tag = card.item_data.weapon_id
+						if tag=="weapon_fieldkit_rail":
+							priority = 300
+						elif tag in ["weapon_fieldkit_nova","weapon_fieldkit_hive","weapon_fieldkit_sickle"]:
+							priority = 46
+						else:
+							continue
 					moves.append([priority,j])
 				for _idx in range(moves.size()):
 					var best = moves[0]
@@ -838,16 +916,37 @@ func expedition(boost):
 					if not (card.item_data is WeaponData) and best[0] <= (3 if mode=="tour" else 0):
 						continue
 					if card.item_data is WeaponData and not RunData.can_take_weapon(card.item_data,0):
-						continue
+						if mode!="drive_tour" or card.item_data.weapon_id!="weapon_fieldkit_rail":
+							continue
+						# Make a slot by combining a real pair when only a lower tier is offered.
+						for held in RunData.get_player_weapons_ref(0):
+							if held.weapon_id==card.item_data.weapon_id and RunData.can_combine(held,0):
+								print("RADIO MANUAL MERGE ",held.my_id)
+								scene._on_item_combine_button_pressed(held,0)
+								yield(get_tree().create_timer(0.19),"timeout")
+								break
+						card = shelf.get_shop_item_node(best[1])
+						if card.item_data==null or not RunData.can_take_weapon(card.item_data,0):
+							continue
+					if mode=="drive_tour":
+						print("RADIO PURCHASE ",RunData.current_wave," ",card.item_data.my_id," price=",card.value)
 					card._button.emit_signal("pressed")
 					yield(get_tree().create_timer(0.3),"timeout")
 			yield(get_tree().create_timer(0.36),"timeout")
+			if mode=="drive_tour":
+				var guns = []
+				for weapon in RunData.get_player_weapons_ref(0):
+					guns.append(weapon.my_id)
+				print("RADIO LOADOUT ",RunData.current_wave," ",guns, " hp=",RunData.get_player_max_health(0)," pets=",RunData.get_nb_pets(0)," damage=",Utils.get_stat(Keys.stat_percent_damage_hash,0))
 			print("RADIO BOUGHT wave=",RunData.current_wave," gear=",RunData.get_player_items_ref(0).size()," weapons=",RunData.get_player_weapons_ref(0).size())
 			scene._get_go_button(0).emit_signal("pressed")
 		elif scene is BaseEndRun:
 			if entering<4:
 				continue
 			snapshot("result")
+			print("RADIO CAMPAIGN workshops=",shop_count," first_bursts=",per_wave," bursts_through_shops=",bursts," dashes=",shots," rewinds=",recovered," item_errors=",failed_order)
+			if mode=="drive_tour" or boost:
+				check(per_wave.has(1) and bursts>=3 and shots>=2,"first wave and sustained overdrive")
 			print("RADIO COMPLETED ",mode," waves=",wave_count," shops=",shop_count," rewards=",rewards," picks=",choices," elapsed_ms=",OS.get_ticks_msec()-started_at)
 			check(wave_count==20 and shop_count==19 and choices.size()==5 if boost else wave_count>=5,"campaign coverage")
 			finish()
@@ -856,11 +955,41 @@ func expedition(boost):
 	finish()
 
 
+func drive_input(a):
+	var d = a.drive
+	if d==null or a.seconds < 1.6:
+		return
+	var hp = a.pilot.current_stats.health
+	if d.chronos<=0 and d.lost_health()>0 and hp<=a.pilot.max_stats.health*0.87 and not d.dashing:
+		press(KEY_E)
+		return
+	var center = a.pilot.global_position
+	if d.charges>0 and a.seconds-d.last_dash>1.5 and a._target(center,300 if d.charges==d.capacity else 155)!=null:
+		var dir=Input.get_vector("button_move_left","button_move_right","button_move_up","button_move_down")
+		var goal=d.bounded(center+dir*270.0)
+		if center.distance_to(goal)>155 and a._target(goal,115)==null:
+			press(KEY_SPACE)
+
+
 func rate(item):
 	var score = 0
 	var priority = {"stat_engineering":16 if mode=="stress" else 0, "stat_elemental_damage":12, "stat_speed":5,"stat_armor":12,"stat_max_hp":8,"stat_hp_regeneration":7,
 		"stat_dodge":6,"stat_attack_speed":4,"stat_harvesting":4,"stat_lifesteal":4,"stat_melee_damage":3,
 		"stat_luck":2,"stat_percent_damage":6,"stat_range":1,"stat_crit_chance":1,"stat_ranged_damage":1}
+	if mode=="drive_tour":
+		var tag = db.identities.get(item.my_id,"")
+		if tag in db.pets:
+			return 83
+		if tag in db.rules:
+			return {"flywheel":85,"twin":68,"rings":62,"ticket":51,"axle":78,"tape":57,"idle":37,"oath":20 if Utils.get_stat(Keys.stat_armor_hash,0)<=-1 else -1}.get(tag,-20)
+		priority.stat_armor = 15
+		priority.stat_elemental_damage = 15
+		priority.stat_dodge = 11
+		priority.stat_max_hp = 11
+		priority.stat_hp_regeneration = 10
+		priority.stat_speed = 9
+		priority.stat_attack_speed = 9
+		priority.stat_percent_damage = 9
 	if mode == "tour":
 		priority.stat_dodge = 11
 		priority.stat_armor = 15
