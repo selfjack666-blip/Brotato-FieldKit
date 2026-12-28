@@ -25,33 +25,42 @@ func configure(source):
 	layer = 2
 
 
+func _tag(x,w,title,space_for_value):
+	var plate = ui.box(self,x,993,w,60,Color(0.025,0.023,0.026,0.83),Color(0,0,0,0.8),2,7)
+	var title_label = ui.text(plate,title,11,2,w-space_for_value-13,43,23,Color.white)
+	title_label.clip_text = true
+	return plate
+
+
+func _floating(y,w,size,tone):
+	var line = ui.text(self,"",28,y,w,44,size,tone)
+	var font = ui.font(size).duplicate()
+	font.outline_size = 4
+	font.outline_color = Color.black
+	line.add_font_override("font",font)
+	return line
+
+
 func _ready():
-	var plate = ui.box(self, 30, 923, 370, 120, Color(0.04,0.07,0.13,0.89), Color(accent,0.57), 2, 16)
-	ui.pic(plate, db.objects[actor.skill].icon, 7, 14, 80)
-	skill_label = ui.text(plate, "Q  " + db.entries[actor.skill].active[db.language()], 91, 10, 203, 42, 25)
-	amount = ui.text(plate, "", 281, 10, 72, 42, 23, accent, 2)
-	sub = ui.text(plate, "", 92, 52, 267, 41, 21, ui.MUTE)
-	ui.box(plate, 16, 98, 336, 8, ui.LIFT, Color.transparent, 0, 4)
-	bar = ui.box(plate, 16, 98, 1, 8, accent, Color.transparent, 0, 4)
-	var mod_plate = ui.box(self,410,923,311,120,Color(0.035,0.06,0.10,0.91), Color("#34647b"),2,16)
-	ui.text(mod_plate,db.say("空格  冲刺","Space   Dash"),16,6,169,38,23,actor.drive.GRID)
-	dash_label = ui.text(mod_plate,"",180,6,111,38,22,ui.PAPER,2)
+	# One row on the game's margin. No permanent portrait or extra backdrop.
+	var span = 200 if db.language()==0 else 243
+	var primary = _tag(25,span,"Q  " + db.entries[actor.skill].active[db.language()],60)
+	amount = ui.text(primary,"",span-76,2,65,43,21,Color.white,2)
+	ui.rect(primary,10,46,span-20,5,Color("#514d50"))
+	bar = ui.rect(primary,10,46,1,5,accent)
+	var dash = _tag(span+32,174,db.say("空格 冲刺","Space Dash"),56)
+	dash_label = ui.text(dash,"",107,2,56,43,20,Color.white,2)
 	for i in 5:
-		var track = ui.box(mod_plate,16,45,12,6,ui.LIFT,Color.transparent,0,3)
-		var pip = ui.box(track,0,0,1,6,actor.drive.GRID,Color.transparent,0,3)
+		var track = ui.rect(dash,10,46,12,5,Color("#514d50"))
+		var pip = ui.rect(track,0,0,1,5,Color("#e6e4d7"))
 		pips.append([track,pip])
-	ui.text(mod_plate,db.say("E      回溯","E   Rewind"),16,58,165,39,23,actor.drive.TEAL)
-	rewind_label = ui.text(mod_plate,"",171,58,120,39,22,ui.PAPER,2)
-	return_base = ui.box(mod_plate,16,98,276,6,ui.LIFT,Color.transparent,0,3)
-	return_bar = ui.box(return_base,0,0,1,6,actor.drive.TEAL,Color.transparent,0,3)
-	indicator = ui.text(self, "", 32, 858, 420, 59, 30, accent)
-	indicator.add_color_override("font_color_shadow", Color.black)
-	indicator.add_constant_override("shadow_offset_x", 2)
-	indicator.add_constant_override("shadow_offset_y", 2)
-	link_label = ui.text(self, "", 32, 813, 480, 49, 26, ui.GOLD)
-	link_label.add_color_override("font_color_shadow", Color.black)
-	link_label.add_constant_override("shadow_offset_x", 2)
-	link_label.add_constant_override("shadow_offset_y", 2)
+	var recall = _tag(span+213,162,db.say("E  回溯","E  Rewind"),62)
+	rewind_label = ui.text(recall,"",84,2,66,43,21,Color.white,2)
+	return_base = ui.rect(recall,10,46,142,5,Color("#514d50"))
+	return_bar = ui.rect(return_base,0,0,1,5,Color("#a5d877"))
+	sub = _floating(944,565,21,Color("#eceae1"))
+	indicator = _floating(891,560,26,Color.white)
+	link_label = _floating(847,584,25,ui.GOLD)
 
 
 func _process(delta):
@@ -64,22 +73,22 @@ func _process(delta):
 		return
 	show()
 	var drive = actor.drive
-	var width = (276.0-(drive.capacity-1)*6.0)/drive.capacity
+	var width = (154.0-(drive.capacity-1)*5.0)/drive.capacity
 	for i in pips.size():
 		var track = pips[i][0]
 		var pip = pips[i][1]
 		track.visible = i<drive.capacity
-		track.rect_position.x = 16+i*(width+6.0)
+		track.rect_position.x = 10+i*(width+5.0)
 		track.rect_size.x = width
 		pip.visible = i<drive.charges or (i==drive.charges and drive.refill>0)
 		pip.rect_size.x = max(1.0,width*(1.0 if i<drive.charges else drive.refill/drive.RECHARGE))
-	dash_label.text = str(drive.charges)+" / "+str(drive.capacity) if drive.charges>0 else "%.1f" % (drive.RECHARGE-drive.refill)
+	dash_label.text = str(drive.charges)+"/"+str(drive.capacity) if drive.charges>0 else "%.1f" % (drive.RECHARGE-drive.refill)
 	var saved = drive.lost_health() if drive.can_heal() else 0
-	rewind_label.text = ("%.1f" % drive.chronos) if drive.chronos>0 else (("+"+str(saved)+" HP") if saved>0 else db.say("就绪","GO"))
-	return_bar.rect_size.x = 276.0*clamp(1.0-drive.chronos/(drive.MEMORY if actor.seconds<drive.MEMORY else drive.rewind_period),0.01,1)
+	rewind_label.text = ("%.1f" % drive.chronos) if drive.chronos>0 else (("+"+str(saved)) if saved>0 else db.say("就绪","GO"))
+	return_bar.rect_size.x = 142.0*clamp(1.0-drive.chronos/(drive.MEMORY if actor.seconds<drive.MEMORY else drive.rewind_period),0.01,1)
 	var ready = actor.ready_in <= 0.0
 	amount.text = db.say("就绪", "GO") if ready else ("%.1f" % actor.ready_in)
-	bar.rect_size.x = 336.0*clamp(1.0-actor.ready_in/actor.COOLDOWN, 0, 1)
+	bar.rect_size.x = (180.0 if db.language()==0 else 223.0)*clamp(1.0-actor.ready_in/actor.COOLDOWN, 0, 1)
 	indicator.text = actor.feedback if actor.feedback_until > actor.seconds else ""
 	link_label.text = ""
 	if actor.link_until > actor.seconds:
@@ -99,4 +108,4 @@ func _process(delta):
 			detail = db.say("赏金 ", "Bounty ") + str(actor.totals.materials)
 		"fuse":
 			detail = db.say("引信 ", "Fuses ") + str(actor.shells.size())
-	sub.text = state + "   /   " + detail
+	sub.text = (state + "    " + detail) if actor.seconds<4.0 or actor.visible_counter or db.auto_cast else detail if actor.skill in ["bloom","guard","mark","fuse"] else ""

@@ -23,12 +23,12 @@ var pair_keys = []
 var link_id = ""
 const COMBOS = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]]
 var presets = {
-	"arc":["cell","fin","ember_match","lens"],
-	"rig":["tripod","ruler","ballast_wrench","clock"],
-	"bloom":["loam","cress","glass_nursery","wrap"],
-	"guard":["wrap","gong","medic_mitt","loam"],
-	"mark":["lens","voucher","phase_prism","fin"],
-	"fuse":["flint","clock","ember_match","cell"]
+	"arc":["flywheel","axle","volt","cell"],
+	"rig":["anchor","twin","aegis","tripod"],
+	"bloom":["rings","tape","tuber","loam"],
+	"guard":["anchor","mirror","maw","gong"],
+	"mark":["ticket","fold","magnet","lens"],
+	"fuse":["idle","glass","blister","flint"]
 }
 
 
@@ -59,7 +59,7 @@ func draw_menu():
 		draw_pairs()
 		return
 	ui.text(root,"荒野电台",335,105,350,76,53)
-	ui.text(root,"FIELD KIT    /    WILDWAVE    2.0",702,112,420,68,25,ui.MINT)
+	ui.text(root,"超频    /    OVERDRIVE    3.0",702,112,420,68,25,ui.MINT)
 	mode_button = button_label(root,"T    合频试验",1137,108,261,70,ui.GOLD)
 	mode_button.connect("pressed", self, "toggle_lab")
 	if not demo_mode or not ProgressData.saved_run_state.has_run_state:
@@ -97,17 +97,21 @@ func draw_menu():
 	ui.text(desc, PoolStringArray(row.labels[lang]).join("    "),32,249,844,44,25,ui.MUTE)
 	var slot = ui.box(root,1106,511,629,313,ui.INK,ui.LIFT,2,21)
 	ui.text(slot,"选择起始武器",29,16,480,54,26,c)
-	ui.text(slot,str(weapon_idx+1)+" / 6",486,16,108,54,23,ui.MUTE,2)
-	chosen = db.objects[hero_key].starting_weapons[weapon_idx]
+	ui.text(slot,str(weapon_idx+1)+" / "+str(db.objects[hero_key].starting_weapons.size()),486,16,108,54,23,ui.MUTE,2)
+	var list = db.objects[hero_key].starting_weapons
+	chosen = list[posmod(weapon_idx+6,list.size())]
 	ui.pic(slot,chosen.get_icon(),250,69,122)
 	ui.text(slot,chosen.get_name_text(),86,185,462,56,32,ui.PAPER,1)
 	var prev = button_label(slot,"A    <",35,109,121,64,ui.MUTE)
 	prev.connect("pressed",self,"weapon",[-1])
 	var next = button_label(slot,">    D",473,109,121,64,ui.MUTE)
 	next.connect("pressed",self,"weapon",[1])
-	ui.text(slot,"Q  施放主动技      H  切换自动      V  商店电台",10,250,609,44,23,ui.MUTE,1)
-	ui.text(root,"1 – 6  选人     /     A、D  换武器",191,846,685,60,25,ui.PAPER)
-	ui.text(root,"快速试玩从首个商店起步，赠送 300 材料。",191,901,702,56,24,ui.MUTE)
+	var note = "Q  主动技     H  自动     V  商店强化"
+	if db.arm_ids.has(chosen.weapon_id):
+		note = db.arms[db.arm_ids[chosen.weapon_id]].detail[lang]
+	ui.text(slot,note,20,234,589,73,21,ui.MUTE,1,true)
+	ui.text(root,"1–6 选人    A、D 换武器    空格 冲刺    E 回溯",191,846,685,60,25,ui.PAPER)
+	ui.text(root,"快速试玩从首个商店起步，赠送 300 材料，V 选强化。",191,901,702,56,24,ui.MUTE)
 	fresh = button_label(root,"从第 1 波开始",845,865,365,83,ui.MINT)
 	fresh.connect("pressed",self,"depart",[false])
 	trial = button_label(root,"Enter    快速试玩",1231,865,505,83,c,true)
@@ -126,7 +130,7 @@ func choose(index):
 
 
 func weapon(step):
-	weapon_idx = posmod(weapon_idx+step,6)
+	weapon_idx = posmod(weapon_idx+step,db.objects[hero_key].starting_weapons.size())
 	draw_menu()
 
 

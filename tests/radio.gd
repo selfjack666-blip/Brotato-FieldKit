@@ -144,8 +144,10 @@ func test_draft():
 	yield(get_tree().create_timer(0.85), "timeout")
 	var radio = shop.get_node_or_null("FieldKitRadio")
 	check(radio != null, "radio mounted")
+	check(not radio.open and radio.pending==1 and shop.is_processing_input(),"first shop stays playable")
+	radio.badge.emit_signal("pressed")
 	if radio == null or not radio.open:
-		check(false, "auto-open")
+		check(false, "manual draft button")
 		finish()
 		return
 	check(radio.pending == 1 and radio.offers.size() == 3, "first pick")
@@ -216,6 +218,7 @@ func test_field():
 	var shop = add_scene(RunData.get_shop_scene_path())
 	yield(get_tree().create_timer(0.45), "timeout")
 	var radio = shop.get_node("FieldKitRadio")
+	radio.toggle()
 	radio.choose(0)
 	shop._get_go_button(0).emit_signal("pressed")
 	yield(get_tree().create_timer(3.85), "timeout")
@@ -426,13 +429,13 @@ func test_check_radio():
 	var ok = true
 	for idx in 6:
 		launch.buttons[idx].emit_signal("pressed")
-		for n in 6:
-			ok = ok and launch.chosen == db.objects[db.lane_ids[idx]].starting_weapons[n]
+		for n in 12:
+			ok = ok and launch.chosen == db.objects[db.lane_ids[idx]].starting_weapons[(n+6)%12]
 			launch.weapon(1)
 		for item in launch.presets[db.lane_ids[idx]]:
 			ok = ok and (db.objects.has(item) or ItemService.get_element_safe(ItemService.items, "item_spudlab_"+item)!=null)
 		yield(get_tree(),"idle_frame")
-	check(ok,"all 36 weapon choices and six equipment presets")
+	check(ok,"all 72 weapon choices and six equipment presets")
 	launch.choose(5)
 	yield(get_tree().create_timer(0.25),"timeout")
 	snapshot("firestarter")
@@ -440,7 +443,10 @@ func test_check_radio():
 	yield(get_tree().create_timer(0.65),"timeout")
 	var shop = get_tree().current_scene
 	var radio = shop.get_node_or_null("FieldKitRadio")
-	check(radio!=null and radio.open and db.inventory(0).role=="fuse","demo opens matching radio")
+	check(radio!=null and not radio.open and db.inventory(0).role=="fuse","demo opens a playable shop")
+	press(KEY_V)
+	yield(get_tree().create_timer(0.23),"timeout")
+	check(radio.open,"manually open matching radio")
 	check(RunData.get_player_gold(0)==330,"trial wallet")
 	snapshot("fire_radio")
 	radio.choose(0)
@@ -685,8 +691,8 @@ func expedition(boost):
 	seed(942)
 	var launch = show_briefing(false)
 	launch.choose(1 if boost else 0)
-	if not boost:
-		launch.weapon(3)
+	if mode!="drive_tour":
+		launch.weapon(6 if boost else 9)
 	launch.fresh.emit_signal("pressed")
 	if boost:
 		RunData.add_stat(Keys.stat_max_hp_hash, 2200, 0)
@@ -764,6 +770,10 @@ func expedition(boost):
 			var radio = scene.get_node("FieldKitRadio")
 			var eligible = RunData.current_wave in [1,4,8,12,16]
 			check(not radio.report.empty() and radio.report.wave==RunData.current_wave,"wave summary matches completed fight")
+			check(not radio.open and scene.is_processing_input(),"native shelf has focus")
+			if eligible:
+				press(KEY_V)
+				yield(get_tree().create_timer(0.45),"timeout")
 			if RunData.current_wave in [1,5,13,17]:
 				var old_offers = radio.offers.duplicate()
 				press(KEY_B)
@@ -934,7 +944,7 @@ func test_native():
 	get_tree().root.add_child(bridge)
 	get_tree().current_scene = bridge
 	get_tree().change_scene(MenuData.character_selection_scene)
-	var steps=[["character_fieldkit_arc","character"],["weapon_smg_1","weapon"],["difficulty","difficulty"]]
+	var steps=[["character_fieldkit_arc","character"],["weapon_fieldkit_rail_1","weapon"],["difficulty","difficulty"]]
 	for step in steps:
 		yield(get_tree().create_timer(0.9),"timeout")
 		var scene = get_tree().current_scene

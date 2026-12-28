@@ -49,13 +49,14 @@ func _ready():
 		if slot.size() > 0 and slot[0] != null:
 			shelf += slot[0].my_id
 	roll_seed = (shelf + RunData.get_player_character(0).my_id + str(RunData.current_wave)).hash()
-	badge = ui.button(self, "", 410, 36, 236, 55, ui.MINT, false, 24)
+	badge = ui.button(self, "", 418, 34, 223, 58, ui.PAPER, false, 26)
+	badge.add_stylebox_override("normal",ui.style(Color(0,0,0,0.78),Color.transparent,0,8))
+	badge.add_stylebox_override("hover",ui.style(Color("#edeae3"),Color.black,2,8))
 	badge.connect("pressed", self, "toggle")
 	refresh()
 	if not bag.role.empty():
 		book_lane = db.lane_ids.find(bag.role)
-	if pending > 0 and (not bag.role.empty() or not bag.chips.empty()):
-		call_deferred("show_page", "pick")
+	# Enter the native shop first. Unused drafts are held until V or a click.
 
 
 func refresh():
@@ -64,9 +65,10 @@ func refresh():
 	if bag.role.empty() and bag.chips.empty():
 		badge.text = db.say("V   加入电台", "V   Join radio")
 	elif pending > 0:
-		badge.text = db.say("V   待选强化  ", "V   Signals  ") + str(pending)
+		badge.text = db.say("V   强化  ×", "V   Upgrade  ×") + str(pending)
 	else:
-		badge.text = db.say("V   我的电台  ", "V   Radio  ") + str(bag.chips.size())
+		badge.text = db.say( "V   强化  ", "V   Radio  ") + str(bag.chips.size())
+	badge.add_color_override("font_color",ui.MINT if pending>0 and (not bag.role.empty() or not bag.chips.empty()) else ui.PAPER)
 	badge.visible = not open
 
 
@@ -230,7 +232,7 @@ func choose(i):
 	receipt = ui.box(self, 32, 949, 997, 99, ui.INK, c, 2, 16)
 	receipt_time = 3.1
 	ui.pic(receipt, db.objects[key].icon, 12, 9, 80)
-	ui.text(receipt, db.say("已接收   ", "Received   ") + db.entries[key].name[lang], 109, 5, 871, 43, 27, c)
+	ui.text(receipt, db.say("已获得   ", "Received   ") + db.entries[key].name[lang], 109, 5, 871, 43, 27, c)
 	ui.text(receipt, summary, 109, 46, 865, 44, 23, ui.PAPER, 0, true)
 
 
@@ -270,9 +272,9 @@ func _select(i):
 		pick_hint.add_color_override("font_color",db.hues[db.entries[offers[i]].lane])
 	for j in cards.size():
 		var accent = db.hues[db.entries[offers[j]].lane]
-		cards[j].add_stylebox_override("panel", ui.style(Color("#1b2a40") if i == j else ui.INK,
-			accent if i == j else Color("#354460"), 4 if i == j else 2, 25))
-		switches[j].add_stylebox_override("normal", ui.style(accent if i == j else ui.LIFT, accent, 2, 13))
+		cards[j].add_stylebox_override("panel", ui.style(Color("#302e2c") if i == j else ui.INK,
+			accent if i == j else Color("#514e4d"), 4 if i == j else 2, 10))
+		switches[j].add_stylebox_override("normal", ui.style(accent if i == j else ui.LIFT, accent, 2, 8))
 		switches[j].add_color_override("font_color", ui.INK if i == j else accent)
 
 
@@ -365,7 +367,7 @@ func redraw():
 func draw_pick():
 	var heading = db.say("选择一张强化，效果持续至本局结束", "Choose a module for the rest of this run")
 	ui.text(screen, heading, 189, 216, 1020, 63, 34)
-	var swap = ui.button(screen, db.say("R    免费换频   ", "R   Reroll   ") + ("0 / 1" if shuffled else "1 / 1"),
+	var swap = ui.button(screen, db.say("R    免费刷新   ", "R   Reroll   ") + ("0 / 1" if shuffled else "1 / 1"),
 		1395, 218, 332, 60, ui.GOLD)
 	swap.disabled = shuffled or 24 - bag.chips.size() - offers.size() < offers.size()
 	swap.connect("pressed", self, "reroll")
@@ -383,7 +385,7 @@ func draw_card(i, x):
 	var lane = row.lane
 	var c = db.hues[lane]
 	var here = bag.signals[lane]
-	var card = ui.box(screen, x, 305, 500, 580, ui.INK, c, 2, 25)
+	var card = ui.box(screen, x, 305, 500, 580, ui.INK, c, 2, 10)
 	cards.append(card)
 	ui.box(card, 27, 25, 136, 48, c.darkened(0.67), Color.transparent, 0, 12)
 	ui.text(card, db.lane_names[lane][lang], 27, 25, 136, 48, 23, c, 1)
@@ -393,14 +395,14 @@ func draw_card(i, x):
 	ui.text(card, label + "  " + str(min(2, here + 1)) + " / 2", 227, 22, 239, 54, 24, c, 2)
 	ui.pic(card, db.objects[key].icon, 178, 75, 144)
 	ui.text(card, row.name[lang], 12, 213, 476, 61, 40 if lang == 0 else 35, ui.PAPER, 1)
-	ui.rect(card, 55, 286, 390, 2, Color("#344460"))
+	ui.rect(card, 55, 286, 390, 2, Color("#54504d"))
 	ui.text(card, row.detail[lang], 37, 296, 426, 93, 25, ui.PAPER, 1, true)
 	var labels = row.labels[lang]
 	var start = 390 if not row.detail[lang].empty() else 327
 	for j in labels.size():
 		var color = ui.RED if labels[j].begins_with("-") else ui.MINT
 		ui.text(card, labels[j], 23, start+39*j, 454, 42, 27, color, 1)
-	var choose_button = ui.button(card, str(i+1) + "     " + db.say("接收", "Take"), 34, 481, 432, 70, c, false, 29)
+	var choose_button = ui.button(card, str(i+1) + "     " + db.say("选择", "Take"), 34, 481, 432, 70, c, false, 29)
 	choose_button.connect("pressed", self, "choose", [i])
 	choose_button.connect("mouse_entered", self, "_select", [i])
 	switches.append(choose_button)

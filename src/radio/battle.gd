@@ -60,7 +60,7 @@ func configure(archive, scene, player_index, loadout):
 		skill = db.arms[loadout.arsenal[0]].lane
 	if skill.empty():
 		for key in gear:
-			if key in db.rules:
+			if key in ["anchor","tape","axle"]:
 				skill = db.entries[key].lane
 				break
 	for key in loadout.chips:

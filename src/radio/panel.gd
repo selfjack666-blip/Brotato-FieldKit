@@ -1,11 +1,11 @@
 extends Reference
 # Shared layout helpers. Brotato's root viewport uses 1920 x 1080 logical pixels.
-const PAPER = Color("#f7f5e5")
-const MUTE = Color("#abbcd0")
-const INK = Color("#11182a")
-const LIFT = Color("#222e46")
-const MINT = Color("#74ecd5")
-const GOLD = Color("#ffd681")
+const PAPER = Color("#fbfaf4")
+const MUTE = Color("#bfbdb8")
+const INK = Color("#131212")
+const LIFT = Color("#373534")
+const MINT = Color("#a1d970")
+const GOLD = Color("#f5d686")
 const RED = Color("#ff8998")
 var fonts = {}
 
@@ -82,10 +82,10 @@ func button(base, title, x, y, w, h, accent, solid = false, size = 26):
 	b.add_color_override("font_color_hover", INK)
 	b.add_color_override("font_color_pressed", INK)
 	b.add_color_override("font_color_disabled", MUTE.darkened(0.28))
-	b.add_stylebox_override("normal", style(accent if solid else LIFT, accent.darkened(0.33), 2, 13))
-	b.add_stylebox_override("pressed", style(accent.darkened(0.16), accent, 2, 13))
-	b.add_stylebox_override("hover", style(accent.lightened(0.25), accent, 2, 13))
-	b.add_stylebox_override("disabled", style(INK, LIFT, 2, 13))
+	b.add_stylebox_override("normal", style(accent if solid else LIFT, accent.darkened(0.33), 2, 8))
+	b.add_stylebox_override("pressed", style(accent.darkened(0.16), accent, 2, 8))
+	b.add_stylebox_override("hover", style(accent.lightened(0.25), accent, 2, 8))
+	b.add_stylebox_override("disabled", style(INK, LIFT, 2, 8))
 	b.text = title
 	return put(base, b, x, y, w, h, true)
 
@@ -97,10 +97,10 @@ func bars(base, x, y, color):
 
 
 func backdrop(base):
-	var dim = rect(base, 0, 0, 1920, 1080, Color(0.025, 0.034, 0.069, 0.88))
+	var dim = rect(base, 0, 0, 1920, 1080, Color(0.035, 0.029, 0.025, 0.71))
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	box(base, 112, 65, 1696, 950, Color("#0d1525"), Color("#3b516a"), 2, 34)
-	box(base, 138, 88, 1644, 112, INK, Color.transparent, 0, 22)
+	box(base, 112, 65, 1696, 950, Color("#211f20"), Color("#090809"), 4, 13)
+	box(base, 138, 88, 1644, 112, INK, Color.transparent, 0, 9)
 	bars(base, 182, 144, MINT)
 	rect(base, 303, 110, 2, 68, LIFT)
 
