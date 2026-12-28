@@ -29,7 +29,7 @@ var heat = 0.0
 var hurt_charges = 3
 var hurt_last = 0.0
 var punch_meter = 0
-var guard_ready = false
+var guard_pulses = 0
 var bounty = null
 var bounty_ttl = 0.0
 var next_bounty = 0.45
@@ -41,6 +41,8 @@ var settled = false
 var visible_counter = false
 var feedback = ""
 var feedback_until = 0.0
+var link_flash = ""
+var link_until = 0.0
 var hit_count = 0
 
 
@@ -110,6 +112,9 @@ func _master(key):
 
 func _count(key):
 	totals.events[key] = totals.events.get(key, 0) + 1
+	if key in pairs and seconds >= link_until - 0.15:
+		link_flash = key
+		link_until = seconds + 1.45
 
 
 func _announce(message):
@@ -158,7 +163,7 @@ func _killed(enemy, args):
 		if where.distance_squared_to(pilot.global_position) <= 57600.0:
 			punch_meter += 1
 		if punch_meter >= (4 if _master("guard") else 6):
-			guard_ready = true
+			guard_pulses += 1
 			punch_meter -= 4 if _master("guard") else 6
 	if modules.has("tips") and totals.kills % 12 == 0:
 		_count("tips")
@@ -318,6 +323,10 @@ func _snipe_bounty(lane, link):
 
 func _mark(delta):
 	if is_instance_valid(bounty):
+		# Native units defer die() until after collision processing. Keep the
+		# original target for that signal, including a kill just before expiry.
+		if bounty._pending_die and not bounty.dead and bounty.is_inside_tree():
+			return
 		bounty_ttl -= delta
 		if not _alive(bounty) or bounty_ttl <= 0:
 			bounty = null
@@ -353,6 +362,7 @@ func use_skill():
 		return false
 	var center = pilot.global_position
 	var trigger = true
+	var salve_ready = modules.has("salve") and pilot.current_stats.health*2 < pilot.max_stats.health
 	match skill:
 		"arc":
 			trigger = _strike("thunder", "arc", 9, 740, 2.25, true) > 0
@@ -391,7 +401,7 @@ func use_skill():
 		return false
 	if modules.has("capacitor"):
 		_strike("capacitor", "arc", 4, 630, 1.0, true)
-	if modules.has("salve") and pilot.current_stats.health*2 < pilot.max_stats.health:
+	if salve_ready:
 		_heal(5)
 		_count("salve")
 	if modules.has("rhizome"):
@@ -487,8 +497,8 @@ func _physics_process(delta):
 			_reap(i)
 		elif seconds >= sprout.ready and center.distance_squared_to(sprout.pos) < 9216:
 			_reap(i)
-	if guard_ready:
-		guard_ready = false
+	if guard_pulses > 0:
+		guard_pulses -= 1
 		_count("guard")
 		_burst(center, 265.0 if _master("guard") else 210.0, "guard", 1.0)
 		_heal(1)
@@ -549,8 +559,8 @@ func _draw():
 	# makes hostile projectiles easier to see.
 	if visible_counter:
 		var glow = db.hues.rig if heat <= 0.0 else db.hues.fuse
-		for side in [-1, 1]:
-			var pos = center + Vector2(48*side, -53+sin(seconds*7)*3.0)
+		for side in ([-1, 0, 1] if _master("rig") else [-1, 1]):
+			var pos = center + Vector2(48*side, (-105 if side == 0 else -53)+sin(seconds*7)*3.0)
 			draw_line(pos, pos + Vector2(12*side,-8), INK, 10.0)
 			draw_line(pos, pos + Vector2(12*side,-8), glow, 4.0)
 			draw_circle(pos, 14, INK)

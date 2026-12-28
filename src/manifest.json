@@ -2,7 +2,7 @@
   "name": "FieldKit",
   "namespace": "SpudLab",
   "version_number": "2.0.0",
-  "description": "野战工具箱 · 荒野电台。6 名原创角色，24 张强化卡，17 件商店道具。单人战斗中按 Q 使用主动技，商店按 V 查看电台。\nField Kit · Wildwave Radio adds 6 characters, 24 modules and 17 items. Solo: Q for your skill, V for the shop radio.",
+  "description": "野战工具箱 · 荒野电台。6 名原创角色，24 张强化卡，15 种合频，17 件商店道具。单人战斗按 Q 施放，H 切换自动，商店按 V 选卡。\nWildwave Radio adds 6 characters, 24 modules, 15 links and 17 items. Solo play. Press Q to cast, H for auto and V in the shop.",
   "website_url": "",
   "dependencies": [],
   "extra": {

@@ -22,6 +22,9 @@ var previous_input
 var consumed = false
 var roll_seed = 0
 var pending = 0
+var pick_hint
+var receipt
+var receipt_time = 0.0
 
 
 func configure(archive, scene):
@@ -61,9 +64,16 @@ func refresh():
 	badge.visible = not open
 
 
-func _process(_delta):
+func _process(delta):
 	if not open and is_instance_valid(shop):
 		badge.visible = shop.get_node("Content").visible and not shop._block_background.visible and not get_tree().paused
+	if is_instance_valid(receipt):
+		receipt.visible = not open and badge.visible
+		receipt_time -= delta
+		receipt.modulate.a = clamp(receipt_time*3, 0, 1)
+		if receipt_time <= 0:
+			receipt.queue_free()
+			receipt = null
 
 
 func toggle():
@@ -105,8 +115,15 @@ func close():
 	refresh()
 	if is_instance_valid(shop):
 		shop.set_process_input(previous_input)
-	if is_instance_valid(previous_focus) and previous_focus.is_inside_tree() and previous_focus.is_visible_in_tree():
-		Utils.focus_player_control(previous_focus, 0)
+	call_deferred("_restore_focus", previous_focus)
+
+
+func _restore_focus(node):
+	# The shop may replace an item button before the idle frame.
+	if open or not is_inside_tree() or not is_instance_valid(node) or node.is_queued_for_deletion():
+		return
+	if node.is_inside_tree() and node.is_visible_in_tree() and node.get_focus_owner() == null:
+		node.grab_focus()
 
 
 func _take(pool, rng):
@@ -182,6 +199,7 @@ func choose(i):
 		close()
 		return
 	consumed = true
+	var summary = preview(key, true)
 	# Skip purchase effects, duplication and mutation. Grant exactly one module.
 	RunData.add_item(db.objects[key], 0)
 	shop._get_gear_container(0).set_items_data(RunData.get_player_items(0))
@@ -190,12 +208,50 @@ func choose(i):
 		shop._initial_free_rerolls, shop._free_rerolls, shop._item_steals)
 	book_lane = db.lane_ids.find(db.entries[key].lane)
 	close()
+	var c = db.hues[db.entries[key].lane]
+	if is_instance_valid(receipt):
+		receipt.queue_free()
+	receipt = ui.box(self, 32, 949, 997, 99, ui.INK, c, 2, 16)
+	receipt_time = 3.1
+	ui.pic(receipt, db.objects[key].icon, 12, 9, 80)
+	ui.text(receipt, db.say("已接收   ", "Received   ") + db.entries[key].name[lang], 109, 5, 871, 43, 27, c)
+	ui.text(receipt, summary, 109, 46, 865, 44, 23, ui.PAPER, 0, true)
+
+
+func preview(key, confirmed = false):
+	var lane = db.entries[key].lane
+	var here = bag.signals[lane]
+	if here == 1:
+		if lane == bag.role:
+			return db.say("专精    ", "Mastery    ") + db.entries[lane].mastery[lang]
+		var next = bag.duplicate(true)
+		next.signals[lane] = 2
+		var known = db.links_for(bag)
+		var titles = []
+		for pair in db.links_for(next):
+			if not pair in known:
+				titles.append(db.links[pair][lang])
+		if not titles.empty():
+			return db.say("合频    ", "Link    ") + PoolStringArray(titles).join("  +  ")
+		return db.say("解锁被动    ", "Passive    ") + db.lane_names[lane][lang]
+	if bag.role.empty() and bag.chips.empty():
+		return db.say("获得主动技    Q  ", "Skill    Q  ") + db.entries[lane].active[lang]
+	if here == 0:
+		if lane == bag.role:
+			return db.say("再选一张本系卡可获得专精    ", "One more for mastery    ") + db.lane_names[lane][lang]
+		return db.say("再选一张本系卡可解锁被动    ", "One more for passive    ") + db.lane_names[lane][lang]
+	if confirmed:
+		return db.say("V 打开电台，C 查看合频图谱", "Press V for your radio, then C for links")
+	return db.say("同系两张解锁该系被动，主系两张升级为专精。", "Pair two modules to learn a passive, or master your own.")
 
 
 func _select(i):
 	if i < 0 or i >= cards.size():
 		return
 	selected = i
+	if is_instance_valid(pick_hint):
+		pick_hint.text = preview(offers[i])
+		pick_hint.add_color_override("font_color",db.hues[db.entries[offers[i]].lane])
 	for j in cards.size():
 		var accent = db.hues[db.entries[offers[j]].lane]
 		cards[j].add_stylebox_override("panel", ui.style(Color("#1b2a40") if i == j else ui.INK,
@@ -289,11 +345,8 @@ func draw_pick():
 	var start_x = 960 - 261 * offers.size() + 11
 	for i in offers.size():
 		draw_card(i, start_x + i*522)
+	pick_hint = ui.text(screen, "", 190, 900, 955, 87, 26, ui.MUTE, 0, true)
 	_select(selected)
-	var hint = db.say("同系两张解锁该系被动，主系两张升级为专精。", "Pair two modules to learn a passive, or master your own.")
-	if bag.role.empty() and bag.chips.empty():
-		hint = db.say("首张决定你的 Q 主动技。同系两张解锁该系被动。", "Your first pick sets your Q skill. Pairs unlock passives.")
-	ui.text(screen, hint, 190, 906, 1080, 78, 27, ui.MUTE)
 	ui.text(screen, db.say("左右切换     回车确认     V 稍后选", "Arrows   Enter   V to defer"), 1150, 906, 575, 78, 25, ui.MINT, 2)
 
 

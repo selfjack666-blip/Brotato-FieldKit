@@ -7,6 +7,7 @@ var sub
 var amount
 var bar
 var indicator
+var link_label
 var accent
 var delay = 0.0
 
@@ -31,6 +32,10 @@ func _ready():
 	indicator.add_color_override("font_color_shadow", Color.black)
 	indicator.add_constant_override("shadow_offset_x", 2)
 	indicator.add_constant_override("shadow_offset_y", 2)
+	link_label = ui.text(self, "", 32, 813, 480, 49, 26, ui.GOLD)
+	link_label.add_color_override("font_color_shadow", Color.black)
+	link_label.add_constant_override("shadow_offset_x", 2)
+	link_label.add_constant_override("shadow_offset_y", 2)
 
 
 func _process(delta):
@@ -46,6 +51,9 @@ func _process(delta):
 	amount.text = db.say("就绪", "GO") if ready else ("%.1f" % actor.ready_in)
 	bar.rect_size.x = 336.0*clamp(1.0-actor.ready_in/actor.COOLDOWN, 0, 1)
 	indicator.text = actor.feedback if actor.feedback_until > actor.seconds else ""
+	link_label.text = ""
+	if actor.link_until > actor.seconds:
+		link_label.text = db.say("合频  ", "Link  ") + db.links[actor.link_flash][db.language()]
 	var state = db.say("H 自动", "H Auto") if db.auto_cast else db.say("H 手动", "H Manual")
 	var detail = ""
 	match actor.skill:
