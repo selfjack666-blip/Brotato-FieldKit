@@ -15,6 +15,13 @@ var trial
 var resumed
 var buttons = []
 var demo_mode
+var mode_button
+var lab = false
+var partner = 1
+var preset_idx = 0
+var pair_keys = []
+var link_id = ""
+const COMBOS = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]]
 var presets = {
 	"arc":["cell","fin","ember_match","lens"],
 	"rig":["tripod","ruler","ballast_wrench","clock"],
@@ -48,10 +55,15 @@ func draw_menu():
 	buttons.clear()
 	ui.rect(root,0,0,1920,1080,Color("#090d18"))
 	ui.backdrop(root)
+	if lab:
+		draw_pairs()
+		return
 	ui.text(root,"荒野电台",335,105,350,76,53)
-	ui.text(root,"FIELD KIT    /    WILDWAVE    2.0",702,112,636,68,25,ui.MINT)
+	ui.text(root,"FIELD KIT    /    WILDWAVE    2.0",702,112,420,68,25,ui.MINT)
+	mode_button = button_label(root,"T    合频试验",1137,108,261,70,ui.GOLD)
+	mode_button.connect("pressed", self, "toggle_lab")
 	if not demo_mode or not ProgressData.saved_run_state.has_run_state:
-		ui.text(root,"单人试玩    ·    独立存档",1280,110,444,68,26,ui.MUTE,2)
+		ui.text(root,"单人试玩  ·  独立存档",1416,110,308,68,24,ui.MUTE,2)
 	var row
 	hero_key = db.lane_ids[hero_idx]
 	var c = db.hues[hero_key]
@@ -122,7 +134,20 @@ func _input(event):
 	if going or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var code = event.scancode
-	if code >= KEY_1 and code <= KEY_6:
+	if code == KEY_T or (lab and code == KEY_ESCAPE):
+		toggle_lab()
+	elif lab:
+		if code >= KEY_1 and code <= KEY_6:
+			tune(code-KEY_1)
+		elif code == KEY_LEFT or code == KEY_RIGHT:
+			tune(posmod(partner+(-1 if code==KEY_LEFT else 1),6))
+		elif code == KEY_F:
+			cycle_cards()
+		elif code == KEY_ENTER or code == KEY_KP_ENTER:
+			depart(true)
+		else:
+			return
+	elif code >= KEY_1 and code <= KEY_6:
 		choose(code-KEY_1)
 	elif code == KEY_LEFT or code == KEY_RIGHT:
 		choose(posmod(hero_idx+(-1 if code == KEY_LEFT else 1),6))
@@ -139,7 +164,7 @@ func continue_demo():
 	if not going and ProgressData.saved_run_state.has_run_state:
 		going = true
 		RunData.continue_current_run_in_shop()
-		get_tree().change_scene(RunData.get_shop_scene_path())
+		transfer(RunData.get_shop_scene_path())
 
 
 func depart(quick):
@@ -162,6 +187,11 @@ func depart(quick):
 	var path = MenuData.game_scene
 	if quick:
 		RunData.add_gold(300, 0)
+		if lab:
+			# Use the two normal picks from waves 1 and 4 in advance. The same
+			# inventory drives continuation and re-opens the draft at wave 8.
+			for key in pair_keys:
+				RunData.add_item(db.objects[key], 0)
 		for key in presets[hero_key]:
 			var item = db.objects.get(key)
 			if item == null:
@@ -169,6 +199,10 @@ func depart(quick):
 			if item != null:
 				RunData.forced_shop_items.append([item, 1])
 		path = RunData.get_shop_scene_path()
+	transfer(path)
+
+
+func transfer(path):
 	hide()
 	set_process_input(false)
 	if not demo_mode:
@@ -176,3 +210,85 @@ func depart(quick):
 		get_tree().root.add_child(bridge)
 		get_tree().current_scene = bridge
 	get_tree().change_scene(path)
+
+
+func toggle_lab():
+	if going:
+		return
+	lab = not lab
+	if lab:
+		partner = (hero_idx+1)%6
+		preset_idx = 0
+	draw_menu()
+
+
+func tune(index):
+	if not going and index >= 0 and index < 6:
+		partner = index
+		preset_idx = 0
+		draw_menu()
+
+
+func cycle_cards():
+	preset_idx = (preset_idx+1)%COMBOS.size()
+	draw_menu()
+
+
+func resolve_pair():
+	var other = db.lane_ids[partner]
+	link_id = "" if partner == hero_idx else db.lane_ids[min(hero_idx,partner)]+"_"+db.lane_ids[max(hero_idx,partner)]
+	var chips = []
+	for key in db.entries:
+		var item = db.entries[key]
+		if item.kind == "chip" and item.lane == other:
+			chips.append(key)
+	pair_keys = []
+	for i in COMBOS[preset_idx]:
+		pair_keys.append(chips[i])
+
+
+func draw_pairs():
+	resolve_pair()
+	var lane = db.lane_ids[partner]
+	var c = db.hues[lane]
+	var home = db.entries[hero_key]
+	var other = db.entries[lane]
+	var title = db.lane_names[lane][lang]+"专精" if link_id.empty() else db.links[link_id][lang]
+	var detail = home.mastery[lang] if link_id.empty() else db.links[link_id][lang+2]
+	ui.text(root,"合频试验",335,105,350,76,53)
+	ui.text(root,"主系   "+home.name[lang]+"    /    "+chosen.get_name_text(),698,108,692,70,28,db.hues[hero_key])
+	mode_button = button_label(root,"Esc    返回选人",1426,108,302,70,ui.MINT)
+	mode_button.connect("pressed",self,"toggle_lab")
+	ui.text(root,"1 – 6    选择第二个流派",185,213,820,66,32)
+	ui.text(root,"选择主系可以直接体验专精",962,217,773,56,25,ui.MUTE,2)
+	for i in 6:
+		var pick = db.lane_ids[i]
+		var tone = db.hues[pick]
+		var txt = str(i+1)+"    "+db.lane_names[pick][lang]+("  ·  主" if i==hero_idx else "")
+		var b = button_label(root,txt,184+261*i,294,246,74,tone,i==partner)
+		b.connect("pressed",self,"tune",[i])
+		buttons.append(b)
+	var view = ui.box(root,184,396,701,424,ui.INK,c.darkened(0.35),2,24)
+	ui.pic(view,db.objects[hero_key].icon,144,10,172)
+	ui.pic(view,db.objects[lane].icon,390,10,172)
+	ui.text(view,"+",321,50,60,92,46,ui.MUTE,1)
+	ui.text(view,title,24,176,653,65,39,c,1)
+	ui.text(view,detail,30,245,641,86,27,ui.PAPER,1,true)
+	ui.rect(view,45,343,611,2,ui.LIFT)
+	ui.text(view,"Q   "+home.active[lang]+"      /      "+("强化自身被动" if link_id.empty() else "获得"+other.name[lang]+"被动"),14,352,673,62,24,ui.MUTE,1)
+	var panel = ui.box(root,910,396,825,424,ui.INK,ui.LIFT,2,24)
+	ui.text(panel,"预选两张强化",28,15,431,65,29,c)
+	var roll = button_label(panel,"F   换组合    "+str(preset_idx+1)+" / 6",503,17,295,62,ui.GOLD)
+	roll.connect("pressed",self,"cycle_cards")
+	for i in 2:
+		var chip = db.entries[pair_keys[i]]
+		var y = 101+i*155
+		ui.rect(panel,29,y-8,765,2,ui.LIFT)
+		ui.pic(panel,db.objects[chip.key].icon,20,y+7,120)
+		ui.text(panel,chip.name[lang],159,y+2,632,47,29,ui.PAPER)
+		ui.text(panel,chip.detail[lang],159,y+42,634,57,22,ui.MUTE,0,true)
+		ui.text(panel,PoolStringArray(chip.labels[lang]).join("    "),159,y+(93 if not chip.detail[lang].empty() else 60),634,47,23,c)
+	ui.text(root,"仅限独立试玩    /    首个商店开始，赠送 300 材料",189,846,988,57,27)
+	ui.text(root,"提前使用第 1、4 波的选卡机会。下一次选卡在第 8 波。",189,905,1030,53,24,ui.MUTE)
+	trial = button_label(root,"Enter    试试这个组合",1210,865,525,83,c,true)
+	trial.connect("pressed",self,"depart",[true])

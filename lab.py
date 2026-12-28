@@ -36,7 +36,8 @@ def stage(project):
 def run(mode, project, package):
     automated = mode in AUTOMATED
     group = {"buy":"profile", "resume":"profile", "check_demo":"profile",
-             "draft":"signal_save", "rejoin":"signal_save", "v1seed":"old_save", "legacy":"old_save"}.get(mode, mode)
+             "draft":"signal_save", "rejoin":"signal_save", "v1seed":"old_save", "legacy":"old_save",
+             "handoff":"mix_save", "repeat":"mix_save"}.get(mode, mode)
     profile = V1 / group
     if mode == "v1seed":
         package = ROOT / "dist/SpudLab-FieldKit-1.0.0.zip"

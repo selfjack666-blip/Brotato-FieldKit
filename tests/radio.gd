@@ -924,3 +924,87 @@ func test_native():
 		check(actor.totals.skills==1,"actual auto skill")
 		snapshot("native_play")
 	finish()
+
+
+func test_handoff():
+	var launch = show_briefing(false)
+	var workable = true
+	var unique = {}
+	for i in 6:
+		for j in 6:
+			for n in 6:
+				launch.hero_idx = i
+				launch.partner = j
+				launch.preset_idx = n
+				launch.resolve_pair()
+				var a = launch.pair_keys[0]
+				var b = launch.pair_keys[1]
+				workable = workable and a!=b and db.entries[a].lane==db.lane_ids[j] and db.entries[b].lane==db.lane_ids[j]
+				workable = workable and (launch.link_id=="" if i==j else launch.link_id in db.links)
+				unique[str(i)+"_"+a+"_"+b] = true
+	check(workable and unique.size()==216,"216 distinct starting combinations")
+	launch.choose(1)
+	yield(get_tree().create_timer(0.24),"timeout")
+	press(KEY_T)
+	yield(get_tree().create_timer(0.28),"timeout")
+	check(launch.lab and launch.link_id=="rig_bloom" and launch.pair_keys==["dew","rhizome"],"T opens autofarm")
+	snapshot("mix")
+	press(KEY_F)
+	yield(get_tree().create_timer(0.15),"timeout")
+	check(launch.pair_keys==["dew","orchard"],"F switches preset")
+	launch.buttons[1].emit_signal("pressed")
+	yield(get_tree().create_timer(0.15),"timeout")
+	check(launch.link_id=="" and launch.pair_keys==["drone","winch"],"mastery preview")
+	snapshot("mastery")
+	press(KEY_ESCAPE)
+	yield(get_tree().create_timer(0.12),"timeout")
+	check(not launch.lab and launch.hero_key=="rig","return keeps hero")
+	launch.mode_button.emit_signal("pressed")
+	press(KEY_6)
+	yield(get_tree().create_timer(0.14),"timeout")
+	check(launch.link_id=="rig_fuse","alternate mortar loadout")
+	press(KEY_3)
+	yield(get_tree().create_timer(0.14),"timeout")
+	press(KEY_ENTER)
+	yield(get_tree().create_timer(0.8),"timeout")
+	var shop = get_tree().current_scene
+	var r = shop.get_node_or_null("FieldKitRadio")
+	var state = db.inventory(0)
+	check(r!=null and not r.open and r.pending==0,"no extra draft on handoff")
+	check(state.role=="rig" and state.chips==["dew","rhizome"] and db.links_for(state)==["rig_bloom"],"exact pair granted at shop")
+	check(RunData.current_wave==1 and RunData.get_player_gold(0)==330,"mix wallet and wave")
+	check(db.available(4,state.chips)==0 and db.available(8,state.chips)==1,"real credits resume at wave 8")
+	snapshot("paired")
+	finish()
+
+
+func test_repeat():
+	if not ProgressData.saved_run_state.has_run_state:
+		check(false,"missing trial save")
+		finish()
+		return
+	var launch = show_briefing(true)
+	yield(get_tree().create_timer(0.36),"timeout")
+	snapshot("saved")
+	launch.demo_mode = false
+	launch.resumed.emit_signal("pressed")
+	yield(get_tree().create_timer(0.65),"timeout")
+	var s = get_tree().current_scene
+	var r = s.get_node_or_null("FieldKitRadio")
+	check(r!=null and not r.open and r.bag.chips==["dew","rhizome"] and db.links_for(r.bag)==["rig_bloom"],"resume button restores exact build")
+	press(KEY_V)
+	yield(get_tree().create_timer(0.1),"timeout")
+	press(KEY_C)
+	yield(get_tree().create_timer(0.16),"timeout")
+	check(r.open and r.page=="links", "live links after continue")
+	snapshot("actual")
+	press(KEY_ESCAPE)
+	yield(get_tree().create_timer(0.13),"timeout")
+	s._get_go_button(0).emit_signal("pressed")
+	yield(get_tree().create_timer(4.1),"timeout")
+	var actor = get_tree().current_scene.get_node_or_null("FieldKitPilot0")
+	check(actor!=null and actor.skill=="rig" and actor.abilities.bloom and not actor._master("rig"),"mix fight restores correct skill and passives")
+	check(actor.totals.events.get("rig_bloom",0)>=1 and actor.totals.events.harvest>=1, "sentry harvested a mature sprout")
+	check(actor.hud.link_label.text.find("自动温室")>=0,"link name in combat")
+	snapshot("harvest")
+	finish()
