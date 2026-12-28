@@ -102,8 +102,9 @@ def run(mode, project, package):
     try:
         output = raw.decode("utf-8")
     except UnicodeDecodeError:
-        # This Windows editor build uses the ANSI codepage for print().
-        output = raw.decode("mbcs" if os.name == "nt" else "utf-8", errors="replace")
+        # The zh editor writes GBK on this machine even though the Windows
+        # ANSI code page is Western. GB18030 also covers GBK.
+        output = raw.decode("gb18030", errors="replace")
     for line in output.splitlines():
         if line.startswith(("CHECK", "STATS", "SMG", "NATURAL", "CAPPED", "BATTLE", "RESULT", "SCRIPT ERROR", "RADIO", "ARENA")):
             print(line, flush=True)
