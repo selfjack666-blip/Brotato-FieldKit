@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>荒野电台 · 搭配图鉴</title>
+<style>
+:root{--ink:#0b1120;--card:#121d30;--edge:#30405c;--paper:#fff9ea;--mute:#afbed3;--mint:#74ecd5;--gold:#ffd681;--tone:#ffc051}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.6 system-ui,"Microsoft YaHei UI",sans-serif}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:9px 17px}
+button:hover{border-color:var(--accent,var(--mint));filter:brightness(1.15)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button[aria-pressed=true]{background:color-mix(in srgb,var(--accent,var(--mint)) 12%,var(--card));border-color:var(--accent,var(--mint));color:var(--accent,var(--mint))}
+header{background:#0e1727;border-bottom:1px solid var(--edge)}.bar,.line,.pill,.match,.logo,.kit,.filters{display:flex;align-items:center;gap:12px}
+.bar,.line,.filters{justify-content:space-between}.bar{min-height:85px}.wrap{max-width:1300px;width:92%;margin:auto}
+.logo strong{font-size:24px;letter-spacing:2px}.logo small,.tiny{letter-spacing:2px;font-size:12px;color:var(--mint);font-weight:680}
+.logo svg{color:var(--mint);width:57px;height:40px}.tabs,.choices,.tags{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{border-radius:8px;font-size:15px}.tabs button:not([aria-pressed=true]){background:none;border-color:transparent;color:var(--mute)}
+h1,h2,h3,p{margin:0}h1{font-size:30px;line-height:1.35}h2{font-size:23px}h3{font-size:18px}main{padding:27px 0 16px}
+small,.desc,footer{color:var(--mute)}.desc{font-size:15px;line-height:1.75}.n{color:var(--mint);font-weight:700;margin-right:11px;font-family:monospace;font-size:16px}
+.head{margin-bottom:17px;flex-wrap:wrap}.roster{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:21px}
+.roster button{display:flex;align-items:center;gap:5px;padding:12px 3px;border-radius:17px;text-align:left;justify-content:center}
+.roster img{height:75px;width:75px}.roster strong{display:block;font-size:19px;color:var(--paper)}.roster small{font-size:14px;color:var(--accent)}
+.duo{display:grid;grid-template-columns:5fr 6fr;gap:17px}.box,.tile,details{background:var(--card);border:1px solid var(--edge);border-radius:20px}
+.box,details{padding:23px 26px}.intro{border-top:3px solid var(--tone);padding-top:14px}
+.intro img{height:104px;width:104px}.intro h2{font-size:29px}.tone{color:var(--tone)}.gold{color:var(--gold)}
+.tags{gap:5px 9px;margin-top:6px}.tags span,.badge{border-radius:7px;background:#203249;color:var(--mint);padding:3px 9px;font-size:14px;white-space:nowrap}
+.tags .neg{color:#ff98a6;background:#382437}.sep{border-top:1px solid var(--edge);margin-top:14px;padding-top:13px}
+.ability{display:grid;grid-template-columns:100px 1fr;align-items:baseline;gap:10px;margin-top:10px}
+.ability b{color:var(--tone)}.ability .gold{color:var(--gold)}.ability p{font-size:15px}.kit{gap:6px;flex-wrap:wrap}
+.kit span{display:flex;align-items:center;color:var(--mute);gap:5px;margin-right:6px;font-size:14px}.kit img{height:38px;width:38px}
+.choices{margin:15px 0 18px}.choices button{flex:1;padding:8px 5px;color:var(--accent);font-size:15px;white-space:nowrap}
+.choices button[aria-pressed=true]{color:var(--ink);background:var(--accent);font-weight:700}
+.match{background:#0d1525;min-height:89px;padding:12px;border-radius:14px;margin-top:8px}.match img{width:51px;height:51px}
+.match .pics{display:flex;flex-shrink:0}.match img+img{margin-left:-10px}.match p{color:#cad6e9;font-size:15px}
+#plan{padding:12px 17px;border:1px solid #375260;border-radius:14px;background:#142936;margin-top:15px}
+#plan strong{color:var(--mint)}#plan .desc{font-size:14px;color:#cedcec;margin-top:4px}
+#hero .desc{margin:5px 0 8px}#route>.desc{font-size:14px;margin-top:8px}
+details{margin:18px 0 0}summary{cursor:pointer;font-weight:650;font-size:17px}
+#all{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 10px;margin-top:9px}
+.filters{gap:15px;flex-wrap:wrap;margin-bottom:16px}.filters .choices{flex:1;margin:0}
+input{background:#0b1321;border:1px solid #34445b;border-radius:11px;padding:10px 16px;width:290px;max-width:100%}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.tile{padding:17px 19px 20px;border-radius:15px;display:flex;flex-direction:column;gap:10px}
+.tile .line{justify-content:start}.tile img{height:72px;width:72px}.tile .tags{margin-top:auto}.tile h2{font-size:21px}.tile p{font-size:15px}
+.instructions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.instructions p{margin-top:12px;color:#c5d0e3}.instructions h2{color:var(--mint)}
+footer{border-top:1px solid var(--edge);margin-top:26px;padding:17px 0 30px;font-size:14px}
+kbd{background:#25364e;padding:1px 7px;border-radius:5px;color:var(--paper);font:inherit;line-height:1.4;border-bottom:2px solid #455678}
+[hidden]{display:none!important}
+@media(max-width:1120px){.roster button{flex-direction:column;text-align:center}.duo{grid-template-columns:1fr 1fr}.logo small{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.box{padding:18px}.choices button{padding-inline:10px}}
+@media(max-width:820px){.wrap{width:94%}.bar{flex-direction:column;align-items:start;gap:5px;padding:11px 0}.logo strong{font-size:20px}.logo small{display:block;font-size:10px}.tabs{width:100%;gap:3px}.tabs button{flex:1;padding:7px 3px;font-size:14px;white-space:nowrap}.duo,.instructions,#all{grid-template-columns:1fr}.roster{gap:6px}.roster img{width:64px;height:64px}.roster strong{font-size:16px}.filters input{width:100%}.filters .choices{flex-basis:100%}main{padding-top:18px}h1{font-size:25px}.head{gap:4px}}
+@media(max-width:600px){.roster{grid-template-columns:repeat(3,minmax(0,1fr))}.roster button{gap:0;padding:5px}.roster small{font-size:13px}.grid{grid-template-columns:1fr}.line{gap:7px}.box,details{padding:15px}.intro img{height:76px;width:76px}.intro h2{font-size:24px}.tags span{font-size:13px}.ability{grid-template-columns:82px 1fr;gap:5px}.ability b{font-size:14px}.choices button{min-width:26%;padding:8px 5px}.match{gap:6px}.match img{height:38px;width:38px}.kit span{font-size:13px}.kit img{height:30px;width:30px}h2{font-size:20px}.desc{font-size:14px}.tabs button{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="bar wrap"><div class="logo"><svg viewBox="0 0 64 42" aria-hidden="true"><path d="M3 19v4m7-10v16m7-21v26m7-31v36m7-26v16m7-12v8m7-15v22m7-24v26m7-18v10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><strong>荒野电台</strong><small>FIELD KIT  /  2.0</small></div>
+<nav class="tabs" aria-label="选择图鉴页面">
+<button data-page="pair">搭配试算</button><button data-page="chip">24 张强化</button><button data-page="good">17 件道具</button><button data-page="help">怎么玩</button>
+</nav></div></header>
+<main class="wrap">
+<section id="pair">
+<div class="line head"><h1><span class="n">01</span>选择出战土豆</h1><p class="desc">主系自带被动和主动技。每局常规流程有 5 次选卡机会。</p></div>
+<div class="roster" id="crew"></div>
+<div class="duo"><article class="box intro" id="hero"></article>
+<article class="box" id="route"><div class="line"><h2><span class="n">02</span>搭配副系</h2><small id="linksCount"></small></div>
+<p class="desc">点选最多两种副系，点亮的再点一次可以取消。清空副系可看主系专精。</p><div class="choices" id="partners"></div>
+<div aria-live="polite"><div id="effects"></div><div id="plan"></div></div></article></div>
+<details id="chart"><summary>查看全部 15 种合频</summary><div id="all"></div></details>
+</section>
+<section id="library" hidden>
+<div class="line head"><h1 id="catalogName"></h1><span class="desc" id="catalogInfo"></span></div>
+<div class="filters"><div class="choices" id="lanes"></div><input type="search" id="search" placeholder="按名称、效果或属性搜索" aria-label="搜索名称、效果或属性"></div>
+<div class="grid" id="items" aria-live="polite"></div>
+</section>
+<section id="help" hidden>
+<div class="line head"><h1>怎么玩</h1><span class="desc">单人模式 · 键鼠</span></div>
+<div class="instructions">
+<article class="box"><h2>先试一组搭配</h2>
+<p>双击「试玩荒野电台.cmd」，按 <kbd>2</kbd> 选铆钉师，按 <kbd>T</kbd> 进入合频试验，按 <kbd>3</kbd> 选培育，再按 <kbd>回车</kbd>。在商店点「出发」，站定架炮就能看到自动温室。</p>
+<p>在选人页用 <kbd>1–6</kbd> 换角色，<kbd>A</kbd>、<kbd>D</kbd> 换起始武器。在合频试验按 <kbd>F</kbd> 切换 6 组双卡。重复选择自己的流派可直接体验专精。</p>
+<p>快速试玩和合频试验都从首个商店开始，额外给 300 材料。合频试验预先用掉第 1、4 波的两次机会，下一次在第 8 波。选择「从第 1 波开始」可完整体验正常成长。</p></article>
+<article class="box"><h2>进商店选卡</h2>
+<p>第 1、4、8、12、16 波结束后各有一次三选一。第 21 波起每 5 波再选一次，直到拿完 24 张。每张仅此一份。</p>
+<p><kbd>V</kbd> 打开或暂存机会，<kbd>R</kbd> 免费刷新，<kbd>1–3</kbd> 接收。每次选卡在当前商店最多刷新一轮，剩余牌不够完整更换时停用。关闭再打开保留本轮候选，进入下家商店可重新抽。</p>
+<p><kbd>Tab</kbd> 切换流派手册，<kbd>C</kbd> 看合频图谱，<kbd>Esc</kbd> 返回。原版角色主动按 V 加入，首张卡决定 Q 技能，同系两张才获得被动。</p></article>
+<article class="box"><h2>战斗中用技能</h2>
+<p>每波开场约 2 秒后可以按 <kbd>Q</kbd> 施放，基础冷却 14 秒。按 <kbd>H</kbd> 在自动和手动之间切换，重启游戏后回到手动。技能就绪时左下角亮起提示。</p>
+<p>主动技跟随主角色。两张主系卡升级为专精，两张相同副系卡获得该系被动。只要两种被动同时启用，就多一种合频。三个流派可以同时触发三种合频。</p></article>
+<article class="box"><h2>对照战报调整选择</h2>
+<p>打完一波后在商店按 <kbd>B</kbd> 查看电台直接伤害、有效治疗、额外材料、主动技次数和各流派触发次数。数值不含普通武器和原版属性带来的间接收益。</p>
+<p>战报只在刚结束该波的商店可用。角色、强化和装备随本局存档，重新进入时会恢复。独立试玩存档和正常开局互相分开。</p></article>
+</div></section>
+<footer>野战工具箱 2.0.0　·　适配《土豆兄弟》1.2.0.4　·　离线图鉴只用于规划搭配，不读写游戏存档。</footer>
+</main>
+<script>
+'use strict'
+const db=/*CATALOG*/null
+const rows=Object.fromEntries(db.entries.map(x=>[x.key,x]))
+const $=id=>document.getElementById(id)
+const names=Object.fromEntries(db.lanes.map((k,i)=>[k,db.titles[i][0]]))
+const hues=Object.fromEntries(db.lanes.map((k,i)=>[k,'#'+db.colors[i]]))
+const img=(k,alt='')=>'<img src="'+rows[k].img+'" alt="'+alt+'">'
+const span=t=>'<span class="'+(t.startsWith('-')?'neg':'')+'">'+t+'</span>'
+const tags=entry=>'<div class="tags">'+entry.labels[0].map(span).join('')+'</div>'
+const name=k=>rows[k].name[0]
+const badge=(k,s)=>'<span style="color:'+hues[k]+'">'+s+'</span>'
+const btn=(k,txt,pressed)=>'<button data-key="'+k+'" aria-pressed="'+pressed+'" style="--accent:'+(hues[k]||'var(--mint)')+'">'+txt+'</button>'
+const byKey=(id,fn)=>$(id).addEventListener('click',e=>{let b=e.target.closest('button[data-key]');if(b)fn(b.dataset.key)})
+let hero='rig', extra=['bloom','fuse'], page='pair', lane='all'
+const pairs=Object.keys(db.links)
+function drawLink(k){
+ const [a,b]=k.split('_'),words=db.links[k]
+ return '<div class="match"><div class="pics">'+img(a,names[a])+img(b,names[b])+'</div><div><h3>'+words[0]+'　<small>'+badge(a,names[a])+' × '+badge(b,names[b])+'</small></h3><p>'+words[2]+'</p></div></div>'
+}
+function roster(){
+ let a=rows[hero]
+ document.documentElement.style.setProperty('--tone',hues[hero])
+ $('crew').innerHTML=db.lanes.map((k,i)=>btn(k,img(k)+'<div><strong>'+name(k)+'</strong><small>0'+(i+1)+'　'+names[k]+'</small></div>',hero===k)).join('')
+ $('hero').innerHTML='<div class="pill">'+img(hero)+'<div><h2>'+a.name[0]+'</h2>'+tags(a)+'</div></div>'+
+ '<div class="ability sep"><b>天赋</b><p>'+a.skill[0]+'</p></div>'+
+ '<div class="ability"><b class="gold">Q '+a.active[0]+'</b><p>'+a.command[0]+'</p></div>'+
+ '<div class="ability"><b>主系专精</b><p>'+a.mastery[0]+'</p></div>'+
+ '<div class="sep"><b>打法</b>　<small>优先堆'+a.scale+'</small><p class="desc">'+a.tip+'</p>'+
+ '<div class="kit">'+a.goods.map(g=>'<span>'+img(g)+name(g)+'</span>').join('')+'</div></div>'+
+ '<div class="sep"><b>起始武器</b><p class="desc">'+a.weapons.join(' · ')+'</p></div>'+
+ '<div class="sep" id="shortcut"></div>'
+ mix()
+}
+function mix(){
+ const act=[hero,...extra]
+ const links=pairs.filter(k=>k.split('_').every(x=>act.includes(x)))
+ $('partners').innerHTML=btn(hero,'专精',!extra.length)+db.lanes.filter(k=>k!==hero).map(k=>btn(k,(extra.includes(k)?'✓ ':'')+names[k],extra.includes(k))).join('')
+ $('linksCount').textContent=act.length+' 种被动 · '+links.length+' 种合频'
+ $('effects').innerHTML=links.map(drawLink).join('')||'<div class="match">'+img(hero)+'<div><h3 class="tone">'+names[hero]+'专精</h3><p>'+rows[hero].mastery[0]+'</p></div></div>'
+ const order=extra.length?extra:[hero]
+ const digit=k=>db.lanes.indexOf(k)+1
+ $('shortcut').innerHTML='<b>独立试玩</b>　<kbd>'+digit(hero)+'</kbd> → <kbd>T</kbd> → <kbd>'+digit(order[0])+'</kbd> → <kbd>回车</kbd>'+
+ '<p class="desc">先体验'+names[order[0]]+(order[0]===hero?'专精':'合频')+'，按 F 可以换两张起始牌。'+(order.length>1?'开局后再收集两张'+names[order[1]]+'卡。':'')+'</p>'
+ const when=order.length===2?12:4
+ const picks=order.map((id,i)=>'<p class="desc">第 '+(i?'8、12':'1、4')+' 波后　'+badge(id,names[id])+'　'+rows[id].picks.map(name).join(' ＋ ')+'</p>').join('')
+ $('plan').innerHTML='<strong>最早第 '+when+' 波后成型</strong>　<small>推荐选卡顺序</small>'+picks+
+ '<p class="desc">同系任意两张都可成型，实际候选随机。'+(order.length===2?'第 16 波还可补一张单卡。':'第 8 波起可再凑一对。')+'</p>'
+}
+function filterItems(){
+ const query=$('search').value.trim().toLowerCase()
+ let selected=db.entries.filter(row=>row.kind===page&&(lane==='all'||lane===row.lane)&&[row.name.join(' '),names[row.lane],row.detail[0],...row.labels[0]].join(' ').toLowerCase().includes(query))
+ $('lanes').innerHTML=btn('all','全部',lane==='all')+db.lanes.map(k=>btn(k,names[k],k===lane)).join('')
+ let goods=page==='good'
+ $('catalogName').textContent=(goods?'商店道具':'电台强化')+'　'+selected.length+' / '+(goods?17:24)
+ $('catalogInfo').textContent=goods?'列出基础价，商店价格随波次和角色变化。按推荐流派归类。':'同系两张解锁被动或主系专精。各卡只可获得一次。'
+ $('items').innerHTML=selected.map(row=>{
+  const info=goods?['白','蓝','紫','红'][row.tier]+' · '+row.price+' 材料 · '+(row.limit===1?'唯一':row.limit<0?'无限量':'上限 '+row.limit):'强化卡'
+  return '<article class="tile"><div class="line">'+img(row.key)+'<div><h2>'+row.name[0]+'</h2><small>'+badge(row.lane,names[row.lane])+'　'+info+'</small></div></div>'+(row.detail[0]?'<p>'+row.detail[0]+'</p>':'')+tags(row)+'</article>'
+ }).join('')||'<p class="desc">没有符合条件的条目，换个关键词或选择全部流派。</p>'
+}
+function navigate(id){
+ if(!['pair','chip','good','help'].includes(id))id='pair'
+ page=id
+ document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===page))
+ $('pair').hidden=id!=='pair'
+ $('help').hidden=id!=='help'
+ $('library').hidden=id==='pair'||id==='help'
+ if(!$('library').hidden){lane='all';$('search').value='';filterItems()}
+ window.scrollTo(0,0)
+}
+byKey('crew',k=>{
+ hero=k
+ extra=extra.filter(id=>id!==k)
+ roster()
+ document.querySelector('#crew [data-key="'+k+'"]').focus({preventScroll:true})
+})
+byKey('partners',k=>{
+ if(k===hero)extra=[]
+ else if(extra.includes(k))extra=extra.filter(id=>id!==k)
+ else extra=[...extra.slice(-1),k]
+ mix()
+ document.querySelector('#partners [data-key="'+k+'"]').focus({preventScroll:true})
+})
+byKey('lanes',k=>{lane=k;filterItems();document.querySelector('#lanes [data-key="'+k+'"]').focus({preventScroll:true})})
+$('search').addEventListener('input',filterItems)
+document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{
+ const id=b.dataset.page
+ if(location.hash!=='#'+id)history.pushState(null,'','#'+id)
+ navigate(id)
+}))
+window.addEventListener('hashchange',()=>{if(page!==location.hash.slice(1))navigate(location.hash.slice(1))})
+$('all').innerHTML=pairs.map(drawLink).join('')
+roster()
+navigate(location.hash.slice(1))
+</script>
+</body>
+</html>
