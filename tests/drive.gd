@@ -740,3 +740,52 @@ func test_red():
 	check(inv.rails.empty(),"rail expires")
 	print("RADIO AWAKE ",events)
 	finish()
+
+
+# Optional migration test. Only reads an explicitly staged fixture inside the
+# sandbox. Do not consult Steam directories or publish player data.
+func test_restore_probe():
+	var src=File.new()
+	if src.open("user://fixture.json",File.READ)!=OK or not ProgressData.saved_run_state.has_run_state:
+		check(false,"local migration fixture not available")
+		finish()
+		return
+	var data=parse_json(src.get_as_text()).current_run_state
+	src.close()
+	var known=data.players_data[0]
+	RunData.continue_current_run_in_shop()
+	var shop=add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.8),"timeout")
+	var bag=db.inventory(0)
+	check(RunData.current_wave==int(data.current_wave) and RunData.get_player_gold(0)==int(known.gold),"preserved wave and materials")
+	check(RunData.get_player_character(0).my_id==known.current_character,"preserved character")
+	for group in ["items","weapons"]:
+		var ids=[]
+		var expected=[]
+		for item in RunData.players_data[0][group]:
+			ids.append(item.my_id)
+		for original in known[group]:
+			expected.append(original.my_id)
+		ids.sort()
+		expected.sort()
+		check(ids==expected,group+" match original saved inventory")
+	var offers=shop.get_player_shop_items(0)
+	var same=offers.size()==data.shop_items[0].size()
+	if same:
+		for i in offers.size():
+			var ref=data.shop_items[0][i]
+			if ref.empty():
+				same=same and offers[i].empty()
+			else:
+				same=same and not offers[i].empty() and offers[i][0].my_id==ref[0].my_id
+	check(same,"same native shop items")
+	check(not shop.get_node("FieldKitRadio").open and db.available(RunData.current_wave,bag.chips)==shop.get_node("FieldKitRadio").pending,"shop controls and draft availability")
+	snapshot("resumed_shop")
+	shop._get_go_button(0).emit_signal("pressed")
+	yield(get_tree().create_timer(3.8),"timeout")
+	var a=get_tree().current_scene.get_node_or_null("FieldKitPilot0")
+	check(a!=null and a.skill==bag.role and RunData.current_wave==int(data.current_wave)+1 and RunData.wave_in_progress,"playable next wave with prior hero and skill")
+	if a!=null and not bag.chips.empty():
+		check(a.form==db.entries[bag.chips.back()].lane,"previous module selects appropriate overdrive")
+	snapshot("resumed_battle")
+	finish()
