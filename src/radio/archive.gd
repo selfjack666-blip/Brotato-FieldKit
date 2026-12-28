@@ -17,6 +17,8 @@ var tex_cache = {}
 var panel_script
 var draft_script
 var battle_script
+var drive_script
+var weapon_script
 var telemetry_script
 var character_info
 var families = {}
@@ -47,6 +49,8 @@ func install(folder):
 	panel_script = load(home.plus_file("radio/panel.gd"))
 	draft_script = load(home.plus_file("radio/draft.gd"))
 	battle_script = load(home.plus_file("radio/battle.gd"))
+	drive_script = load(home.plus_file("drive/pilot.gd"))
+	weapon_script = load(home.plus_file("drive/weapons.gd"))
 	telemetry_script = load(home.plus_file("radio/telemetry.gd"))
 
 

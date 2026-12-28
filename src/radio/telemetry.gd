@@ -10,6 +10,11 @@ var indicator
 var link_label
 var accent
 var delay = 0.0
+var dash_label
+var rewind_label
+var pips = []
+var return_bar
+var return_base
 
 
 func configure(source):
@@ -28,6 +33,17 @@ func _ready():
 	sub = ui.text(plate, "", 92, 52, 267, 41, 21, ui.MUTE)
 	ui.box(plate, 16, 98, 336, 8, ui.LIFT, Color.transparent, 0, 4)
 	bar = ui.box(plate, 16, 98, 1, 8, accent, Color.transparent, 0, 4)
+	var mod_plate = ui.box(self,410,923,311,120,Color(0.035,0.06,0.10,0.91), Color("#34647b"),2,16)
+	ui.text(mod_plate,db.say("空格  冲刺","Space   Dash"),16,6,169,38,23,actor.drive.GRID)
+	dash_label = ui.text(mod_plate,"",180,6,111,38,22,ui.PAPER,2)
+	for i in 5:
+		var track = ui.box(mod_plate,16,45,12,6,ui.LIFT,Color.transparent,0,3)
+		var pip = ui.box(track,0,0,1,6,actor.drive.GRID,Color.transparent,0,3)
+		pips.append([track,pip])
+	ui.text(mod_plate,db.say("E      回溯","E   Rewind"),16,58,165,39,23,actor.drive.TEAL)
+	rewind_label = ui.text(mod_plate,"",171,58,120,39,22,ui.PAPER,2)
+	return_base = ui.box(mod_plate,16,98,276,6,ui.LIFT,Color.transparent,0,3)
+	return_bar = ui.box(return_base,0,0,1,6,actor.drive.TEAL,Color.transparent,0,3)
 	indicator = ui.text(self, "", 32, 858, 420, 59, 30, accent)
 	indicator.add_color_override("font_color_shadow", Color.black)
 	indicator.add_constant_override("shadow_offset_x", 2)
@@ -47,6 +63,20 @@ func _process(delta):
 		hide()
 		return
 	show()
+	var drive = actor.drive
+	var width = (276.0-(drive.capacity-1)*6.0)/drive.capacity
+	for i in pips.size():
+		var track = pips[i][0]
+		var pip = pips[i][1]
+		track.visible = i<drive.capacity
+		track.rect_position.x = 16+i*(width+6.0)
+		track.rect_size.x = width
+		pip.visible = i<drive.charges or (i==drive.charges and drive.refill>0)
+		pip.rect_size.x = max(1.0,width*(1.0 if i<drive.charges else drive.refill/drive.RECHARGE))
+	dash_label.text = str(drive.charges)+" / "+str(drive.capacity) if drive.charges>0 else "%.1f" % (drive.RECHARGE-drive.refill)
+	var saved = drive.lost_health() if drive.can_heal() else 0
+	rewind_label.text = ("%.1f" % drive.chronos) if drive.chronos>0 else (("+"+str(saved)+" HP") if saved>0 else db.say("就绪","GO"))
+	return_bar.rect_size.x = 276.0*clamp(1.0-drive.chronos/(drive.MEMORY if actor.seconds<drive.MEMORY else drive.rewind_period),0.01,1)
 	var ready = actor.ready_in <= 0.0
 	amount.text = db.say("就绪", "GO") if ready else ("%.1f" % actor.ready_in)
 	bar.rect_size.x = 336.0*clamp(1.0-actor.ready_in/actor.COOLDOWN, 0, 1)

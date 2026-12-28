@@ -37,6 +37,7 @@ var growth = []
 var shells = []
 var effects = []
 var hud
+var drive
 var settled = false
 var visible_counter = false
 var feedback = ""
@@ -55,6 +56,13 @@ func configure(archive, scene, player_index, loadout):
 	skill = role
 	if skill.empty() and not loadout.chips.empty():
 		skill = db.entries[loadout.chips[0]].lane
+	if skill.empty() and not loadout.arsenal.empty():
+		skill = db.arms[loadout.arsenal[0]].lane
+	if skill.empty():
+		for key in gear:
+			if key in db.rules:
+				skill = db.entries[key].lane
+				break
 	for key in loadout.chips:
 		modules[key] = true
 	counts = loadout.signals
@@ -69,6 +77,11 @@ func configure(archive, scene, player_index, loadout):
 
 
 func _ready():
+	if not skill.empty():
+		drive = db.drive_script.new()
+		drive.name = "Overdrive"
+		drive.configure(self)
+		add_child(drive)
 	if not skill.empty() and not RunData.is_coop_run:
 		hud = db.telemetry_script.new()
 		hud.configure(self)
@@ -199,7 +212,7 @@ func _counter(key):
 
 
 func _stat(key):
-	return RunData.get_stat(key, slot)
+	return Utils.get_stat(key, slot)
 
 
 func _power(lane):
@@ -352,6 +365,10 @@ func _input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.scancode:
+			KEY_SPACE:
+				drive.dash()
+			KEY_E:
+				drive.rewind()
 			KEY_Q:
 				use_skill()
 			KEY_H:
@@ -444,13 +461,15 @@ func _physics_process(delta):
 	if not _valid():
 		return
 	seconds += delta
+	if drive!=null:
+		drive.step(delta)
 	var center = pilot.global_position
 	var moved = last_pos.distance_to(center)
 	last_pos = center
 	held = held + delta if moved < 0.36 else 0.0
 	# Ignore discontinuous teleports and reuse accumulated distance in the
 	# absence of targets. Sampling unscaled screen pixels would break co-op.
-	moved = min(moved, 1100.0*delta)
+	moved = min(moved, 1100.0*delta + (drive.dash_dist if drive!=null else 0.0))
 	heat = max(0.0, heat - delta)
 	var recharge = 2.0 if modules.has("winch") and held >= 0.3 else 1.0
 	ready_in = max(0.0, ready_in - delta*recharge)

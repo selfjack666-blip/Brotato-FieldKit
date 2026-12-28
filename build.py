@@ -27,7 +27,7 @@ def build():
     drive = tuning()
     expected[f"{prefix}/tuning.json"] = json.dumps(drive, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     members += [src / "drive" / f"{stem}.gd" for stem in
-                ("stat_rules", "shop_weights", "armory")]
+                ("stat_rules", "shop_weights", "armory", "pilot", "weapons")]
     for row in data["entries"] + drive["rules"] + drive["arms"]:
         for part in ("", "_hat", "_face") if row.get("kind") == "hero" else (("", "_hand") if "source" in row else ("",)):
             file = ROOT / "art" / "radio" / (row["key"] + part + ".png")

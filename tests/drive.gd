@@ -130,3 +130,126 @@ func test_odds():
 				respected=false
 	check(respected,"all twelve native purchase limits")
 	finish()
+
+
+func begin_arena():
+	var bridge = Node.new()
+	get_tree().root.add_child(bridge)
+	get_tree().current_scene = bridge
+	get_tree().change_scene(MenuData.game_scene)
+
+
+func test_flight():
+	setup("arc",6)
+	RunData.add_stat(Keys.stat_max_hp_hash,100,0)
+	RunData.add_item(db.objects.tape,0)
+	RunData.add_item(db.objects.axle,0)
+	RunData.add_item(db.objects.anchor,0)
+	set_raw("dodge",30)
+	begin_arena()
+	yield(get_tree().create_timer(1.45),"timeout")
+	var level = get_tree().current_scene
+	var a = level.get_node("FieldKitPilot0")
+	var d = a.drive
+	var p = a.pilot
+	var start = p.global_position
+	print("RADIO FLIGHT start ",start," size=",ZoneService.get_current_zone_rect()," t=",a.seconds," stat=",d.capacity)
+	check(d.capacity==5 and d.charges==5 and d.rewind_period==6.0,"dash and rewind modifiers")
+	check(not d.rewind(),"no rewind before history")
+	var foe = spawn_near(a,242,0,9999)
+	foe._can_move = false
+	press(KEY_SPACE)
+	yield(get_tree().create_timer(0.07),"timeout")
+	var full = p.current_stats.health
+	var args = TakeDamageArgs.new(0)
+	args.dodgeable = false
+	args.armor_applied = false
+	p.take_damage(10,args)
+	check(d.dashing and d.charges==4 and p.current_stats.health==full and p._invincibility_timer.time_left>0,"Space starts protected dash")
+	snapshot("transit")
+	check(not d.dash(Vector2.LEFT),"do not spend a second charge in transit")
+	yield(get_tree().create_timer(0.25),"timeout")
+	print("RADIO FLIGHT finish ",p.global_position," vs ",start," events=",a.totals.events)
+	check(not d.dashing and abs(p.global_position.distance_to(start)-540)<12,"anchor doubles displacement")
+	check(a.totals.events.get("dash_hit",0)>=1 and a.totals.events.get("rail_chain",0)==1,"swept hit and chain effect")
+	yield(get_tree().create_timer(0.37),"timeout")
+	check(a.totals.events.get("axle",0)==1 and a.totals.events.get("detonation",0)>=1,"dash time bomb")
+	check(p._invincibility_timer.is_stopped(),"iframes expire")
+	while a.seconds<2.48:
+		yield(get_tree(),"physics_frame")
+	var pre = p.current_stats.health
+	p.take_damage(17,args)
+	var hp = p.current_stats.health
+	check(hp==pre-17,"ordinary hit after dash")
+	var cash = RunData.get_player_gold(0)
+	check(d.lost_health() >= 17, "history knows missing health")
+	var at_origin = spawn_near(a,99,0,9999)
+	at_origin._can_move = false
+	var previous = at_origin.current_stats.health
+	snapshot("rewind_ready")
+	press(KEY_E)
+	yield(get_tree().create_timer(0.10),"timeout")
+	print("RADIO REWIND pos=",p.global_position," start=",start," hp=",p.current_stats.health," prior=",hp," timer=",d.chronos)
+	check(d.chronos>5.6 and p.global_position.distance_to(start)<10 and p.current_stats.health>=pre,"E restores position and HP")
+	check(at_origin.current_stats.health<=previous-15-12*17,"rewind cassette damages at departure")
+	check(RunData.get_player_gold(0)==cash and not d.rewind(),"no gold rewind or double use")
+	pre = p.current_stats.health
+	p.take_damage(6,args)
+	check(p.current_stats.health==pre,"protected landing")
+	snapshot("recalled")
+	get_tree().paused = true
+	var paused_time = d.chronos
+	var saved_charge = d.charges
+	press(KEY_SPACE)
+	yield(get_tree().create_timer(0.18,true),"timeout")
+	check(d.charges==saved_charge and abs(d.chronos-paused_time)<0.0001,"paused input ignored")
+	get_tree().paused = false
+	yield(get_tree().create_timer(1.18),"timeout")
+	check(d.charges==d.capacity and p._invincibility_timer.is_stopped(),"dash recharge and no permanent immunity")
+	p.global_position = d.bounded(Vector2(-99999,-99999))
+	check(not d.dash(Vector2(-1,-1)) and d.charges==d.capacity,"wall cannot spend a charge")
+	finish()
+
+
+func test_arsenal():
+	setup("fuse",6)
+	for key in ["rail","deed","ram","hive","sickle"]:
+		RunData.add_weapon(db.families[key][2],0)
+	RunData.add_stat(Keys.stat_attack_speed_hash,100,0)
+	RunData.add_stat(Keys.stat_max_hp_hash,150,0)
+	begin_arena()
+	yield(get_tree().create_timer(0.58),"timeout")
+	var a = get_tree().current_scene.get_node("FieldKitPilot0")
+	for i in 9:
+		var enemy = spawn_near(a,121 if i%2==0 else 263,i*TAU/9,99999)
+		# Hold the range targets in place under combined knockback from six
+		# weapons. A moving crowd is covered by the full-wave test.
+		enemy._can_move = false
+		enemy.stats = enemy.stats.duplicate()
+		enemy.stats.knockback_resistance = 1.0
+	var inv = a.drive.arsenal
+	check(inv.guns.size()==6,"all weapon scripts bound")
+	for info in inv.guns.values():
+		var gun = info.gun
+		print("RADIO HAND ",info.key," dim=",gun.sprite.texture.get_size()," dmg=",gun.current_stats.damage," period=",gun.current_stats.cooldown)
+		check(gun.sprite.texture==db.tex_cache[info.key+"_hand"] and gun.current_stats.damage>0, "custom texture and damage " + info.key)
+	yield(get_tree().create_timer(2.01),"timeout")
+	snapshot("arsenal")
+	yield(get_tree().create_timer(3.95),"timeout")
+	for info in inv.guns.values():
+		print("RADIO SHOTS ",info.key," ",info.shots)
+		check(info.shots>=inv.PERIOD[info.key],"actual volleys " + info.key)
+	var events = a.totals.events
+	print("RADIO GUNS ",events)
+	for key in ["hive","hive_fire","sickle","harvest","rail_cycle","deed","nova","ram"]:
+		check(events.get(key,0)>0,"native attack callback "+key)
+	var victim = spawn_near(a,1000,0,1)
+	check(inv._release({"key":"deed","rank":3}) and events.get("debt",0)>0,"a lethal sixth shot pays out")
+	a._drop(a.pilot.global_position,1.5,1.0,"manual_test")
+	var n = events.get("detonation",0)
+	a.drive.dash(Vector2.RIGHT)
+	yield(get_tree().create_timer(0.26),"timeout")
+	check(events.get("nova_dash",0)==1 and events.get("detonation",0)>n,"dash lights the fuses")
+	check(events.get("ram_land",0)==1 and events.get("rail_chain",0)==1,"dash lands punch and chain")
+	snapshot("slam")
+	finish()

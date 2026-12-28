@@ -82,6 +82,7 @@ func _stats(stock, row, tier):
 	stats.max_range = int(row.reach)
 	stats.crit_chance = float(row.crit)
 	stats.crit_damage = float(row.crit_mult)
+	stats.custom_on_cooldown_sprite = null
 	stats.scaling_stats = []
 	for name in row.scales:
 		stats.scaling_stats.append([Keys.generate_hash(name), row.scales[name][tier]/100.0])
