@@ -380,20 +380,29 @@ func _mark(delta):
 func _input(event):
 	if not _valid() or skill.empty():
 		return
+	db.observe(event)
+	var key = -1
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.scancode:
-			KEY_SPACE:
-				drive.dash()
-			KEY_E:
-				drive.rewind()
-			KEY_Q:
-				use_skill()
-			KEY_H:
-				db.auto_cast = not db.auto_cast
-				_announce(db.say("自动施放", "Auto") if db.auto_cast else db.say("手动施放", "Manual"))
-			_:
-				return
-		get_tree().set_input_as_handled()
+		key = event.scancode
+	elif event is InputEventJoypadButton and event.pressed:
+		match event.button_index:
+			JOY_R: key = KEY_SPACE
+			JOY_L: key = KEY_E
+			JOY_XBOX_X: key = KEY_Q
+			JOY_XBOX_Y: key = KEY_H
+	match key:
+		KEY_SPACE:
+			drive.dash()
+		KEY_E:
+			drive.rewind()
+		KEY_Q:
+			use_skill()
+		KEY_H:
+			db.auto_cast = not db.auto_cast
+			_announce(db.say("自动施放", "Auto") if db.auto_cast else db.say("手动施放", "Manual"))
+		_:
+			return
+	get_tree().set_input_as_handled()
 
 
 func use_skill():

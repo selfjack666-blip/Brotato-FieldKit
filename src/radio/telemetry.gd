@@ -2,7 +2,8 @@ extends CanvasLayer
 var actor
 var db
 var ui
-var skill_label
+var labels = []
+var last_pad = null
 var sub
 var amount
 var bar
@@ -29,8 +30,9 @@ func configure(source):
 
 func _tag(x,w,title,space_for_value):
 	var plate = ui.box(self,x,993,w,60,Color(0.025,0.023,0.026,0.83),Color(0,0,0,0.8),2,7)
-	var title_label = ui.text(plate,title,11,2,w-space_for_value-13,43,23,Color.white)
+	var title_label = ui.text(plate,title,11,2,w-space_for_value-13,43,23 if db.language()==0 else 20,Color.white)
 	title_label.clip_text = true
+	labels.append(title_label)
 	return plate
 
 
@@ -45,20 +47,21 @@ func _floating(y,w,size,tone):
 
 func _ready():
 	# One row on the game's margin. No permanent portrait or extra backdrop.
-	var span = 200 if db.language()==0 else 243
+	var span = 200 if db.language()==0 else 264
 	var primary = _tag(25,span,"Q  " + db.entries[actor.skill].active[db.language()],60)
 	amount = ui.text(primary,"",span-76,2,65,43,21,Color.white,2)
 	ui.rect(primary,10,46,span-20,5,Color("#514d50"))
 	bar = ui.rect(primary,10,46,1,5,accent)
-	var dash = _tag(span+32,174,db.say("空格 冲刺","Space Dash"),56)
-	dash_label = ui.text(dash,"",107,2,56,43,20,Color.white,2)
+	var extra = 0 if db.language()==0 else 32
+	var dash = _tag(span+32,174+extra,db.say("空格 冲刺","Space Dash"),56)
+	dash_label = ui.text(dash,"",107+extra,2,56,43,20,Color.white,2)
 	for i in 5:
 		var track = ui.rect(dash,10,46,12,5,Color("#514d50"))
 		var pip = ui.rect(track,0,0,1,5,Color("#e6e4d7"))
 		pips.append([track,pip])
-	var recall = _tag(span+213,162,db.say("E  回溯","E  Rewind"),62)
-	rewind_label = ui.text(recall,"",84,2,66,43,21,Color.white,2)
-	return_base = ui.rect(recall,10,46,142,5,Color("#514d50"))
+	var recall = _tag(span+213+extra,170+extra,db.say("E  回溯","E  Rewind"),62)
+	rewind_label = ui.text(recall,"",92+extra,2,66,43,21,Color.white,2)
+	return_base = ui.rect(recall,10,46,150+extra,5,Color("#514d50"))
 	return_bar = ui.rect(return_base,0,0,1,5,Color("#a5d877"))
 	surge_label = _floating(944,402,22,ui.GOLD)
 	sub = _floating(944,565,21,Color("#eceae1"))
@@ -80,7 +83,12 @@ func _process(delta):
 		clear_after = actor.seconds+0.32
 	offset.y = -105.0 if actor.seconds<clear_after else 0.0
 	var drive = actor.drive
-	var width = (154.0-(drive.capacity-1)*5.0)/drive.capacity
+	if last_pad!=db.pad:
+		last_pad = db.pad
+		labels[0].text = db.hint("Q","X")+"  "+db.entries[actor.skill].active[db.language()]
+		labels[1].text = db.hint(db.say("空格","Space"),"RB")+db.say(" 冲刺"," Dash")
+		labels[2].text = db.hint("E","LB")+db.say(" 回溯"," Rewind")
+	var width = ((154.0 if db.language()==0 else 186.0)-(drive.capacity-1)*5.0)/drive.capacity
 	for i in pips.size():
 		var track = pips[i][0]
 		var pip = pips[i][1]
@@ -92,10 +100,10 @@ func _process(delta):
 	dash_label.text = str(drive.charges)+"/"+str(drive.capacity) if drive.charges>0 else "%.1f" % (drive.RECHARGE-drive.refill)
 	var saved = drive.lost_health() if drive.can_heal() else 0
 	rewind_label.text = ("%.1f" % drive.chronos) if drive.chronos>0 else (("+"+str(saved)) if saved>0 else db.say("就绪","GO"))
-	return_bar.rect_size.x = 142.0*clamp(1.0-drive.chronos/(drive.MEMORY if actor.seconds<drive.MEMORY else drive.rewind_period),0.01,1)
+	return_bar.rect_size.x = return_base.rect_size.x*clamp(1.0-drive.chronos/(drive.MEMORY if actor.seconds<drive.MEMORY else drive.rewind_period),0.01,1)
 	var ready = actor.ready_in <= 0.0
 	amount.text = db.say("就绪", "GO") if ready else ("%.1f" % actor.ready_in)
-	bar.rect_size.x = (180.0 if db.language()==0 else 223.0)*clamp(1.0-actor.ready_in/actor.COOLDOWN, 0, 1)
+	bar.rect_size.x = (180.0 if db.language()==0 else 244.0)*clamp(1.0-actor.ready_in/actor.COOLDOWN, 0, 1)
 	var surge = drive.surge
 	var powered = surge.active()
 	surge_label.add_color_override("font_color",surge.tint if powered else ui.GOLD)
@@ -108,7 +116,7 @@ func _process(delta):
 	link_label.text = ""
 	if actor.link_until > actor.seconds:
 		link_label.text = db.say("合频  ", "Link  ") + db.links[actor.link_flash][db.language()]
-	var state = db.say("H 自动", "H Auto") if db.auto_cast else db.say("H 手动", "H Manual")
+	var state = db.hint("H","Y") + (db.say(" 自动", " Auto") if db.auto_cast else db.say(" 手动", " Manual"))
 	var detail = ""
 	match actor.skill:
 		"arc":

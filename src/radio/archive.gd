@@ -12,6 +12,8 @@ var links = {}
 var thresholds = []
 var words = {}
 var auto_cast = false
+var pad = false
+const VIEW_BUTTON = 10
 var last_wave = {}
 var tex_cache = {}
 var panel_script
@@ -114,6 +116,7 @@ func _mount(scene):
 		return
 	if scene.filename == "res://ui/menus/shop/shop.tscn":
 		if not RunData.is_coop_run and not scene.has_node("FieldKitRadio"):
+			pad = pad or InputService.using_gamepad
 			var radio = draft_script.new()
 			radio.name = "FieldKitRadio"
 			radio.configure(self, scene)
@@ -127,6 +130,7 @@ func _mount(scene):
 			var node_name = "FieldKitPilot" + str(index)
 			if scene.has_node(node_name):
 				continue
+			pad = pad or InputService.using_gamepad
 			var pilot = battle_script.new()
 			pilot.name = node_name
 			pilot.configure(self, scene, index, loadout)
@@ -272,6 +276,17 @@ func pick_number(item):
 		if effect.custom_key.begins_with(PICK_TAG):
 			return int(effect.custom_key.trim_prefix(PICK_TAG))
 	return 0
+
+
+func observe(event):
+	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and abs(event.axis_value)>0.55):
+		pad = true
+	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length_squared()>6.0):
+		pad = false
+
+
+func hint(key,controller_key):
+	return controller_key if pad else key
 
 
 func inventory(index):

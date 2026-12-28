@@ -63,11 +63,11 @@ func refresh():
 	bag = db.inventory(0)
 	pending = db.available(RunData.current_wave, bag.chips)
 	if bag.role.empty() and bag.chips.empty():
-		badge.text = db.say("V   加入电台", "V   Join radio")
+		badge.text = db.hint("V","View") + db.say("  加入电台", "  Join radio")
 	elif pending > 0:
-		badge.text = db.say("V   强化  ×", "V   Upgrade  ×") + str(pending)
+		badge.text = db.hint("V","View") + db.say("  强化  ×", "  Pick  ×") + str(pending)
 	else:
-		badge.text = db.say( "V   强化  ", "V   Radio  ") + str(bag.chips.size())
+		badge.text = db.hint("V","View") + db.say("  强化  ", "  Radio  ") + str(bag.chips.size())
 	badge.add_color_override("font_color",ui.MINT if pending>0 and (not bag.role.empty() or not bag.chips.empty()) else ui.PAPER)
 	badge.visible = not open
 
@@ -259,7 +259,7 @@ func preview(key, confirmed = false):
 			return db.say("再选一张本系卡可获得专精    ", "One more for mastery    ") + db.lane_names[lane][lang]
 		return db.say("再选一张本系卡可解锁被动    ", "One more for passive    ") + db.lane_names[lane][lang]
 	if confirmed:
-		return db.say("V 打开电台，C 查看合频图谱", "Press V for your radio, then C for links")
+		return db.hint(db.say("V 打开电台，C 查看合频图谱", "Press V for your radio, then C for links"),db.say("View 打开电台，RB 查看合频图谱","View opens the radio, RB opens links"))
 	return db.say("同系两张解锁该系被动，主系两张升级为专精。", "Pair two modules to learn a passive, or master your own.")
 
 
@@ -282,6 +282,12 @@ func _select(i):
 func _input(event):
 	if get_tree().paused:
 		return
+	var last_pad = db.pad
+	db.observe(event)
+	if last_pad!=db.pad:
+		refresh()
+		if open and not event is InputEventMouseButton:
+			redraw()
 	var code = -1
 	var joy = -1
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -290,9 +296,9 @@ func _input(event):
 		joy = event.button_index
 	else:
 		return
-	if code == KEY_V or (not open and joy == JOY_XBOX_Y):
+	if code == KEY_V or (not open and joy == db.VIEW_BUTTON):
 		toggle()
-	elif code == KEY_B and not report.empty():
+	elif (code == KEY_B or (open and joy==JOY_L)) and not report.empty():
 		toggle_report()
 	elif not open:
 		return
@@ -300,7 +306,7 @@ func _input(event):
 		close()
 	elif code == KEY_C or joy == JOY_R:
 		show_page("book" if page == "links" else "links")
-	elif code == KEY_TAB or joy == JOY_XBOX_Y:
+	elif code == KEY_TAB or joy == db.VIEW_BUTTON:
 		show_page("book" if page == "pick" else "pick")
 	elif code == KEY_R or joy == JOY_XBOX_X:
 		reroll()
@@ -345,15 +351,18 @@ func redraw():
 			675, 106, 327, 74, 25, ui.MUTE)
 	else:
 		var heading_b = db.say("B   第 %d 波战报", "B   Wave %d report") % report.wave if page != "report" else db.say("B   返回电台","B   Back")
+		heading_b = db.hint("B","LB")+heading_b.substr(1)
 		ui.button(screen,heading_b,657,113,331,62,ui.MINT,page=="report").connect("pressed",self,"toggle_report")
 	var book = page != "pick"
 	var link_text = db.say("C   合频图谱", "C   Links") if page != "links" else db.say("C   流派手册", "C   Guide")
+	link_text = db.hint("C","RB")+link_text.substr(1)
 	ui.button(screen,link_text, 1013,113,215,62,ui.GOLD).connect("pressed",self,"show_page",["links" if page != "links" else "book"])
 	if not book or pending > 0:
 		var to = db.say("Tab   返回选卡", "Tab   Draft") if book else db.say("Tab   流派手册", "Tab   Guide")
+		to = db.hint("Tab","View")+to.substr(3)
 		var flip = ui.button(screen, to, 1250, 113, 245, 62, ui.MINT)
 		flip.connect("pressed", self, "show_page", ["pick" if book else "book"])
-	var cancel = ui.button(screen, db.say("Esc   返回", "Esc   Close"), 1512, 113, 217, 62, ui.PAPER)
+	var cancel = ui.button(screen, db.hint("Esc","B")+db.say("   返回", "   Close"), 1512, 113, 217, 62, ui.PAPER)
 	cancel.connect("pressed", self, "close")
 	if page == "report":
 		draw_report()
@@ -368,7 +377,7 @@ func redraw():
 func draw_pick():
 	var heading = db.say("强化本局有效，最新一张决定超频形态", "Keep each module. The latest sets your Overdrive")
 	ui.text(screen, heading, 189, 216, 1020, 63, 34)
-	var swap = ui.button(screen, db.say("R    免费刷新   ", "R   Reroll   ") + ("0 / 1" if shuffled else "1 / 1"),
+	var swap = ui.button(screen, db.hint("R","X")+db.say("    免费刷新   ", "   Reroll   ") + ("0 / 1" if shuffled else "1 / 1"),
 		1395, 218, 332, 60, ui.GOLD)
 	swap.disabled = shuffled or 24 - bag.chips.size() - offers.size() < offers.size()
 	swap.connect("pressed", self, "reroll")
@@ -377,7 +386,7 @@ func draw_pick():
 		draw_card(i, start_x + i*522)
 	pick_hint = ui.text(screen, "", 190, 900, 955, 87, 26, ui.MUTE, 0, true)
 	_select(selected)
-	ui.text(screen, db.say("左右切换     回车确认     V 稍后选", "Arrows   Enter   V to defer"), 1150, 906, 575, 78, 25, ui.MINT, 2)
+	ui.text(screen, db.hint(db.say("左右切换     回车确认     V 稍后选", "Arrows   Enter   V to defer"),db.say("十字键切换     A 确认     B 稍后选","D-pad   A Confirm   B Later")), 1150, 906, 575, 78, 25, ui.MINT, 2)
 
 
 func draw_card(i, x):
@@ -404,7 +413,7 @@ func draw_card(i, x):
 	for j in labels.size():
 		var color = ui.RED if labels[j].begins_with("-") else ui.MINT
 		ui.text(card, labels[j], 23, start+39*j, 454, 42, 27, color, 1)
-	var choose_button = ui.button(card, str(i+1) + "     " + db.say("选择", "Take"), 34, 481, 432, 70, c, false, 29)
+	var choose_button = ui.button(card, db.hint(str(i+1)+"     ","") + db.say("选择", "Take"), 34, 481, 432, 70, c, false, 29)
 	choose_button.connect("pressed", self, "choose", [i])
 	choose_button.connect("mouse_entered", self, "_select", [i])
 	switches.append(choose_button)
@@ -535,7 +544,7 @@ func draw_report():
 		var info = ui.box(screen,984,508,750,405,ui.INK,ui.LIFT,2,18)
 		ui.bars(info,329,91,ui.GOLD)
 		ui.text(info,db.say("本波尚未合频","No active links this wave"),20,146,710,61,34,ui.PAPER,1)
-		ui.text(info,db.say("拿两张其他同系强化，获得第二种被动。\n按 C 查看合频图谱。","Take a pair in another discipline.\nPress C to explore links."),42,218,666,131,26,ui.MUTE,1,true)
+		ui.text(info,db.say("拿两张其他同系强化，获得第二种被动。\n按 %s 查看合频图谱。","Take a pair in another discipline.\nPress %s to explore links.") % db.hint("C","RB"),42,218,666,131,26,ui.MUTE,1,true)
 	else:
 		if report.links.size()>5:
 			var n = int(ceil(report.links.size()/5.0))
@@ -552,4 +561,6 @@ func draw_report():
 			ui.text(entry,str(sums.events.get(key,0)),548,8,172,59,32,ui.GOLD,2)
 	var foot = db.say("冲刺 %d    反击 %d    拦弹 %d    超频 %d    回溯 %d        B 返回     Esc 关闭     不计武器普攻", "Dash %d    Counter %d    Deflect %d    Burst %d    Rewind %d       B Back    Esc Close    Weapon attacks excluded")
 	foot = foot % [sums.events.get("dash",0),sums.events.get("counter",0),sums.events.get("deflect",0),sums.events.get("surge",0),sums.events.get("rewind",0)]
+	if db.pad:
+		foot = foot.replace("B ","LB ").replace("Esc ","B ")
 	ui.text(screen,foot,186,932,1545,55,25,ui.MUTE)

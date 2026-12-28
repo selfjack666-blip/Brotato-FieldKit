@@ -610,3 +610,76 @@ func test_drive_shop():
 		picked=weapons
 		good=usable
 	finish()
+
+
+func gamepad(button):
+	var event = InputEventJoypadButton.new()
+	event.button_index = button
+	event.device = 0
+	event.pressed = true
+	Input.parse_input_event(event)
+	var released=event.duplicate()
+	released.pressed=false
+	Input.parse_input_event(released)
+
+
+func test_pad():
+	setup("rig",6)
+	RunData.current_wave=1
+	RunData.add_gold(450,0)
+	var shop=add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.68),"timeout")
+	var radio=shop.get_node("FieldKitRadio")
+	ProgressData.settings.holding_button=false
+	var rolls=shop._reroll_count[0]
+	gamepad(JOY_XBOX_Y)
+	yield(get_tree().create_timer(0.37),"timeout")
+	check(shop._reroll_count[0]==rolls+1 and not radio.open,"Y is the native shop reroll")
+	var price=RunData.get_player_gold(0)
+	gamepad(10)
+	yield(get_tree().create_timer(0.22),"timeout")
+	check(radio.open and radio.page=="pick" and db.pad,"View opens radio")
+	gamepad(JOY_DPAD_RIGHT)
+	yield(get_tree().create_timer(0.12),"timeout")
+	check(radio.selected==1 and not radio.shuffled,"D-pad moves card focus")
+	gamepad(JOY_XBOX_X)
+	yield(get_tree().create_timer(0.16),"timeout")
+	check(radio.shuffled and RunData.get_player_gold(0)==price and shop._reroll_count[0]==rolls+1,"X refreshes only the free draft")
+	snapshot("controller_draft")
+	gamepad(JOY_R)
+	yield(get_tree().create_timer(0.12),"timeout")
+	check(radio.page=="links","RB shows synergy chart")
+	gamepad(10)
+	yield(get_tree().create_timer(0.12),"timeout")
+	gamepad(JOY_XBOX_B)
+	yield(get_tree().create_timer(0.16),"timeout")
+	check(not radio.open and radio.pending==1 and shop.is_processing_input(),"B defers and preserves the draft")
+	TranslationServer.set_locale("en")
+	gamepad(10)
+	yield(get_tree().create_timer(0.21),"timeout")
+	snapshot("en_draft")
+	var first=radio.offers[radio.selected]
+	gamepad(JOY_XBOX_A)
+	yield(get_tree().create_timer(0.19),"timeout")
+	check(not radio.open and db.inventory(0).chips==[first],"A chooses exactly once")
+	shop._get_go_button(0).emit_signal("pressed")
+	yield(get_tree().create_timer(2.72),"timeout")
+	var a=get_tree().current_scene.get_node("FieldKitPilot0")
+	gamepad(JOY_R)
+	yield(get_tree().create_timer(0.23),"timeout")
+	check(a.totals.events.get("dash",0)==1 and a.hud.labels[1].text.begins_with("RB"),"RB dash and live prompt")
+	gamepad(JOY_L)
+	yield(get_tree().create_timer(0.12),"timeout")
+	check(a.totals.events.get("rewind",0)==1,"LB rewind")
+	gamepad(JOY_XBOX_X)
+	yield(get_tree().create_timer(0.11),"timeout")
+	check(a.totals.skills==1,"X active")
+	gamepad(JOY_XBOX_Y)
+	yield(get_tree().create_timer(0.2),"timeout")
+	check(db.auto_cast and a.hud.labels[0].text.begins_with("X"),"Y in battle enables auto")
+	snapshot("pad_battle")
+	press(KEY_H)
+	yield(get_tree().create_timer(0.24),"timeout")
+	check(not db.auto_cast and a.hud.labels[0].text.begins_with("Q") and a.hud.labels[1].text.begins_with("Space"),"switch back to keyboard")
+	snapshot("en_keys")
+	finish()
