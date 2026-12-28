@@ -1,5 +1,7 @@
 """Only package authored content. Keep lab scripts and game files out."""
+from io import BytesIO
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import json
 from content import catalog
@@ -34,15 +36,21 @@ def build():
         if file.suffix != ".png":
             data = data.replace(b"\r\n", b"\n")
         expected[f"{prefix}/{file.relative_to(src).as_posix() if file.is_relative_to(src) else file.name}"] = data
-    with ZipFile(out, "w") as archive:
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
         for name, data in expected.items():
             archive.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
-    with ZipFile(out) as archive:
+    with ZipFile(buffer) as archive:
         if archive.testzip() or archive.namelist() != list(expected):
             raise ValueError("Bad archive structure")
         for name, data in expected.items():
             if archive.read(name) != data:
                 raise ValueError(f"Unexpected ZIP content: {name}")
+    payload = buffer.getvalue()
+    if not out.is_file() or out.read_bytes() != payload:
+        with NamedTemporaryFile(dir=out.parent, delete=False) as stream:
+            stream.write(payload)
+        Path(stream.name).replace(out)
     return out
 
 

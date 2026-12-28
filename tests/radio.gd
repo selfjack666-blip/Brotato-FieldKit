@@ -57,7 +57,9 @@ func _ready():
 	ProgressData.settings.language = "zh"
 	ZoneService.set_current_zone(ZoneService.get_zone_data(0))
 	var libs = get_tree().get_nodes_in_group("fieldkit_radio")
-	if mode != "v1seed":
+	if mode == "control":
+		check(libs.empty(),"no mod loaded in control run")
+	elif mode != "v1seed":
 		if libs.size() != 1:
 			check(false,"archive")
 			finish()
@@ -392,7 +394,8 @@ func test_arena():
 		if role in ["guard","bloom"]:
 			check(a.totals.healing > 0,role+" heals")
 		if role == "mark":
-			check(a.totals.materials == 3, "bounty paid")
+			var paid = a.totals.events.get("mark",0)
+			check(paid >= 1 and paid <= a.totals.events.lock and paid <= a.totals.kills and a.totals.materials == 3*paid, "three materials per distinct bounty")
 		get_tree().paused = true
 		yield(get_tree(),"idle_frame")
 		yield(get_tree(),"idle_frame")
@@ -666,6 +669,10 @@ func test_expedition():
 	expedition(false)
 
 
+func test_tour():
+	expedition(false)
+
+
 func test_stress():
 	expedition(true)
 
@@ -756,6 +763,21 @@ func expedition(boost):
 			shop_count += 1
 			var radio = scene.get_node("FieldKitRadio")
 			var eligible = RunData.current_wave in [1,4,8,12,16]
+			check(not radio.report.empty() and radio.report.wave==RunData.current_wave,"wave summary matches completed fight")
+			if RunData.current_wave in [1,5,13,17]:
+				var old_offers = radio.offers.duplicate()
+				press(KEY_B)
+				yield(get_tree().create_timer(0.55),"timeout")
+				check(radio.open and radio.page=="report","review via B")
+				if not radio.report.empty():
+					print("RADIO REVIEW ",radio.report)
+					snapshot("report"+str(RunData.current_wave))
+				if eligible:
+					press(KEY_B)
+				else:
+					press(KEY_ESCAPE)
+				yield(get_tree().create_timer(0.45),"timeout")
+				check(radio.offers==old_offers,"review does not re-deal")
 			check(radio.open==eligible,"correct wave for radio "+str(RunData.current_wave))
 			if radio.open:
 				var goal = "bloom" if radio.bag.signals.bloom<2 else ("fuse" if radio.bag.signals.fuse<2 else "rig")
@@ -776,32 +798,39 @@ func expedition(boost):
 				yield(get_tree().create_timer(0.5),"timeout")
 			check(db.inventory(0).chips==choices, "no lost or doubled choices")
 			var shelf = scene._get_shop_items_container(0)
-			var moves = []
-			for j in 4:
-				var card = shelf.get_shop_item_node(j)
-				if not is_instance_valid(card) or card.item_data==null:
-					continue
-				var priority = rate(card.item_data)
-				if card.item_data is WeaponData:
-					priority += 70
-					if "wrench" in card.item_data.my_id or "screwdriver" in card.item_data.my_id or "smg" in card.item_data.my_id:
-						priority += 100
-				moves.append([priority,j])
-			for _idx in range(moves.size()):
-				var best = moves[0]
-				for m in moves:
-					if m[0]>best[0]:
-						best=m
-				moves.erase(best)
-				var card = shelf.get_shop_item_node(best[1])
-				if card.item_data == null or card.value>RunData.get_player_gold(0):
-					continue
-				if not (card.item_data is WeaponData) and best[0]<=0:
-					continue
-				if card.item_data is WeaponData and not RunData.can_take_weapon(card.item_data,0):
-					continue
-				card._button.emit_signal("pressed")
-				yield(get_tree().create_timer(0.3),"timeout")
+			for turn in (6 if mode=="tour" else 1):
+				if turn>0:
+					var left = RunData.get_player_gold(0)
+					if left < scene._reroll_price[0]+28+RunData.current_wave*2:
+						break
+					scene._get_reroll_button(0).emit_signal("pressed")
+					yield(get_tree().create_timer(0.55),"timeout")
+				var moves = []
+				for j in 4:
+					var card = shelf.get_shop_item_node(j)
+					if not is_instance_valid(card) or card.item_data==null:
+						continue
+					var priority = rate(card.item_data)
+					if card.item_data is WeaponData:
+						priority += 70
+						if "wrench" in card.item_data.my_id or "screwdriver" in card.item_data.my_id or "smg" in card.item_data.my_id:
+							priority += 100
+					moves.append([priority,j])
+				for _idx in range(moves.size()):
+					var best = moves[0]
+					for m in moves:
+						if m[0]>best[0]:
+							best=m
+					moves.erase(best)
+					var card = shelf.get_shop_item_node(best[1])
+					if card.item_data == null or card.value>RunData.get_player_gold(0):
+						continue
+					if not (card.item_data is WeaponData) and best[0] <= (3 if mode=="tour" else 0):
+						continue
+					if card.item_data is WeaponData and not RunData.can_take_weapon(card.item_data,0):
+						continue
+					card._button.emit_signal("pressed")
+					yield(get_tree().create_timer(0.3),"timeout")
 			yield(get_tree().create_timer(0.36),"timeout")
 			print("RADIO BOUGHT wave=",RunData.current_wave," gear=",RunData.get_player_items_ref(0).size()," weapons=",RunData.get_player_weapons_ref(0).size())
 			scene._get_go_button(0).emit_signal("pressed")
@@ -822,6 +851,18 @@ func rate(item):
 	var priority = {"stat_engineering":16 if mode=="stress" else 0, "stat_elemental_damage":12, "stat_speed":5,"stat_armor":12,"stat_max_hp":8,"stat_hp_regeneration":7,
 		"stat_dodge":6,"stat_attack_speed":4,"stat_harvesting":4,"stat_lifesteal":4,"stat_melee_damage":3,
 		"stat_luck":2,"stat_percent_damage":6,"stat_range":1,"stat_crit_chance":1,"stat_ranged_damage":1}
+	if mode == "tour":
+		priority.stat_dodge = 11
+		priority.stat_armor = 15
+		priority.stat_percent_damage = 9
+		priority.stat_ranged_damage = 8
+		priority.stat_harvesting = 2 if RunData.current_wave<10 else 0
+		priority.stat_hp_regeneration = 9
+		priority.stat_attack_speed = 7
+		priority.stat_crit_chance = 5
+		priority.stat_lifesteal = 7
+		priority.stat_speed = 2
+		priority.stat_range = 0
 	for ef in item.effects:
 		score += priority.get(ef.key,0)*sign(ef.value)
 	return score
@@ -1007,4 +1048,128 @@ func test_repeat():
 	check(actor.totals.events.get("rig_bloom",0)>=1 and actor.totals.events.harvest>=1, "sentry harvested a mature sprout")
 	check(actor.hud.link_label.text.find("自动温室")>=0,"link name in combat")
 	snapshot("harvest")
+	finish()
+
+
+func test_edges():
+	setup("guard")
+	for key in ["salve","tips","salvo"]:
+		RunData.add_item(db.objects[key],0)
+	RunData.add_stat(Keys.stat_max_hp_hash, 52, 0)
+	var bridge = Node.new()
+	get_tree().root.add_child(bridge)
+	get_tree().current_scene = bridge
+	get_tree().change_scene(MenuData.game_scene)
+	yield(get_tree().create_timer(0.4),"timeout")
+	var level = get_tree().current_scene
+	var a = level.get_node("FieldKitPilot0")
+	for step in 150:
+		if a._valid() and a.seconds>0.12:
+			break
+		yield(get_tree(),"physics_frame")
+	check(a._valid(),"live edge test arena")
+	var bounty = spawn_near(a, 290, PI, 1)
+	a.bounty = bounty
+	a.bounty_ttl = 0.001
+	var before = RunData.get_player_gold(0)
+	bounty.take_damage(100, TakeDamageArgs.new(0))
+	check(bounty._pending_die,"native deferred death")
+	a._mark(0.05)
+	check(a.bounty==bounty,"do not forget fatal hit at the deadline")
+	yield(get_tree().create_timer(0.09),"timeout")
+	check(a.totals.materials==3 and RunData.get_player_gold(0)-before==3,"pay once after the deferred kill")
+	for n in 12:
+		var target = spawn_near(a,158,PI*n/6.0,1)
+		target.take_damage(100, TakeDamageArgs.new(0))
+	yield(get_tree().create_timer(0.14),"timeout")
+	check(a.totals.events.get("guard",0)==2 and a.guard_pulses==0,"two pulses for twelve simultaneous nearby deaths")
+	check(a.totals.materials==5,"one bonus per twelve deaths")
+	var survivor = spawn_near(a,216,0.1,4000)
+	a.pilot.current_stats.health = int(a.pilot.max_stats.health/2.0)-1
+	var hp = a.pilot.current_stats.health
+	a.ready_in = 0
+	check(a.use_skill() and a.totals.events.get("salve",0)==1 and a.pilot.current_stats.health==hp+9,"low hp checked before haymaker healing")
+	a.ready_in = 0
+	a.pilot.current_stats.health = int(ceil(a.pilot.max_stats.health/2.0))
+	hp = a.pilot.current_stats.health
+	check(a.use_skill() and a.totals.events.get("salve",0)==1 and a.pilot.current_stats.health==hp+4,"salve stays idle at half or higher")
+	check(a._alive(survivor),"both skills found a durable target")
+	a._settle()
+	check(db.last_wave.stats.materials==a.totals.materials and db.last_wave.stats.damage==a.totals.damage and db.last_wave.stats.events.salve==1 and db.last_wave.links==["guard_mark"], "immutable report content")
+	a.totals.materials = 999
+	check(db.last_wave.stats.materials==5,"shop summary owns no mutable actor state")
+	# Exercise the last two pages of an endless-mode report independently
+	# of combat. This layout-only fixture never enters the save.
+	db.last_wave.links = db.links.keys()
+	get_tree().change_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.68),"timeout")
+	var shop = get_tree().current_scene
+	var r = shop.get_node("FieldKitRadio")
+	press(KEY_B)
+	yield(get_tree().create_timer(0.12),"timeout")
+	check(r.open and r.page=="report" and r.report.links.size()==15,"endless report opens")
+	press(KEY_LEFT)
+	yield(get_tree().create_timer(0.14),"timeout")
+	check(r.report_offset==2,"report pagination wraps")
+	snapshot("late_report")
+	press(KEY_RIGHT)
+	yield(get_tree().create_timer(0.16),"timeout")
+	check(r.report_offset==0,"report returns to first page")
+	finish()
+
+
+func test_control():
+	shop_sequence()
+
+
+func test_loaded():
+	shop_sequence()
+
+
+func shop_sequence():
+	seed(942)
+	setup("vanilla",0)
+	RunData.add_gold(45000,0)
+	RunData.current_wave = 9
+	# Identical full inventory and first shelf in both processes, exercising
+	# an automatic merge in the first occupied weapon slot.
+	for key in ["weapon_fist_1","weapon_fist_2","weapon_pruner_2","weapon_torch_2","weapon_hand_1"]:
+		RunData.add_weapon(ItemService.get_element_safe(ItemService.weapons,key),0,true)
+	for key in ["weapon_knife_1","weapon_fist_1","weapon_torch_2","weapon_hand_1"]:
+		RunData.forced_shop_items.append([ItemService.get_element_safe(ItemService.weapons,key),1])
+	var shop = add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.6),"timeout")
+	var shelf = shop._get_shop_items_container(0)
+	check(RunData.get_player_weapons_ref(0).size()==6, "full weapon inventory")
+	var bought = 0
+	var swaps = 0
+	var radio = shop.get_node_or_null("FieldKitRadio")
+	check((radio==null)==(mode=="control"),"expected loader state")
+	for r in 22:
+		if mode=="loaded" and r%3==0:
+			press(KEY_V)
+			yield(get_tree().create_timer(0.08),"timeout")
+			press(KEY_ESCAPE)
+			yield(get_tree().create_timer(0.1),"timeout")
+		for j in 4:
+			var card = shelf.get_shop_item_node(j)
+			if not is_instance_valid(card) or card.item_data==null or not card._button.is_visible_in_tree():
+				continue
+			if card.item_data is WeaponData and not RunData.can_take_weapon(card.item_data,0):
+				continue
+			var wallet = RunData.get_player_gold(0)
+			printerr("LAB BUY ",r," ",card.item_data.my_id)
+			card._button.emit_signal("pressed")
+			yield(get_tree().create_timer(0.105),"timeout")
+			if RunData.get_player_gold(0)<wallet:
+				bought+=1
+		var old_count = shop._reroll_count[0]
+		printerr("LAB ROLL ",r)
+		shop._get_reroll_button(0).emit_signal("pressed")
+		yield(get_tree().create_timer(0.18),"timeout")
+		if shop._reroll_count[0]>old_count:
+			swaps+=1
+	check(swaps==22 and bought>=24,"repeated buys="+str(bought)+" and rerolls="+str(swaps))
+	check(shop.is_processing_input() and not get_tree().paused, "input returned to the shop")
+	snapshot("run")
 	finish()

@@ -12,8 +12,13 @@ PROJECT = LOCAL / "project"
 EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
 AUTOMATED = ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
-             "native", "handoff", "repeat")
+             "native", "handoff", "repeat", "tour", "edges", "control", "loaded")
 V1 = LOCAL / "fieldkit"
+
+
+def sync_file(source, target):
+    if not target.is_file() or source.read_bytes() != target.read_bytes():
+        shutil.copyfile(source, target)
 
 
 def stage(project):
@@ -29,7 +34,7 @@ def stage(project):
     for name in ("fieldkit.gd", "fieldkit.tscn", "radio.gd", "radio.tscn", "briefing.gd"):
         path = ROOT / "tests" / name
         if path.exists():
-            shutil.copyfile(path, project / "lab" / name)
+            sync_file(path, project / "lab" / name)
     return package
 
 
@@ -41,10 +46,12 @@ def run(mode, project, package):
     profile = V1 / group
     if mode == "v1seed":
         package = ROOT / "dist/SpudLab-FieldKit-1.0.0.zip"
-    mods = profile / "mods" / package.stem
+    vanilla = mode == "control"
+    mods = profile / "mods" / ("empty" if vanilla else package.stem)
     mods.mkdir(exist_ok=True, parents=True)
-    shutil.copyfile(package, mods / package.name)
-    if len(list(mods.glob("*.zip"))) != 1:
+    if not vanilla:
+        sync_file(package, mods / package.name)
+    if len(list(mods.glob("*.zip"))) != (0 if vanilla else 1):
         raise RuntimeError(f"Unexpected additional mod in {mods}")
     env = os.environ.copy()
     for key, folder in [("APPDATA", "Roaming"), ("LOCALAPPDATA", "Local"), ("TEMP", "Temp"), ("TMP", "Temp")]:
@@ -72,7 +79,7 @@ def run(mode, project, package):
         if not automated:
             return
         try:
-            timeout = 900 if mode in ("expedition", "stress") else 270
+            timeout = 900 if mode in ("expedition", "stress", "tour") else 270
             until = time.monotonic() + timeout
             while proc.poll() is None:
                 if time.monotonic() > until:
@@ -95,8 +102,8 @@ def run(mode, project, package):
             print(line, flush=True)
     if (rc != 0 or f"RESULT {mode} failures=0" not in output
             or "SCRIPT ERROR" in output or "CHECK FAIL" in output
-            or output.count("SpudLab-FieldKit: Registered item_spudlab_") != 5
-            or mode != "v1seed" and "Radio catalog ready: 42" not in output):
+            or output.count("SpudLab-FieldKit: Registered item_spudlab_") != (0 if vanilla else 5)
+            or mode not in ("v1seed", "control") and "Radio catalog ready: 42" not in output):
         raise RuntimeError(f"Failed {mode}. See {log}")
 
 
