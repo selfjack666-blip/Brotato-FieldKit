@@ -4,6 +4,7 @@ extends "res://singletons/item_service.gd"
 # loot crates, drafting, and level-ups keep their native code path.
 var fieldkit_weighted = true
 var fieldkit_shelf = {}
+var fieldkit_pets = {}
 var fieldkit_customer = -1
 var fieldkit_loadout = {}
 var fieldkit_seen = 0
@@ -35,14 +36,14 @@ func _get_rand_item_for_wave(wave: int, player_index: int, type: int, args: GetR
 	args.fixed_tier = pick.tier
 	if type == TierData.ITEMS:
 		# Ease off after a hit so four offers rarely all contain new stock.
-		var attempts = 6 if fieldkit_seen == 0 else 1
+		var attempts = 5 if fieldkit_seen == 0 else 1
 		for _try in attempts:
-			if fieldkit_shelf.has(pick.my_id_hash):
+			if fieldkit_shelf.has(pick.my_id_hash) or fieldkit_pets.has(pick.my_id_hash):
 				break
 			var extra = ._get_rand_item_for_wave(wave, player_index, type, args)
-			if fieldkit_shelf.has(extra.my_id_hash):
+			if fieldkit_shelf.has(extra.my_id_hash) or (_try<3 and fieldkit_pets.has(extra.my_id_hash)):
 				pick = extra
-		if fieldkit_shelf.has(pick.my_id_hash):
+		if fieldkit_shelf.has(pick.my_id_hash) or fieldkit_pets.has(pick.my_id_hash):
 			fieldkit_seen += 1
 	elif type == TierData.WEAPONS:
 		# A held family has priority. Each extra roll still respects tags,

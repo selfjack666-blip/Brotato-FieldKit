@@ -253,3 +253,149 @@ func test_arsenal():
 	check(events.get("ram_land",0)==1 and events.get("rail_chain",0)==1,"dash lands punch and chain")
 	snapshot("slam")
 	finish()
+
+
+func test_pets():
+	setup("arc",6)
+	RunData.add_stat(Keys.stat_max_hp_hash,150,0)
+	for key in db.pets:
+		var item = db.objects[key]
+		var ef = item.effects[0]
+		check(ef is PetEffect and ef.scene!=null and "pet" in item.tags,"real PetEffect "+key)
+		RunData.add_item(item,0)
+	check(RunData.get_nb_pets(0)==6 and RunData.get_scaling_bonus(2,"pet",1,true,0)==12,"native pet count scaling 2x6")
+	RunData.remove_item(db.objects.maw,0)
+	check(RunData.get_nb_pets(0)==5,"unapply only one companion")
+	RunData.add_item(db.objects.maw,0)
+	begin_arena()
+	yield(get_tree().create_timer(2.45),"timeout")
+	var a = get_tree().current_scene.get_node("FieldKitPilot0")
+	var pets = {}
+	for pet in a.spawner.pets:
+		if "species" in pet:
+			pets[pet.species] = pet
+			print("RADIO PET ",pet.species," size=",pet.sprite.texture.get_size()," pos=",pet.global_position," delta=",pet.global_position.distance_to(a.pilot.global_position))
+			check(pet.loaded and pet.keeper==a.pilot and pet.sprite.texture.get_width()<74,"attached pet "+pet.species)
+	check(pets.size()==6,"spawned six different species")
+	if pets.size()!=6:
+		finish()
+		return
+	for i in 6:
+		var foe = spawn_near(a,314,TAU*i/6,9999)
+		foe._can_move = false
+		foe.stats = foe.stats.duplicate()
+		foe.stats.knockback_resistance = 1.0
+	var p = a.pilot
+	a.world.spawn_gold(9,p.global_position + Vector2(417,187),0)
+	p.current_stats.health -= 11
+	pets.tuber.timer = 0.0
+	var scene = load("res://projectiles/bullet_enemy/enemy_projectile.tscn")
+	var proj = a.world.get_node_from_pool(scene.get_instance_id(),a.world._enemy_projectiles)
+	if proj==null:
+		proj = scene.instance()
+		proj.set_meta("pool_id",scene.get_instance_id())
+		a.world.add_enemy_projectile(proj)
+	else:
+		proj.shoot()
+	proj.global_position = p.global_position+Vector2(145,0)
+	proj.velocity = Vector2.LEFT*26
+	pets.aegis.timer = 0.0
+	var start = p.global_position
+	yield(get_tree().create_timer(0.44),"timeout")
+	snapshot("companions")
+	var e = a.totals.events
+	check(e.get("aegis",0)==1 and not proj._hitbox.active,"block a native enemy shot thru its hitbox")
+	check(e.get("tuber",0)>=1 and a.totals.healing>=2,"bite and recover")
+	yield(get_tree().create_timer(1.24),"timeout")
+	press(KEY_SPACE)
+	yield(get_tree().create_timer(0.76),"timeout")
+	a._drop(p.global_position,3.0,1.0,"pet_test")
+	pets.tuber.timer = 5.0
+	press(KEY_E)
+	yield(get_tree().create_timer(0.42),"timeout")
+	print("RADIO PET EVENTS ", e)
+	for k in ["volt","maw","magnet","magnet_charge","blister","blister_recall","maw_dash"]:
+		check(e.get(k,0)>0, "companion mechanic "+k)
+	check(e.get("tuber",0)>=2,"rewind resets companion bite")
+	check(RunData.get_player_gold(0)>=36,"materials actually picked up")
+	var original = pets.volt._animation.modulate.a
+	pets.volt._update_transparency(0.42)
+	check(abs(pets.volt._animation.modulate.a-0.42)<0.001,"native pet opacity setting")
+	pets.volt._update_transparency(original)
+	snapshot("pet_follow")
+	yield(get_tree().create_timer(1.38),"timeout")
+	for k in pets:
+		check(pets[k].global_position.distance_to(start)<560,"follows player "+k)
+	finish()
+
+
+func test_kennel():
+	setup("vanilla")
+	RunData.add_gold(1500,0)
+	RunData.current_wave = 8
+	for key in ["magnet","tuber"]:
+		RunData.add_item(db.objects[key],0)
+	for key in ["volt","aegis","maw","blister"]:
+		RunData.forced_shop_items.append([db.objects[key],8])
+	var shop = add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.82),"timeout")
+	snapshot("pets_for_sale")
+	for i in 4:
+		var card = shop._get_shop_items_container(0).get_shop_item_node(i)
+		var before = RunData.get_player_gold(0)
+		var price = card.value
+		card._button.emit_signal("pressed")
+		yield(get_tree().create_timer(0.19),"timeout")
+		check(RunData.get_nb_pets(0)==i+3 and RunData.get_player_gold(0)==before-price, "buy pet "+str(i))
+	# Like the pause/exit path, persist the post-purchase shop state.
+	shop.on_paused()
+	yield(get_tree().create_timer(0.38),"timeout")
+	check(ProgressData.saved_run_state.has_run_state, "pet inventory saved by the game")
+	finish()
+
+
+func test_pets_again():
+	if not ProgressData.saved_run_state.has_run_state:
+		check(false,"no pet fixture")
+		finish()
+		return
+	RunData.continue_current_run_in_shop()
+	var shop = add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.65),"timeout")
+	check(RunData.get_nb_pets(0)==6,"all pet effects restored")
+	for key in db.pets:
+		var item = RunData.get_player_item(db.objects[key].my_id_hash,0)
+		check(item!=null and item.effects[0] is PetEffect and item.effects[0].scene!=null,"restored effect scene "+key)
+	shop._get_go_button(0).emit_signal("pressed")
+	yield(get_tree().create_timer(2.42),"timeout")
+	var a = get_tree().current_scene.get_node_or_null("FieldKitPilot0")
+	check(a!=null and a.spawner.pets.size()==6 and a.hud==null,"vanilla character continues with six pets and no hotkey HUD")
+	snapshot("pets_restored")
+	finish()
+
+
+func test_v2seed():
+	setup("bloom",1)
+	for key in ["dew","rhizome","cress"]:
+		RunData.add_item(db.objects[key],0)
+	RunData.add_gold(347,0)
+	RunData.current_wave=4
+	add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.85),"timeout")
+	check(ProgressData.saved_run_state.has_run_state, "2.0 real save fixture")
+	finish()
+
+
+func test_v2resume():
+	RunData.continue_current_run_in_shop()
+	var shop = add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.67),"timeout")
+	var data=db.inventory(0)
+	check(data.role=="bloom" and data.chips==["dew","rhizome"] and data.gear.has("cress"),"2.0 loadout unchanged")
+	check(RunData.current_wave==4 and RunData.get_player_gold(0)==377,"2.0 wallet and wave")
+	shop._get_go_button(0).emit_signal("pressed")
+	yield(get_tree().create_timer(1.9),"timeout")
+	var a=get_tree().current_scene.get_node_or_null("FieldKitPilot0")
+	check(a!=null and a._master("bloom") and a.drive.charges==2 and a.growth.size()>0,"continued a 2.0 run in a 3.0 battle")
+	snapshot("migrated")
+	finish()

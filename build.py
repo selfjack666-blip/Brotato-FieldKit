@@ -5,7 +5,7 @@ from tempfile import NamedTemporaryFile
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import json
 from content import catalog
-from overdrive import tuning
+from overdrive import tuning, pet_scene
 
 ROOT = Path(__file__).resolve().parent
 
@@ -27,8 +27,10 @@ def build():
     drive = tuning()
     expected[f"{prefix}/tuning.json"] = json.dumps(drive, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     members += [src / "drive" / f"{stem}.gd" for stem in
-                ("stat_rules", "shop_weights", "armory", "pilot", "weapons")]
-    for row in data["entries"] + drive["rules"] + drive["arms"]:
+                ("stat_rules", "shop_weights", "armory", "pilot", "weapons", "companion")]
+    for pet in drive["pets"]:
+        expected[f"{prefix}/drive/{pet['key']}.tscn"] = pet_scene(pet["key"]).encode("utf-8")
+    for row in data["entries"] + drive["rules"] + drive["arms"] + drive["pets"]:
         for part in ("", "_hat", "_face") if row.get("kind") == "hero" else (("", "_hand") if "source" in row else ("",)):
             file = ROOT / "art" / "radio" / (row["key"] + part + ".png")
             raw = file.read_bytes()

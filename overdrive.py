@@ -88,10 +88,65 @@ ARMS = [
 ]
 
 
+def companion(key, lane, zh, en, tier, price, tag, text, english):
+    return dict(key=key, lane=lane, name=[zh, en], kind="good", tier=tier, price=price,
+                limit=1, stats={}, labels=[[], []], pet=True, tags=["pet", "stat_" + STATS[tag][0]],
+                detail=["宠物 · " + text, "Pet · " + english])
+
+
+PETS = [
+    companion("volt", "arc", "雷喉鸦", "Volt Vulture", 0, 29, "elem",
+              "每移动 420 距离，连电 3 个目标。冲刺直接充满。受元素伤害加成",
+              "Move 420 units to chain through 3 enemies. Dash to charge instantly. Scales with Elemental Damage"),
+    companion("aegis", "rig", "反甲虫", "Shellback", 1, 46, "eng",
+              "每 1.6 秒拦截身边一发敌弹并反击。受工程学加成",
+              "Every 1.6s intercept a nearby enemy bullet and counter. Scales with Engineering"),
+    companion("tuber", "bloom", "食腐根", "Carrion Root", 1, 43, "harvest",
+              "每 6 秒咬一口敌人，回复 2 生命。满血改为播种，回溯刷新冷却",
+              "Bites every 6s. Heal 2 HP or plant a sprout at full health. Rewind resets the bite"),
+    companion("maw", "guard", "三眼獒", "Tri-Maw", 0, 32, "melee",
+              "每 2.4 秒扑咬一片敌人。冲刺后追加一扑。受近战伤害和护甲加成",
+              "Pounces every 2.4s. Dash for an extra pounce. Scales with Melee Damage and Armor"),
+    companion("magnet", "mark", "磁尾蛭", "Magnet Leech", 1, 45, "luck",
+              "每 0.8 秒吸回至多 3 份地面材料。吸到 6 份后，冲刺充能快进 1 秒",
+              "Retrieve up to 3 loose materials every 0.8s. Every 6 retrieved advance dash recharge by 1s"),
+    companion("blister", "fuse", "爆浆豚", "Blowfuse", 2, 59, "elem",
+              "每 3 秒向敌群吐两枚延时炸弹，回溯引爆所有烟花。受元素和爆炸加成",
+              "Spit 2 delayed bombs every 3s. Rewind detonates all fireworks. Scales with Elemental and Explosions"),
+]
+
+
+def pet_scene(key):
+    # Stable per-species paths for the game's PetEffect save and unapply logic.
+    return f'''[gd_scene load_steps=5 format=2]
+
+[ext_resource path="res://entities/units/pet/pet.tscn" type="PackedScene" id=1]
+[ext_resource path="res://mods-unpacked/SpudLab-FieldKit/drive/companion.gd" type="Script" id=2]
+[ext_resource path="res://entities/units/unit/stats.gd" type="Script" id=3]
+
+[sub_resource type="Resource" id=1]
+script = ExtResource( 3 )
+health = 10
+speed = 375
+speed_randomization = 0
+damage = 0
+knockback_resistance = 1.0
+can_drop_consumables = false
+
+[node name="FieldKitPet_{key}" instance=ExtResource( 1 )]
+collision_layer = 0
+collision_mask = 0
+script = ExtResource( 2 )
+stats = SubResource( 1 )
+can_be_targeted_by_bosses = false
+species = "{key}"
+'''
+
+
 def tuning():
-    keys = {r["key"] for r in ARMS + RULES}
-    assert len(keys) == 18 and not keys.intersection(r["key"] for r in catalog()["entries"])
+    keys = {r["key"] for r in ARMS + RULES + PETS}
+    assert len(keys) == 24 and not keys.intersection(r["key"] for r in catalog()["entries"])
     assert [w["lane"] for w in ARMS] == list(LANES)
     for arm_data in ARMS:
         assert all(len(row) == 4 for row in [arm_data["damage"], arm_data["cooldown"], *arm_data["scales"].values()])
-    return {"rules": RULES, "arms": ARMS, "prices": [21, 40, 76, 144]}
+    return {"pets": PETS, "rules": RULES, "arms": ARMS, "prices": [21, 40, 76, 144]}

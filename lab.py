@@ -12,7 +12,7 @@ PROJECT = LOCAL / "project-1208"
 if not (PROJECT / "project.godot").is_file():
     PROJECT = LOCAL / "project"
 EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
-DRIVE = ("forge", "odds", "flight", "arsenal", "v2seed", "v2resume", "v3seed", "v3resume",
+DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "v2seed", "v2resume", "v3seed", "v3resume",
          "drive_shop", "overclock", "drive_tour", "range", "odds_live")
 AUTOMATED = DRIVE + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
@@ -49,7 +49,8 @@ def run(mode, project, package):
              "draft":"signal_save", "rejoin":"signal_save", "v1seed":"old_save", "legacy":"old_save",
              "handoff":"mix_save", "repeat":"mix_save",
              "listener":"listener_save", "listen_again":"listener_save",
-             "v2seed":"v2_save", "v2resume":"v2_save", "v3seed":"v3_save", "v3resume":"v3_save"}.get(mode, mode)
+             "v2seed":"v2_save", "v2resume":"v2_save", "v3seed":"v3_save", "v3resume":"v3_save",
+             "kennel":"pet_save", "pets_again":"pet_save"}.get(mode, mode)
     profile = V1 / group
     if mode == "v1seed":
         package = ROOT / "dist/SpudLab-FieldKit-1.0.0.zip"

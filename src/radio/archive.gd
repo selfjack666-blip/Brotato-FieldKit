@@ -24,6 +24,7 @@ var character_info
 var families = {}
 var arms = {}
 var arm_ids = {}
+var pets = []
 var rules = []
 
 
@@ -175,7 +176,7 @@ func _register(row):
 		data.value = 0 if is_chip else int(row.price)
 		data.max_nb = 1 if is_chip else int(row.limit)
 		data.is_lockable = not is_chip
-		data.tags = [] if is_chip else row.stats.keys().slice(0, 0)
+		data.tags = row.tags if row.has("tags") else ([] if is_chip else row.stats.keys().slice(0, 0))
 	var pool = ItemService.base_game_item_set.characters if is_hero else ItemService.base_game_item_set.items
 	if ItemService.get_element_safe(pool, data.my_id) != null:
 		ModLoaderLog.error("Conflicting ID " + data.my_id, ID)

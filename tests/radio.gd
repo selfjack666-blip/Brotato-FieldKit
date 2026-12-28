@@ -65,7 +65,7 @@ func _ready():
 			finish()
 			return
 		db = libs[0]
-		check(db.objects.size() == (42 if mode == "v2seed" else 54), "complete expansion inventory")
+		check(db.objects.size() == (42 if mode == "v2seed" else 60), "complete expansion inventory")
 	if not has_method("test_" + mode):
 		check(false, "missing test " + mode)
 		finish()
@@ -279,10 +279,10 @@ func test_market():
 				contaminated = true
 			elif id.begins_with("item_fieldkit_") or id.begins_with("item_spudlab_"):
 				names[id] = true
-		if names.size() == 29:
+		if names.size() == 35:
 			print("RADIO market complete after ",draw+1," shops")
 			break
-	check(names.size()==29 and not contaminated,"all 29 natural, no private modules on sale")
+	check(names.size()==35 and not contaminated,"all 35 natural, no private modules on sale")
 	print("RADIO MARKET ",names.keys())
 	var gear = []
 	for key in db.entries:

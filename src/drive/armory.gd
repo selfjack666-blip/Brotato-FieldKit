@@ -15,6 +15,19 @@ func install(db):
 		Utils.fieldkit_keys[item.my_id_hash] = rule.key
 		ItemService.fieldkit_shelf[item.my_id_hash] = true
 		db.rules.append(rule.key)
+	for row in book.pets:
+		db._register(row)
+		var item = db.objects[row.key]
+		var pet = load("res://effects/items/pet_effect.gd").new()
+		pet.key = ""
+		pet.text_key = item.name + "_INFO"
+		pet.value = 1
+		pet.custom_args = []
+		pet.scene = load(db.home.plus_file("drive/" + row.key + ".tscn"))
+		pet._generate_hashes()
+		item.effects = [pet]
+		db.pets.append(row.key)
+		ItemService.fieldkit_pets[item.my_id_hash] = true
 	for row in book.arms:
 		var stock = ItemService.get_element_safe(ItemService.weapons, "weapon_" + row.source + "_1")
 		if stock == null:

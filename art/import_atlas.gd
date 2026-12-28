@@ -12,6 +12,7 @@ func _init():
 	import_sheet("heads", 3, 2, "arc rig bloom guard mark fuse")
 	import_sheet("arms", 3, 2, "rail hive sickle ram deed nova")
 	import_sheet("rules", 4, 3, "flywheel oath rings twin mirror ticket anchor axle fold idle tape glass")
+	import_sheet("pets", 3, 2, "volt aegis tuber maw magnet blister")
 	print("ATLAS EXPORTED ",total)
 	quit()
 
@@ -72,7 +73,7 @@ func import_sheet(source, columns, rows, labels):
 		var index = Vector2(i%columns, int(i/columns))
 		var location = index*cell_size
 		var cut = Rect2(location,cell_size)
-		if source=="heads" and i==5:
+		if source in ["heads","pets"] and i==5:
 			cut.position.x-=12
 			cut.size.x+=12
 		var sprite = crop_cell(sheet, cut)
