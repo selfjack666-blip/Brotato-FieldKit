@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import re
 
-from content import catalog
+from content import PERCENT, STATS, catalog
+from overdrive import tuning
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "荒野电台图鉴.html"
@@ -36,6 +37,16 @@ TIPS = {
 }
 
 
+BUILDS = {
+    "arc": ("rail", "volt", "flywheel axle", "冲刺切入怪群，让雷喉鸦追着放电。红武成型后，把追兵带回电轨。"),
+    "rig": ("hive", "aegis", "anchor twin", "用负速度换护甲。炮台开火时让反甲虫挡弹，冲刺换位后在两端架起新炮台。"),
+    "bloom": ("sickle", "tuber", "rings tape", "堆收获和最大生命，满血让食腐根播种。受伤后按 E 回到原点，立刻再咬一口。"),
+    "guard": ("ram", "maw", "anchor mirror", "用护甲放大拳伤。找准怪群落地，让三眼獒追击，再用红拳余震封路。"),
+    "mark": ("deed", "magnet", "ticket fold", "把幸运变成暴击，收回材料给冲刺充能。红武狙杀能继续找目标，每次击杀赚 3 材料。"),
+    "fuse": ("nova", "blister", "idle glass", "故意放慢攻速换伤害，让爆浆豚往人堆里埋雷。冲刺或回溯引爆。拿最后一滴之前，先算好还能剩多少血。"),
+}
+
+
 def generate():
     data = catalog()
     for key, (name, lane, tags, detail) in LEGACY.items():
@@ -44,12 +55,23 @@ def generate():
         data["entries"].append(dict(key=key, name=[name], lane=lane, kind="good", labels=[tags.split("|")],
                                     detail=[detail], price=values["value"], limit=values["max_nb"],
                                     tier=values["tier"], legacy=True))
-    assert len({row["key"] for row in data["entries"]}) == 47
+    drive = tuning()
+    data["forms"] = drive["forms"]
+    data["statNames"] = {"stat_" + stat: label for stat, label, _ in STATS.values()}
+    data["percents"] = ["stat_" + STATS[k][0] for k in sorted(PERCENT)]
+    data["entries"].extend(drive["rules"])
+    data["entries"].extend(dict(row, kind="pet") for row in drive["pets"])
+    for gun in drive["arms"]:
+        tags = [data["statNames"][k] for k in gun["scales"]]
+        data["entries"].append(dict(gun, kind="arm", labels=[tags], prices=drive["prices"]))
+    assert len({row["key"] for row in data["entries"]}) == len(data["entries"]) == 71
     for row in data["entries"]:
         if row["kind"] == "hero":
             row["weapons"] = [WEAPONS[k] for k in row["weapons"]]
             tip, scale, goods, chips = TIPS[row["key"]]
-            row.update(tip=tip, scale=scale, goods=goods.split(), picks=chips.split())
+            gun, pet, rules, combo = BUILDS[row["key"]]
+            row.update(tip=tip, scale=scale, goods=goods.split(), picks=chips.split(),
+                       kit=[gun, pet, *rules.split()], combo=combo)
         folder = ROOT / "art" if row.get("legacy") else ROOT / "art/radio"
         icon = (folder / (row["key"] + ".png")).read_bytes()
         row["img"] = "data:image/png;base64," + b64encode(icon).decode("ascii")
@@ -57,6 +79,8 @@ def generate():
     assert template.count("/*CATALOG*/null") == 1
     data_json = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     html = template.replace("/*CATALOG*/null", data_json)
+    assert html.count("/*CALCULATOR*/") == 1
+    html = html.replace("/*CALCULATOR*/", (ROOT / "docs/calculator.js").read_text(encoding="utf-8"))
     OUT.write_text(html, encoding="utf-8", newline="\n")
     return OUT
 

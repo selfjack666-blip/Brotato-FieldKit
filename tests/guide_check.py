@@ -51,10 +51,44 @@ function exercise(){
   for(let k of db.lanes){focus('lanes',k);insist(count('#items .tile')===4,'lane '+k)}
   fit()
   select('good')
-  insist(count('#items .tile')===17,'goods')
+  insist(count('#items .tile')===29,'goods')
   $('search').value='相位'
   $('search').dispatchEvent(new Event('input'))
   insist(count('#items .tile')===1 && $('items').textContent.includes('相位棱镜'),'search')
+  fit()
+  $('search').value='改写'
+  $('search').dispatchEvent(new Event('input'))
+  insist(count('#items .tile')===12,'rule count')
+  select('arm')
+  insist(count('#items .tile')===6,'six weapon families')
+  for(let level=0;level<4;level++){
+   focus('levels',level)
+   insist(count('#items .level'+level)===6,'weapon tier '+level)
+   for(const arm of db.entries.filter(e=>e.kind==='arm')){
+    insist($('items').textContent.includes(arm.awaken[0]),'red effect '+arm.key)
+   }
+   fit()
+  }
+  select('pet')
+  insist(count('#items .tile')===6 && $('items').textContent.includes('雷喉鸦'),'six companions')
+  fit()
+  select('calc')
+  insist(count('#rules button')===12,'twelve toggles')
+  for(let i=0;i<5;i++)focus('presets',i)
+  fit()
+  tap('#clear')
+  $('in-armor').value=-3
+  $('in-armor').dispatchEvent(new Event('input'))
+  focus('rules','oath')
+  insist($('out-percent_damage').textContent==='120%','paper crown')
+  focus('rules','glass')
+  insist($('out-percent_damage').textContent==='560%' && $('out-max_hp').textContent==='2','glass applied last')
+  focus('rules','glass')
+  insist($('out-percent_damage').textContent==='120%','undo')
+  let ref={armor:-12,speed:-10,max_hp:72,harvesting:56,luck:119,crit_chance:11,engineering:19,elemental_damage:8,range:65,melee_damage:10,ranged_damage:0,percent_damage:10,attack_speed:-20,hp_regeneration:5,dodge:0}
+  for(let row of ruleSet)for(let [k,n] of Object.entries(row.stats))ref[k.slice(5)]-=n
+  const test=calculate(ref,new Set(ruleSet.map(e=>e.key)))
+  for(let [k,n] of Object.entries({armor:-7,speed:-10,max_hp:20,hp_regeneration:10,crit_chance:130,engineering:23,elemental_damage:23,melee_damage:30,ranged_damage:30,range:0,percent_damage:1175,attack_speed:-20}))insist(test[k]===n,'match Godot '+k+' / '+test[k])
   fit()
   select('help')
   fit()
@@ -89,7 +123,7 @@ def chrome(page, width, height, out, dump=False):
 doc = generate()
 text = doc.read_text(encoding="utf-8")
 assert not re.search(r"https?://",text)
-assert text.count("data:image/png;base64,") == 47
+assert text.count("data:image/png;base64,") == 71
 tested = QA / "exercise.html"
 tested.write_text(text.replace("</body>", SCRIPT + "</body>"), encoding="utf-8")
 frame = QA / "frame.html"
@@ -100,3 +134,6 @@ chrome(tested.as_uri(), 1440, 1040, "checks", True)
 chrome(frame.as_uri(), 560, 1850, "mobile", True)
 chrome(doc.as_uri(), 1440, 1040, "desktop")
 chrome(doc.as_uri()+"#good", 1360, 1024, "goods")
+chrome(doc.as_uri()+"#calc", 1360, 1120, "calc")
+chrome(doc.as_uri()+"#arm", 1360, 1050, "arms")
+chrome(doc.as_uri()+"#pet", 1360, 980, "pets")
