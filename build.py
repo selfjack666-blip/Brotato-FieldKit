@@ -5,6 +5,7 @@ from tempfile import NamedTemporaryFile
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import json
 from content import catalog
+from overdrive import tuning
 
 ROOT = Path(__file__).resolve().parent
 
@@ -23,11 +24,15 @@ def build():
         members.extend([src / (stem + ".tres"), ROOT / "art" / (stem + ".png")])
     prefix = f"mods-unpacked/{ident}"
     expected = {f"{prefix}/catalog.json": json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")}
-    for row in data["entries"]:
-        for part in ("", "_hat", "_face") if row["kind"] == "hero" else ("",):
+    drive = tuning()
+    expected[f"{prefix}/tuning.json"] = json.dumps(drive, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    members += [src / "drive" / f"{stem}.gd" for stem in
+                ("stat_rules", "shop_weights", "armory")]
+    for row in data["entries"] + drive["rules"] + drive["arms"]:
+        for part in ("", "_hat", "_face") if row.get("kind") == "hero" else (("", "_hand") if "source" in row else ("",)):
             file = ROOT / "art" / "radio" / (row["key"] + part + ".png")
             raw = file.read_bytes()
-            size = 150 if part else 128
+            size = 150 if part in ("_hat", "_face") else 128
             if not raw.startswith(b"\x89PNG\r\n\x1a\n") or raw[16:24] != size.to_bytes(4, "big") * 2:
                 raise ValueError(f"Unexpected icon format: {file}")
             expected[f"{prefix}/art/{file.name}"] = raw

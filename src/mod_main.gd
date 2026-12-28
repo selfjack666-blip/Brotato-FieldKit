@@ -15,6 +15,9 @@ var archive
 
 
 func _init() -> void:
+	var drive = ModLoaderMod.get_unpacked_dir().plus_file(ID).plus_file("drive")
+	ModLoaderMod.install_script_extension(drive.plus_file("stat_rules.gd"))
+	ModLoaderMod.install_script_extension(drive.plus_file("shop_weights.gd"))
 	for path in ["items/global/effect.gd", "items/global/item_data.gd",
 			"effects/burning_data.gd", "effects/items/burn_chance_effect.gd"]:
 		load("res://" + path)

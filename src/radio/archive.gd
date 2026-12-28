@@ -19,6 +19,10 @@ var draft_script
 var battle_script
 var telemetry_script
 var character_info
+var families = {}
+var arms = {}
+var arm_ids = {}
+var rules = []
 
 
 func install(folder):
@@ -39,6 +43,7 @@ func install(folder):
 	for row in spec.entries:
 		_register(row)
 	ModLoaderLog.info("Radio catalog ready: " + str(objects.size()), ID)
+	load(home.plus_file("drive/armory.gd")).new().install(self)
 	panel_script = load(home.plus_file("radio/panel.gd"))
 	draft_script = load(home.plus_file("radio/draft.gd"))
 	battle_script = load(home.plus_file("radio/battle.gd"))
@@ -96,7 +101,7 @@ func _mount(scene):
 		last_wave = {}
 		for index in scene._players.size():
 			var loadout = inventory(index)
-			if loadout.role.empty() and loadout.chips.empty() and loadout.gear.empty():
+			if loadout.role.empty() and loadout.chips.empty() and loadout.gear.empty() and loadout.arsenal.empty():
 				continue
 			var node_name = "FieldKitPilot" + str(index)
 			if scene.has_node(node_name):
@@ -239,7 +244,11 @@ func inventory(index):
 			signals[row.lane] += 1
 		elif row.kind == "good":
 			gear[key] = gear.get(key, 0) + 1
-	return {"role":role, "chips":chips, "gear":gear, "signals":signals}
+	var arsenal = []
+	for weapon in RunData.get_player_weapons_ref(index):
+		if arm_ids.has(weapon.weapon_id):
+			arsenal.append(arm_ids[weapon.weapon_id])
+	return {"role":role, "chips":chips, "gear":gear, "signals":signals, "arsenal":arsenal}
 
 
 func available(wave, owned):

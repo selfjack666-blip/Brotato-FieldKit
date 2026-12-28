@@ -8,9 +8,13 @@ import time
 from build import ROOT, build
 
 LOCAL = ROOT.parent / "Brotato-Modding" / "local"
-PROJECT = LOCAL / "project"
+PROJECT = LOCAL / "project-1208"
+if not (PROJECT / "project.godot").is_file():
+    PROJECT = LOCAL / "project"
 EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
-AUTOMATED = ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
+DRIVE = ("forge", "odds", "flight", "arsenal", "v2seed", "v2resume", "v3seed", "v3resume",
+         "drive_shop", "overclock", "drive_tour", "range", "odds_live")
+AUTOMATED = DRIVE + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
              "listener", "listen_again")
@@ -32,7 +36,7 @@ def stage(project):
         raise FileNotFoundError(EDITOR)
     (project / "lab").mkdir(exist_ok=True)
     package = build()
-    for name in ("fieldkit.gd", "fieldkit.tscn", "radio.gd", "radio.tscn", "briefing.gd"):
+    for name in ("fieldkit.gd", "fieldkit.tscn", "radio.gd", "radio.tscn", "briefing.gd", "drive.gd", "drive.tscn"):
         path = ROOT / "tests" / name
         if path.exists():
             sync_file(path, project / "lab" / name)
@@ -44,10 +48,13 @@ def run(mode, project, package):
     group = {"buy":"profile", "resume":"profile", "check_demo":"profile",
              "draft":"signal_save", "rejoin":"signal_save", "v1seed":"old_save", "legacy":"old_save",
              "handoff":"mix_save", "repeat":"mix_save",
-             "listener":"listener_save", "listen_again":"listener_save"}.get(mode, mode)
+             "listener":"listener_save", "listen_again":"listener_save",
+             "v2seed":"v2_save", "v2resume":"v2_save", "v3seed":"v3_save", "v3resume":"v3_save"}.get(mode, mode)
     profile = V1 / group
     if mode == "v1seed":
         package = ROOT / "dist/SpudLab-FieldKit-1.0.0.zip"
+    elif mode == "v2seed":
+        package = ROOT / "dist/SpudLab-FieldKit-2.0.0.zip"
     vanilla = mode == "control"
     mods = profile / "mods" / ("empty" if vanilla else package.stem)
     mods.mkdir(exist_ok=True, parents=True)
@@ -71,7 +78,7 @@ def run(mode, project, package):
         if automated:
             args += ["--no-window"]
         if mode != "play":
-            scene = "fieldkit" if mode in ("buy", "resume", "check_demo", "demo") else "radio"
+            scene = "fieldkit" if mode in ("buy", "resume", "check_demo", "demo") else "drive" if mode in DRIVE else "radio"
             args += [f"res://lab/{scene}.tscn"]
     log = LOCAL / "fieldkit" / "logs" / f"{mode}.log"
     log.parent.mkdir(exist_ok=True)
@@ -81,7 +88,7 @@ def run(mode, project, package):
         if not automated:
             return
         try:
-            timeout = 900 if mode in ("expedition", "stress", "tour") else 270
+            timeout = 900 if mode in ("expedition", "stress", "tour", "drive_tour", "odds", "odds_live") else 270
             until = time.monotonic() + timeout
             while proc.poll() is None:
                 if time.monotonic() > until:
@@ -111,7 +118,8 @@ def run(mode, project, package):
     if (rc != 0 or f"RESULT {mode} failures=0" not in output
             or "SCRIPT ERROR" in output or "CHECK FAIL" in output
             or output.count("SpudLab-FieldKit: Registered item_spudlab_") != (0 if vanilla else 5)
-            or mode not in ("v1seed", "control") and "Radio catalog ready: 42" not in output):
+            or mode not in ("v1seed", "control") and "Radio catalog ready: 42" not in output
+            or mode not in ("v1seed", "control", "v2seed") and "Overdrive ready: 12 rules / 24 weapons" not in output):
         raise RuntimeError(f"Failed {mode}. See {log}")
 
 

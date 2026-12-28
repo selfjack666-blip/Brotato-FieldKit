@@ -65,7 +65,7 @@ func _ready():
 			finish()
 			return
 		db = libs[0]
-		check(db.objects.size() == 42, "all 42 expansion entries loaded")
+		check(db.objects.size() == (42 if mode == "v2seed" else 54), "complete expansion inventory")
 	if not has_method("test_" + mode):
 		check(false, "missing test " + mode)
 		finish()
@@ -89,7 +89,7 @@ func test_crew():
 				if w.weapon_id_hash in ProgressData.weapons_unlocked:
 					n += 1
 			print("RADIO ", key, " starters=", item.starting_weapons.size(), " available=", n)
-			good = good and n > 0 and item.starting_weapons.size() == 6 and item.my_id_hash in ProgressData.characters_unlocked
+			good = good and n > 0 and item.starting_weapons.size() == 12 and item.my_id_hash in ProgressData.characters_unlocked
 		else:
 			var pool = ItemService.get_pool(item.tier, ItemService.TierData.ITEMS)
 			good = good and pool.has(item) == (row.kind == "good")
@@ -279,16 +279,16 @@ func test_market():
 				contaminated = true
 			elif id.begins_with("item_fieldkit_") or id.begins_with("item_spudlab_"):
 				names[id] = true
-		if names.size() == 17:
+		if names.size() == 29:
 			print("RADIO market complete after ",draw+1," shops")
 			break
-	check(names.size()==17 and not contaminated,"all 17 natural, no private modules on sale")
+	check(names.size()==29 and not contaminated,"all 29 natural, no private modules on sale")
 	print("RADIO MARKET ",names.keys())
 	var gear = []
 	for key in db.entries:
 		if db.entries[key].kind=="good":
 			gear.append(key)
-	for group in 3:
+	for group in 6:
 		setup("vanilla")
 		RunData.add_gold(1500,0)
 		for j in 4:
