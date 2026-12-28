@@ -12,7 +12,8 @@ from lab import AUTOMATED, PROJECT, V1, run, stage
 # Cases that share a profile are consecutive, with the writer always first.
 QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
          "market", "v1seed", "legacy", "route", "check_radio", "handoff",
-         "repeat", "field", "arena", "showcase", "visual", "edges", "control", "loaded")
+         "repeat", "field", "arena", "showcase", "visual", "edges", "control", "loaded",
+         "listener", "listen_again")
 CAMPAIGNS = ("tour", "stress")
 
 

@@ -19,9 +19,9 @@ LEGACY = {
 }
 
 WEAPONS = {
-    "wand":"魔杖", "taser":"电击枪", "lightning_shiv":"闪电刀", "smg":"冲锋枪", "stick":"树枝",
+    "wand":"魔杖", "taser":"电击枪", "lightning_shiv":"雷光刀", "smg":"冲锋枪", "stick":"树枝",
     "shuriken":"手里剑", "wrench":"扳手", "screwdriver":"螺丝刀", "plank":"木板", "rock":"石头",
-    "pistol":"手枪", "pruner":"修枝剪刀", "hand":"手掌", "chopper":"切肉刀", "scissors":"剪刀",
+    "pistol":"手枪", "pruner":"修枝剪刀", "hand":"掌", "chopper":"砍刀", "scissors":"剪刀",
     "fist":"拳", "knife":"小刀", "spiky_shield":"尖刺盾", "revolver":"左轮手枪", "crossbow":"十字弓",
     "slingshot":"弹弓", "shredder":"粉碎者", "torch":"火把", "double_barrel_shotgun":"双管霰弹枪",
 }

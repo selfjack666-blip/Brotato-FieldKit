@@ -12,7 +12,8 @@ PROJECT = LOCAL / "project"
 EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
 AUTOMATED = ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
-             "native", "handoff", "repeat", "tour", "edges", "control", "loaded")
+             "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
+             "listener", "listen_again")
 V1 = LOCAL / "fieldkit"
 
 
@@ -42,7 +43,8 @@ def run(mode, project, package):
     automated = mode in AUTOMATED
     group = {"buy":"profile", "resume":"profile", "check_demo":"profile",
              "draft":"signal_save", "rejoin":"signal_save", "v1seed":"old_save", "legacy":"old_save",
-             "handoff":"mix_save", "repeat":"mix_save"}.get(mode, mode)
+             "handoff":"mix_save", "repeat":"mix_save",
+             "listener":"listener_save", "listen_again":"listener_save"}.get(mode, mode)
     profile = V1 / group
     if mode == "v1seed":
         package = ROOT / "dist/SpudLab-FieldKit-1.0.0.zip"
@@ -96,7 +98,12 @@ def run(mode, project, package):
             proc.kill()
             proc.wait()
             raise
-    output = log.read_bytes().decode("utf-8", errors="replace")
+    raw = log.read_bytes()
+    try:
+        output = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        # This Windows editor build uses the ANSI codepage for print().
+        output = raw.decode("mbcs" if os.name == "nt" else "utf-8", errors="replace")
     for line in output.splitlines():
         if line.startswith(("CHECK", "STATS", "SMG", "NATURAL", "CAPPED", "BATTLE", "RESULT", "SCRIPT ERROR", "RADIO", "ARENA")):
             print(line, flush=True)

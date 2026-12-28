@@ -1173,3 +1173,61 @@ func shop_sequence():
 	check(shop.is_processing_input() and not get_tree().paused, "input returned to the shop")
 	snapshot("run")
 	finish()
+
+
+func test_listener():
+	for lane in db.lane_ids:
+		var names = []
+		for gun in db.objects[lane].starting_weapons:
+			names.append(gun.get_name_text())
+		print("RADIO WEAPONS ",lane," ",names)
+	setup("vanilla",0)
+	RunData.current_wave = 4
+	seed(299)
+	var shop = add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.65),"timeout")
+	var r = shop.get_node("FieldKitRadio")
+	check(not r.open and r.pending==2,"both missed choices are held without a modal")
+	press(KEY_V)
+	yield(get_tree().create_timer(0.16),"timeout")
+	check(r.open and r.page=="pick" and r.offers.size()==3,"original character can join")
+	snapshot("join")
+	var lane = db.entries[r.offers[0]].lane
+	var cash = RunData.get_player_gold(0)
+	press(KEY_1)
+	yield(get_tree().create_timer(0.27),"timeout")
+	check(not r.open and r.pending==1 and not db.enabled(r.bag,lane),"one chip assigns Q but not a passive")
+	press(KEY_V)
+	yield(get_tree().create_timer(0.17),"timeout")
+	check(r.open and r.page=="pick" and db.entries[r.offers[0]].lane==lane,"follow-up card offered for first pair")
+	press(KEY_1)
+	yield(get_tree().create_timer(0.26),"timeout")
+	check(not r.open and r.pending==0 and r.bag.role.empty() and r.bag.signals[lane]==2,"original character with one learned passive")
+	check(RunData.get_player_gold(0)==cash,"late join costs no materials")
+	snapshot("paired")
+	print("RADIO LISTENER ",r.bag)
+	finish()
+
+
+func test_listen_again():
+	check(ProgressData.saved_run_state.has_run_state,"listener save on disk")
+	RunData.continue_current_run_in_shop()
+	var s = add_scene(RunData.get_shop_scene_path())
+	yield(get_tree().create_timer(0.65),"timeout")
+	var radio = s.get_node("FieldKitRadio")
+	var bag = radio.bag
+	check(bag.chips.size()==2 and not radio.open and radio.pending==0,"both picks survived restart")
+	var lane = db.entries[bag.chips[0]].lane
+	check(RunData.get_player_character(0).my_id=="character_well_rounded" and bag.role.empty(),"unchanged base character")
+	s._get_go_button(0).emit_signal("pressed")
+	yield(get_tree().create_timer(1.02),"timeout")
+	var a = get_tree().current_scene.get_node_or_null("FieldKitPilot0")
+	check(a!=null and a.skill==lane and a.abilities[lane] and not a._master(lane) and a.pairs.empty(),"first chip skill and learned passive restored")
+	spawn_near(a,209,0.3,800)
+	yield(get_tree().create_timer(1.8),"timeout")
+	press(KEY_Q)
+	yield(get_tree().create_timer(0.12),"timeout")
+	check(a.totals.skills==1 and a.ready_in>0, "original character casts learned ability")
+	snapshot("borrowed")
+	print("RADIO LISTENER ABILITY ",lane," ",a.totals)
+	finish()
