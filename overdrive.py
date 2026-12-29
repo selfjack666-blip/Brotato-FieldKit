@@ -158,11 +158,22 @@ FORMS = {
 # Card, shop guide, HUD and offline planner all read the same six finishers.
 FINISHERS = {
     "arc": (["雷网回放", "Live Wire"], ["沿路放电 3 次，绕回起点可电击整圈", "Shock your trail 3 times or close a loop"]),
-    "rig": (["交叉火力", "Crossfire"], ["在身边架起三座连射炮台", "Deploy 3 sentries around you"]),
+    "rig": (["三角炮阵", "Triad"], ["在身边架起三座连射炮台", "Deploy 3 sentries around you"]),
     "bloom": (["回春花园", "Sanctuary"], ["开花震地 4 次，圈内回血", "4 pulses hurt foes and heal you inside"]),
     "guard": (["弹幕奉还", "Reprisal"], ["免伤震地，反弹至多 6 发敌弹", "Guard, slam and return up to 6 shots"]),
     "mark": (["头号通缉", "Most Wanted"], ["三连狙血量最高的敌人，狙杀赚 5 材料", "Triple-tap the healthiest foe, +5 on kill"]),
     "fuse": (["聚星爆", "Implosion"], ["六枚炸弹从外向内引爆", "Collapse a ring of 6 bombs"]),
+}
+
+
+# Only the companion aligned with the current burst answers a perfect finish.
+ASSISTS = {
+    "volt": ["额外连电最多 6 个敌人", "Chain up to 6 more foes"],
+    "aegis": ["3 秒内加速拦截，最多 3 发", "Rapidly block up to 3 shots in 3s"],
+    "tuber": ["花园两侧各长出一株成熟幼苗", "Grow two ripe sprouts in the garden"],
+    "maw": ["立即出扑，落地再震一次", "Pounce with an extra shockwave"],
+    "magnet": ["远距离吸取最多 9 份材料", "Draw in up to 9 distant materials"],
+    "blister": ["1 秒后在爆心追加一次大爆炸", "Blast the center again after 1s"],
 }
 
 
@@ -185,4 +196,6 @@ def tuning():
     arms = [dict(row, awaken=AWAKEN[row["key"]]) for row in ARMS]
     assert set(FINISHERS) == set(FORMS) == set(LANES)
     forms = {k: dict(v, finisher=FINISHERS[k][0], finish_tip=FINISHERS[k][1]) for k, v in FORMS.items()}
-    return {"forms": forms, "pets": PETS, "rules": RULES, "arms": arms, "prices": [21, 40, 76, 144]}
+    assert {p["key"] for p in PETS} == set(ASSISTS) and [p["lane"] for p in PETS] == list(LANES)
+    pets = [dict(p, assist=ASSISTS[p["key"]]) for p in PETS]
+    return {"forms": forms, "pets": pets, "rules": RULES, "arms": arms, "prices": [21, 40, 76, 144]}

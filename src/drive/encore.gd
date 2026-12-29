@@ -20,6 +20,7 @@ var looped = false
 var fields = []
 var sampled_at = 0.0
 var heard = false
+var partner = ""
 
 
 func configure(host, mobility):
@@ -32,6 +33,11 @@ func begin(here):
 	heard = false
 	looped = false
 	trail.clear()
+	partner = ""
+	for key in actor.db.pets:
+		if actor.gear.has(key) and actor.db.entries[key].lane==surge.lane:
+			partner = key
+			break
 	if surge.lane == "arc":
 		trail.append(here)
 		sampled_at = actor.seconds
@@ -91,6 +97,7 @@ func finish():
 	var gold = in_window()
 	var lane = surge.lane
 	var here = actor.pilot.global_position
+	var focus = here
 	# Spend before resolving hits. Keep the original drop lockout, including
 	# the 0.3 second gap, so early finishes cannot farm instant retriggers.
 	surge.until = actor.seconds
@@ -129,7 +136,18 @@ func finish():
 		"mark":
 			_field(lane, here, pace, 3, 0.21)
 		"fuse":
-			_implode(here,pace)
+			focus = _implode(here,pace)
+	if gold and partner!="":
+		# Respect pet ownership and only animate one assist, even when another
+		# mod allows duplicate pets. No second cast or extra refund.
+		for pet in actor.spawner.pets:
+			if not is_instance_valid(pet) or not pet.has_method("fieldkit_assist"):
+				continue
+			if pet.fieldkit_assist(actor,partner,focus):
+				actor._count("assist")
+				actor._count("assist_"+partner)
+				surge.flash_text += "  + "+db.entries[partner].name[db.language()]
+				break
 	trail.clear()
 	looped = false
 	update()
@@ -254,6 +272,7 @@ func _implode(here,pace):
 			actor.bursts.emit("track",at,offset.length(),surge.tint,0.34,(-offset).angle())
 		else:
 			actor.bursts.emit("target",center,120,surge.tint,0.78)
+	return center
 
 
 func step():

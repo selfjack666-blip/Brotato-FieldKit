@@ -574,6 +574,8 @@ func draw_report():
 	var record = db.say("仅记录电台技能与道具直接产生的效果","Direct radio effects only")
 	if sums.events.has("surge"):
 		record = db.say("超频 %d 次      压轴 %d 次      完美 %d 次","Bursts  %d      Finishers  %d      Perfect  %d") % [sums.events.surge,sums.events.get("finish",0),sums.events.get("perfect",0)]
+		if sums.events.has("assist"):
+			record = db.say("超频 %d     压轴 %d     完美 %d     宠物合击 %d","Bursts %d    Finishers %d    Perfect %d    Pet assists %d") % [sums.events.surge,sums.events.get("finish",0),sums.events.get("perfect",0),sums.events.assist]
 	ui.text(screen,record,1012,214,719,55,25,ui.GOLD if sums.events.has("perfect") else ui.MUTE,2)
 	var labels = [db.say("直接伤害","Direct damage"), db.say("实际回血","Healing"), db.say("额外材料","Materials"), db.say("主动施放","Casts")]
 	var values = [sums.damage, sums.healing, sums.materials, sums.skills]

@@ -430,13 +430,14 @@ func test_check_radio():
 	var ok = true
 	for idx in 6:
 		launch.buttons[idx].emit_signal("pressed")
+		ok = ok and db.entries[launch.pet_key].lane==launch.hero_key and launch.buddy.text.find(db.entries[launch.pet_key].name[0])>=0
 		for n in 12:
 			ok = ok and launch.chosen == db.objects[db.lane_ids[idx]].starting_weapons[(n+6)%12]
 			launch.weapon(1)
 		for item in launch.presets[db.lane_ids[idx]]:
 			ok = ok and (db.objects.has(item) or ItemService.get_element_safe(ItemService.items, "item_spudlab_"+item)!=null)
 		yield(get_tree(),"idle_frame")
-	check(ok,"all 72 weapon choices and six equipment presets")
+	check(ok,"all 72 weapon choices, all six companion shortcuts and all shop presets")
 	launch.choose(5)
 	yield(get_tree().create_timer(0.25),"timeout")
 	snapshot("firestarter")
@@ -448,7 +449,7 @@ func test_check_radio():
 	press(KEY_V)
 	yield(get_tree().create_timer(0.23),"timeout")
 	check(radio.open,"manually open matching radio")
-	check(RunData.get_player_gold(0)==330,"trial wallet")
+	check(RunData.get_player_gold(0)==330 and RunData.get_nb_pets(0)==0,"shop trial wallet, no free pet")
 	snapshot("fire_radio")
 	radio.choose(0)
 	yield(get_tree().create_timer(0.3),"timeout")
@@ -470,8 +471,43 @@ func test_route():
 	yield(get_tree().create_timer(1.55),"timeout")
 	var a = get_tree().current_scene.get_node_or_null("FieldKitPilot0")
 	check(a!=null and a.skill=="bloom" and RunData.current_wave==1, "first wave started")
-	check(RunData.get_player_gold(0)<100 and db.inventory(0).chips.empty(), "no test bonuses")
+	check(RunData.get_player_gold(0)<100 and db.inventory(0).chips.empty() and RunData.get_nb_pets(0)==0, "no test bonuses")
 	snapshot("fresh")
+	finish()
+
+
+func test_buddy():
+	seed(4237)
+	var launch = show_briefing(false)
+	yield(get_tree().create_timer(0.45),"timeout")
+	press(KEY_F)
+	yield(get_tree().create_timer(2.65),"timeout")
+	var a = get_tree().current_scene.get_node_or_null("FieldKitPilot0")
+	if a==null:
+		check(false,"F starts the first wave")
+		finish()
+		return
+	check(a.form=="arc" and RunData.current_wave==1 and RunData.get_nb_pets(0)==1 and a.gear.has("volt"),"first wave with exactly one matching companion")
+	check(RunData.get_player_gold(0)<100 and db.inventory(0).chips.empty(),"no extra cash or preselected cards")
+	# No synthetic enemies, money, cores or timer adjustments on this route.
+	var s = a.drive.surge
+	while a._valid() and not s.active() and a.seconds<10:
+		var target = a._target(a.pilot.global_position,295)
+		if target!=null and a.drive.charges==a.drive.capacity:
+			steer(a.pilot.global_position.direction_to(target.global_position))
+			press(KEY_SPACE)
+		yield(get_tree(),"physics_frame")
+	steer(Vector2.ZERO)
+	var first = a.seconds
+	check(s.active() and a.drive.encore.partner=="volt","natural first burst paired with the vulture")
+	while s.active() and s.until-a.seconds>0.86:
+		yield(get_tree(),"physics_frame")
+	snapshot("buddy_ready")
+	press(KEY_R)
+	yield(get_tree().create_timer(0.18),"timeout")
+	snapshot("buddy_finish")
+	check(a.totals.events.get("perfect",0)==1 and a.totals.events.get("assist_volt",0)==1,"first gold press in a playable run")
+	print("RADIO BUDDY first=",first," finish=",a.seconds," events=",a.totals.events)
 	finish()
 
 

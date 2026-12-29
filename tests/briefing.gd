@@ -12,6 +12,8 @@ var going = false
 var launch
 var fresh
 var trial
+var buddy
+var pet_key = ""
 var resumed
 var buttons = []
 var demo_mode
@@ -113,11 +115,14 @@ func draw_menu():
 		note = db.arms[db.arm_ids[chosen.weapon_id]].detail[lang]
 	ui.text(slot,note,20,234,589,73,21,ui.MUTE,1,true)
 	ui.text(root,"1–6 选人    A、D 换武器    空格 冲刺    E 回溯",191,831,643,54,24,ui.PAPER)
-	ui.text(root,"首波冲穿敌人，等金圈亮起按 R 完美压轴。",191,877,643,51,24,ui.GOLD)
-	ui.text(root,"快速试玩从商店起步，额外 300 材料，V 选强化。",191,923,643,48,23,ui.MUTE)
-	fresh = button_label(root,"从第 1 波开始",845,865,365,83,ui.MINT)
+	pet_key = db.pets[hero_idx]
+	ui.text(root,"冲穿敌人，等金圈亮起按 R 触发宠物合击。",191,877,643,51,24,ui.GOLD)
+	ui.text(root,"F 带宠物打首波    回车进商店，额外 300 材料",191,923,643,48,23,ui.MUTE)
+	fresh = button_label(root,"从第 1 波开始",831,865,260,83,ui.MINT)
 	fresh.connect("pressed",self,"depart",[false])
-	trial = button_label(root,"Enter    快速试玩",1231,865,505,83,c,true)
+	buddy = button_label(root,"F    带"+db.entries[pet_key].name[lang],1108,865,300,83,c,true)
+	buddy.connect("pressed",self,"depart",[false,true])
+	trial = button_label(root,"Enter    商店试玩",1425,865,311,83,ui.GOLD)
 	trial.connect("pressed",self,"depart",[true])
 	if demo_mode and ProgressData.saved_run_state.has_run_state:
 		resumed = button_label(root,"继续独立存档",1428,108,300,70,ui.GOLD)
@@ -160,6 +165,8 @@ func _input(event):
 		choose(posmod(hero_idx+(-1 if code == KEY_LEFT else 1),6))
 	elif code == KEY_A or code == KEY_D:
 		weapon(-1 if code==KEY_A else 1)
+	elif code == KEY_F:
+		depart(false,true)
 	elif code == KEY_ENTER or code == KEY_KP_ENTER:
 		depart(true)
 	else:
@@ -174,7 +181,7 @@ func continue_demo():
 		transfer(RunData.get_shop_scene_path())
 
 
-func depart(quick):
+func depart(quick,with_pet = false):
 	if going:
 		return
 	going = true
@@ -183,6 +190,8 @@ func depart(quick):
 	RunData.add_character(db.objects[hero_key], 0)
 	RunData.add_weapon(chosen, 0, true)
 	RunData.add_starting_items_and_weapons()
+	if with_pet and not quick and not lab:
+		RunData.add_item(db.objects[pet_key],0)
 	RunData.reset_elites_spawn()
 	RunData.init_elites_spawn()
 	RunData.init_events_nightmare()

@@ -14,8 +14,8 @@ if not (PROJECT / "project.godot").is_file():
 EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
 DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "v2seed", "v2resume", "v3seed", "v3resume",
          "drive_shop", "overclock", "pad", "red", "restore_probe", "drive_tour")
-ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume", "tune", "tune_again")
-AUTOMATED = DRIVE + ENCORE + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
+ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume", "tune", "tune_again", "assists")
+AUTOMATED = DRIVE + ENCORE + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
              "listener", "listen_again")
@@ -87,7 +87,9 @@ def run(mode, project, package, verbose=True):
     if mode == "editor":
         args += ["--editor"]
     else:
-        args += ["--resolution", "1280x720", "--audio-driver", "Dummy"]
+        args += ["--resolution", "1280x720"]
+        if automated or env.get("FIELDKIT_MUTE") == "1":
+            args += ["--audio-driver", "Dummy"]
         if automated:
             args += ["--no-window"]
         if mode != "play":
@@ -95,7 +97,7 @@ def run(mode, project, package, verbose=True):
             if mode in ENCORE or mode in DRIVE:
                 scene = "encore" if mode in ENCORE else "drive"
             args += [f"res://{HARNESS}/{scene}.tscn"]
-    log = LOCAL / "fieldkit" / "logs" / f"{mode}.log"
+    log = V1 / "logs" / f"{mode}.log"
     log.parent.mkdir(exist_ok=True)
     with log.open("wb") as stream:
         proc = subprocess.Popen(args, env=env, cwd=project, stdout=stream,

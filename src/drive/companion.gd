@@ -22,6 +22,11 @@ var flash_left = 0.0
 var aim = Vector2.ZERO
 var loaded = false
 var tint
+var intercept_until = -1.0
+var blocks_left = 0
+var heavy_bite = false
+var blast_at = -1.0
+var blast_center = Vector2.ZERO
 var species_size = {"volt":67,"aegis":69,"tuber":68,"maw":72,"magnet":69,"blister":66}
 
 
@@ -84,6 +89,46 @@ func _strike(target,damage,lane):
 		flash_left = 0.26
 
 
+func fieldkit_assist(owner_actor,key,focus):
+	# An assist belongs to the matching, live pet. All timers use the wave
+	# clock. No enemies, projectiles or callbacks survive a scene change.
+	if key!=species or not loaded or actor!=owner_actor or keeper!=owner_actor.pilot:
+		return false
+	if dead or _pending_die or _end_of_wave or not actor._valid():
+		return false
+	var lane = radio.entries[species].lane
+	var here = keeper.global_position
+	actor._line(here,global_position,lane)
+	actor.bursts.emit("jackpot",global_position,90,tint,0.35)
+	flash_left = 0.30
+	match species:
+		"volt":
+			_chain(true)
+		"aegis":
+			intercept_until = actor.seconds+3.0
+			blocks_left = 3
+			timer = 0.0
+		"tuber":
+			for side in [-1,1]:
+				var pos = actor.drive.bounded(here+Vector2(side*164,0))
+				actor._plant(pos,"assist_seed")
+				actor.growth.back().ready = actor.seconds
+				actor._line(global_position,pos,lane)
+		"maw":
+			heavy_bite = true
+			if not rush:
+				timer = 0.0
+		"magnet":
+			var pulled = _collect(9,1200)
+			actor.totals.events["assist_pull"] = actor.totals.events.get("assist_pull",0)+pulled
+		"blister":
+			blast_center = focus
+			blast_at = actor.seconds+1.0
+			actor._line(global_position,focus,lane)
+			actor.bursts.emit("target",focus,153,tint,0.97)
+	return true
+
+
 func _physics_process(delta: float) -> void:
 	if dead or _pending_die or _end_of_wave or not is_instance_valid(keeper) or keeper.dead:
 		return
@@ -95,6 +140,11 @@ func _physics_process(delta: float) -> void:
 		return
 	var now = actor.seconds
 	var pos = keeper.global_position
+	if blast_at>=0 and now>=blast_at:
+		blast_at = -1.0
+		var scale = clamp(1.0+Utils.get_stat(Keys.explosion_size_hash,player_index)/100.0,0.4,3.0)
+		actor._burst(blast_center,252.0*scale,"fuse",1.8)
+		actor._count("assist_blast")
 	if not loaded:
 		last = pos
 		loaded = true
@@ -164,13 +214,13 @@ func _physics_process(delta: float) -> void:
 		update()
 
 
-func _chain():
-	if travel<420:
+func _chain(extra = false):
+	if not extra and travel<420:
 		return
 	var used = []
 	var where = global_position
 	var power = _pet_damage(5,[[Keys.stat_elemental_damage_hash,0.85]])
-	for _i in 3:
+	for _i in (6 if extra else 3):
 		var enemy = actor._target(where,520,used)
 		if enemy==null:
 			break
@@ -178,10 +228,13 @@ func _chain():
 		var dest = enemy.global_position
 		actor._line(where+Vector2.UP*20,dest+Vector2.UP*15,"arc")
 		actor._damage(enemy,power)
+		if extra:
+			actor._count("assist_zap")
 		where = dest
 	if not used.empty():
-		timer = 0.32
-		travel = 0
+		if not extra:
+			timer = 0.32
+			travel = 0
 		flash_left = 0.26
 		actor._count(species)
 
@@ -189,7 +242,8 @@ func _chain():
 func _intercept():
 	var center = keeper.global_position
 	var best = null
-	var limit = 205*205
+	var rapid = blocks_left>0 and actor.seconds<intercept_until
+	var limit = 330*330 if rapid else 205*205
 	for bullet in actor.world._enemy_projectiles.get_children():
 		if not (bullet is EnemyProjectile) or not bullet.visible or not bullet._hitbox.active:
 			continue
@@ -204,6 +258,11 @@ func _intercept():
 	# and any special hit behaviour still run, just as with native shields.
 	best._hitbox.hit_something(self,0)
 	timer = 1.6
+	if rapid:
+		blocks_left -= 1
+		actor._count("assist_block")
+		if blocks_left>0:
+			timer = 0.10
 	actor._line(global_position,where,"rig")
 	actor._flash(where,104,tint)
 	var enemy = actor._target(where,805)
@@ -244,13 +303,17 @@ func _bite():
 		if actor._alive(unit) and global_position.distance_squared_to(unit.global_position)<149*149:
 			actor._damage(unit,power)
 	actor._flash(global_position,149,tint)
+	if heavy_bite:
+		heavy_bite = false
+		actor._burst(global_position,232.0,"guard",1.6)
+		actor._count("assist_slam")
 	actor._count("maw_dash" if bite_extra else species)
 	flash_left = 0.26
 	bite_extra = false
 	timer = 2.4
 
 
-func _collect():
+func _collect(limit = 3, radius = 740):
 	var picked = 0
 	var receiver = keeper
 	if RunData.get_player_effect_bool(Keys.stat_has_lootworm_hash,player_index) and is_instance_valid(actor.spawner.lootworms[player_index]):
@@ -258,7 +321,7 @@ func _collect():
 	for gold in actor.world._active_golds:
 		if not is_instance_valid(gold) or gold.already_picked_up or is_instance_valid(gold.attracted_by):
 			continue
-		if global_position.distance_squared_to(gold.global_position)>740*740:
+		if global_position.distance_squared_to(gold.global_position)>radius*radius:
 			continue
 		aim = gold.global_position
 		actor._line(global_position+Vector2.UP*15,aim,"mark")
@@ -267,17 +330,18 @@ func _collect():
 		actor._count(species)
 		supplies += 1
 		picked += 1
-		if picked>=3:
+		if picked>=limit:
 			break
 	if picked>0:
 		flash_left = 0.26
 		sprint_until = actor.seconds+0.28
 		timer = 0.8
-		if supplies>=6:
+		while supplies>=6:
 			supplies -= 6
 			if actor.drive!=null:
 				actor.drive.recharge(1.0)
 				actor._count("magnet_charge")
+	return picked
 
 
 func _spit():

@@ -350,3 +350,108 @@ func test_finishers():
 	check(not f.finish() and not a.bursts.visible and not a.hud.visible,"wave end freezes all fields and input")
 	print("RADIO FINALE ",events)
 	finish()
+
+
+func cue_duet(a,lane,pet_key):
+	prime_form(a,lane)
+	var d = a.drive
+	var events = a.totals.events
+	var before = events.get("assist",0)
+	var number = events.get("assist_"+pet_key,0)
+	d.surge.until = a.seconds+0.95
+	check(d.encore.partner==pet_key and d.encore.in_window(),"paired "+lane)
+	press(KEY_R)
+	yield(get_tree().create_timer(0.08),"timeout")
+	check(events.get("assist",0)==before+1 and events.get("assist_"+pet_key,0)==number+1,"one matching pet "+pet_key)
+	check(not d.encore.finish() and d.surge.charge==1 and events.get("assist",0)==before+1,"no second assist or core "+lane)
+
+
+func test_assists():
+	seed(4821)
+	setup("arc",6)
+	RunData.add_stat(Keys.stat_max_hp_hash,400,0)
+	for key in db.pets:
+		RunData.add_item(db.objects[key],0)
+	begin_arena()
+	yield(get_tree().create_timer(2.45),"timeout")
+	var a = get_tree().current_scene.get_node("FieldKitPilot0")
+	var d = a.drive
+	var p = a.pilot
+	var origin = p.global_position
+	var pets = {}
+	var events = a.totals.events
+	for pet in a.spawner.pets:
+		print("RADIO MATCH ",pet.name," supports_assist=",pet.has_method("fieldkit_assist"))
+		if pet.has_method("fieldkit_assist"):
+			pets[pet.species] = pet
+			pet.timer = 30.0
+	check(pets.size()==6,"all matching pets loaded")
+	if pets.size()!=6:
+		finish()
+		return
+	check(not pets.volt.fieldkit_assist(a,"maw",origin) and not pets.volt.fieldkit_assist(self,"volt",origin),"species and owner checks")
+	for i in 8:
+		held_foe(a,318,TAU*i/8.0,75000+i*1000)
+	prime_form(a,"arc")
+	check(d.encore.finish() and not events.has("assist"),"no pet response to an early cast")
+	pets.volt.travel = 211
+	yield(cue_duet(a,"arc","volt"),"completed")
+	check(events.get("assist_zap",0)==6 and pets.volt.travel==211,"six hits without spending passive charge")
+	yield(get_tree().create_timer(0.15),"timeout")
+	snapshot("vulture")
+	yield(cue_duet(a,"rig","aegis"),"completed")
+	var bullet = load("res://projectiles/bullet_enemy/enemy_projectile.tscn")
+	for i in 5:
+		var shot = a.world.get_node_from_pool(bullet.get_instance_id(),a.world._enemy_projectiles)
+		if shot==null:
+			shot = bullet.instance()
+			shot.set_meta("pool_id",bullet.get_instance_id())
+			a.world.add_enemy_projectile(shot)
+		else:
+			shot.shoot()
+		shot.global_position = origin + Vector2.RIGHT.rotated(i*1.1)*275
+		shot.velocity = Vector2.RIGHT*0.1
+	yield(get_tree().create_timer(0.50),"timeout")
+	check(events.get("assist_block",0)==3 and pets.aegis.blocks_left==0,"block three out of five real projectiles beyond normal reach")
+	yield(cue_duet(a,"bloom","tuber"),"completed")
+	check(a.growth.size()==2 and a.growth[0].ready<=a.seconds and a.growth[1].ready<=a.seconds,"two immediately harvestable sprouts")
+	yield(get_tree().create_timer(0.2),"timeout")
+	snapshot("twins")
+	if not a.growth.empty():
+		p.global_position = a.growth[0].pos
+		yield(get_tree().create_timer(0.16),"timeout")
+	check(events.get("harvest",0)==1,"walk to harvest one ripe sprout")
+	p.global_position = origin
+	yield(cue_duet(a,"guard","maw"),"completed")
+	yield(get_tree().create_timer(0.67),"timeout")
+	check(events.get("assist_slam",0)==1 and not pets.maw.heavy_bite,"one heavy landing")
+	for i in 12:
+		a.world.spawn_gold(1,origin+Vector2.RIGHT.rotated(TAU*i/12.0)*950,0)
+	# New materials are added to the game tree on the next frame.
+	yield(get_tree().create_timer(0.15),"timeout")
+	pets.magnet.supplies = 5
+	var prior = events.get("magnet_charge",0)
+	yield(cue_duet(a,"mark","magnet"),"completed")
+	check(events.get("assist_pull",0)==9 and pets.magnet.supplies==2 and events.get("magnet_charge",0)==prior+2,"pull nine distant drops and resolve both charge thresholds")
+	var biggest = held_foe(a,294,0,96000)
+	var focus = biggest.global_position
+	yield(cue_duet(a,"fuse","blister"),"completed")
+	check(pets.blister.blast_center.distance_to(focus)<1 and a.shells.size()==6,"aftershock follows the marked blast, no extra bomb slot")
+	yield(get_tree().create_timer(0.18),"timeout")
+	snapshot("blowfuse")
+	get_tree().paused = true
+	yield(get_tree().create_timer(1.1,true),"timeout")
+	check(not events.has("assist_blast"),"pause freezes aftershock")
+	get_tree().paused = false
+	yield(get_tree().create_timer(1.26),"timeout")
+	check(events.get("assist_blast",0)==1 and pets.blister.blast_at<0,"one delayed pet explosion")
+	check(events.get("assist",0)==6 and events.get("perfect",0)==6 and events.get("finish",0)==7,"one assist per gold finisher across all builds")
+	prime_form(a,"rig")
+	d.surge.until = a.seconds+1.0
+	yield(get_tree().create_timer(0.14),"timeout")
+	check(a.hud.finish_hint.text.find(db.entries.aegis.name[0])>=0,"gold window names the active pet")
+	snapshot("assist_prompt")
+	a._settle()
+	check(not pets.blister.fieldkit_assist(a,"blister",origin),"no pet assists after wave end")
+	print("RADIO ASSISTS ",events)
+	finish()

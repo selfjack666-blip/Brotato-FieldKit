@@ -11,12 +11,12 @@ from lab import AUTOMATED, PROJECT, ROOT, V1, profile_for, run, stage
 
 # Cases that share a profile are consecutive, with the writer always first.
 QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
-         "market", "v1seed", "legacy", "route", "check_radio", "handoff",
+         "market", "v1seed", "legacy", "route", "buddy", "check_radio", "handoff",
          "repeat", "field", "arena", "showcase", "visual", "edges", "control", "loaded",
          "listener", "listen_again", "forge", "odds", "drive_shop", "flight", "arsenal",
          "red", "overclock", "pad", "pets", "kennel", "pets_again", "v2seed", "v2resume",
          "v3seed", "v3resume", "v30seed", "v30resume", "encore", "finishers", "circuit",
-         "tune", "tune_again")
+         "tune", "tune_again", "assists")
 CAMPAIGNS = ("tour", "drive_tour", "stress")
 
 
@@ -40,8 +40,12 @@ def validate_build(package):
         assert len(tuning["rules"]) == 12 and len(tuning["arms"]) == len(tuning["pets"]) == 6
         for row in tuning["arms"]:
             assert len(row["damage"]) == 4 and all(row["awaken"])
+        assert len({p["lane"] for p in tuning["pets"]}) == 6
         for pet in tuning["pets"]:
             key = pet["key"]
+            assert len(pet["assist"]) == 2 and all(pet["assist"])
+            hero = next(e for e in data["entries"] if e["key"] == pet["lane"])
+            assert all(x != y for x,y in zip(tuning["forms"][pet["lane"]]["finisher"],hero["active"]))
             scene = archive.read(prefix+"drive/"+key+".tscn").decode()
             assert "res://entities/units/pet/pet.tscn" in scene
             assert f'species = "{key}"' in scene

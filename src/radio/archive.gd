@@ -226,6 +226,9 @@ func _register(row):
 				help[j] = "[color=#" + hues[row.lane].to_html(false) + "]" + lane_names[row.lane][j] + (" · 电台强化" if j == 0 else " · Radio") + "[/color]"
 			if not row.detail[j].empty():
 				help[j] += ("\n" if is_chip else "") + row.detail[j]
+			if row.has("assist"):
+				var combo = (lane_names[row.lane][j]+"完美压轴  " if j==0 else "Perfect "+lane_names[row.lane][j]+"  ")
+				help[j] += "\n[color=#ffcf55]"+combo+row.assist[j]+"[/color]"
 	if not help[0].empty():
 		words[data.name + "_INFO"] = help
 		data.effects.append(_effect("", 0, data.name + "_INFO"))

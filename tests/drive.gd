@@ -144,7 +144,12 @@ func begin_arena():
 	get_tree().change_scene(MenuData.game_scene)
 
 
+func record_iframe_end(clock,actor):
+	clock.append(actor.seconds)
+
+
 func test_flight():
+	seed(4714)
 	setup("arc",6)
 	RunData.current_wave=2
 	RunData.add_stat(Keys.stat_max_hp_hash,100,0)
@@ -202,6 +207,11 @@ func test_flight():
 	pre = p.current_stats.health
 	p.take_damage(6,args)
 	check(p.current_stats.health==pre,"protected landing")
+	# A later contact can restart the native timer. Observe the actual end
+	# of the landing protection, independently from any subsequent hit.
+	var expired = []
+	var limit = a.seconds + p._invincibility_timer.time_left
+	p._invincibility_timer.connect("timeout",self,"record_iframe_end",[expired,a],CONNECT_ONESHOT)
 	snapshot("recalled")
 	get_tree().paused = true
 	var paused_time = d.chronos
@@ -211,7 +221,9 @@ func test_flight():
 	check(d.charges==saved_charge and abs(d.chronos-paused_time)<0.0001,"paused input ignored")
 	get_tree().paused = false
 	yield(get_tree().create_timer(1.18),"timeout")
-	check(d.charges==d.capacity and p._invincibility_timer.is_stopped(),"dash recharge and no permanent immunity")
+	print("RADIO LANDING expected=",limit," ended=",expired," timer=",p._invincibility_timer.time_left," hp=",p.current_stats.health)
+	check(expired.size()==1 and abs(expired[0]-limit)<0.10 and a.seconds>d.shield_end,"native timer ends landing protection on time")
+	check(d.charges==d.capacity and (p._invincibility_timer.is_stopped() or p.current_stats.health<pre),"dash recharge and vulnerable again")
 	p.global_position = d.bounded(Vector2(-99999,-99999))
 	check(not d.dash(Vector2(-1,-1)) and d.charges==d.capacity,"wall cannot spend a charge")
 	finish()

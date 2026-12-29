@@ -150,6 +150,8 @@ func _process(delta):
 		finish_gold.rect_size.x = min(finish_time.rect_size.x,251*encore.WINDOW/surge.DURATION)
 		if gold:
 			finish_hint.text = key+db.say("  完美压轴   +1 金芯   +1 冲刺","  Perfect finish   +1 core   +1 dash")
+			if encore.partner!="":
+				finish_hint.text += "  + "+db.entries[encore.partner].name[db.language()]
 		elif encore.looped:
 			finish_hint.text = key+db.say("  电网已闭合，圈内伤害 +50%","  Circuit closed, +50% damage across the loop")
 		elif surge.lane=="arc" and not actor.totals.events.has("circuit"):
