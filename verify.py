@@ -1,13 +1,13 @@
 """Isolated integration suite for the shipping ZIP. Requires the sibling lab."""
 from argparse import ArgumentParser
 from collections import Counter
-from contextlib import redirect_stdout
-import io
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 import json
 from hashlib import sha256
 from zipfile import ZipFile
 
-from lab import AUTOMATED, PROJECT, V1, run, stage
+from lab import AUTOMATED, PROJECT, ROOT, V1, profile_for, run, stage
 
 # Cases that share a profile are consecutive, with the writer always first.
 QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
@@ -53,15 +53,34 @@ def validate_build(package):
     return sha256(package.read_bytes()).hexdigest()
 
 
+def test_fingerprint(cases):
+    # A resumable run must use the same scenarios, migration inputs and driver.
+    key = sha256(json.dumps(cases).encode())
+    sources = [ROOT/"verify.py", ROOT/"lab.py", *sorted((ROOT/"tests").glob("*.gd")),
+               *sorted((ROOT/"tests").glob("*.tscn")), PROJECT/"project.godot"]
+    for version, mode in (("1.0.0","v1seed"),("2.0.0","v2seed"),("3.0.0","v30seed")):
+        if mode in cases:
+            sources.append(ROOT / "dist" / f"SpudLab-FieldKit-{version}.zip")
+    for source in sources:
+        key.update(sha256(source.read_bytes()).digest())
+    return key.hexdigest()
+
+
 def main():
     parser = ArgumentParser()
     parser.add_argument("--full", action="store_true", help="Include two regular runs and a boosted late-game stress test")
     parser.add_argument("--check", action="store_true", help="Validate only the archive")
+    parser.add_argument("--parallel", action="store_true", help="Run the full campaigns alongside the shorter tests")
+    parser.add_argument("--resume", action="store_true", help="Reuse complete profiles from an identical interrupted run")
     parser.add_argument("cases", nargs="*")
     args = parser.parse_args()
     cases = tuple(args.cases) or QUICK + (CAMPAIGNS if args.full else ())
     if not all(mode in AUTOMATED for mode in cases):
         parser.error("Choose a lab test: " + ", ".join(AUTOMATED))
+    if args.cases and (args.full or args.parallel):
+        parser.error("Pass named tests on their own, or use --full for the whole suite.")
+    if args.parallel and not args.full:
+        parser.error("--parallel requires --full")
     if args.check:
         from build import build
         print(validate_build(build()))
@@ -69,28 +88,53 @@ def main():
     package = stage(PROJECT)
     digest = validate_build(package)
     print("Package", package.name, digest, flush=True)
+    fingerprint = test_fingerprint(cases)
+    name = "full" if args.full else "suite" if args.cases else "quick"
+    report = V1 / "logs" / f"{name}-{package.stem}.json"
+    report.parent.mkdir(exist_ok=True,parents=True)
     results = {}
-    for mode in cases:
-        if sha256(package.read_bytes()).hexdigest() != digest:
-            raise RuntimeError("Package changed during the suite")
-        print("Testing", mode, flush=True)
-        output = io.StringIO()
-        ok = True
-        try:
-            with redirect_stdout(output):
-                run(mode, PROJECT, package)
-        except Exception as exc:
-            ok = False
-            print(str(exc), flush=True)
-        checks = sum(line.startswith("CHECK OK") for line in output.getvalue().splitlines())
-        results[mode] = dict(passed=ok, checks=checks)
-        print("PASS" if ok else "FAIL", mode, checks, flush=True)
+    if args.resume and report.is_file():
+        old = json.loads(report.read_text(encoding="utf-8"))
+        if old.get("sha256") == digest and old.get("runner") == fingerprint:
+            # When a reader failed or never ran, repeat the writer first.
+            incomplete = {profile_for(m) for m in cases if not old["tests"].get(m,{}).get("passed")}
+            results = {m:old["tests"][m] for m in cases if profile_for(m) not in incomplete}
+            print("Reusing",len(results),"verified cases",flush=True)
+    record = dict(package=package.name, sha256=digest, runner=fingerprint, cases=cases, tests=results)
+    lock = Lock()
+    def checkpoint():
+        tmp = report.with_suffix(".tmp")
+        tmp.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        tmp.replace(report)
 
-    if sha256(package.read_bytes()).hexdigest() != digest:
-        raise RuntimeError("Package changed before the last case finished")
-    record = dict(package=package.name, sha256=digest, tests=results)
-    report = V1 / "logs" / ("full.json" if args.full else "suite.json")
-    report.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    def execute(queue):
+        for mode in queue:
+            if mode in results:
+                continue
+            if sha256(package.read_bytes()).hexdigest() != digest:
+                raise RuntimeError("Package changed during the suite")
+            print("Testing "+mode,flush=True)
+            try:
+                checks = run(mode, PROJECT, package, verbose=False)
+                ok = True
+            except Exception as exc:
+                print(str(exc),flush=True)
+                ok, checks = False, 0
+            with lock:
+                results[mode] = dict(passed=ok,checks=checks)
+                checkpoint()
+                print("PASS" if ok else "FAIL",mode,checks,flush=True)
+
+    checkpoint()
+    if args.parallel:
+        assert set(map(profile_for,QUICK)).isdisjoint(map(profile_for,CAMPAIGNS))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(execute, (QUICK,CAMPAIGNS)))
+    else:
+        execute(cases)
+    if sha256(package.read_bytes()).hexdigest()!=digest or test_fingerprint(cases)!=fingerprint:
+        raise RuntimeError("Package or test inputs changed during verification")
+    assert set(results)==set(cases)
     print(report)
     failed = [name for name, result in results.items() if not result["passed"]]
     if failed:

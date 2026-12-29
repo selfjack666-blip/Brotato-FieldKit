@@ -736,6 +736,9 @@ func expedition(boost):
 	var rewards = 0
 	var choices = []
 	var bursts = 0
+	var finishes = 0
+	var perfect = 0
+	var loops = 0
 	var per_wave = {}
 	var recovered = 0
 	var failed_order = 0
@@ -794,6 +797,15 @@ func expedition(boost):
 					print("RADIO FIRST BURST wave=",RunData.current_wave," time=",actor.seconds," form=",surge.lane)
 					if RunData.current_wave in [1,2,5,9,13,17,20]:
 						snapshot("surge_"+str(RunData.current_wave))
+				# Leave tour hands-off for a comparison. Use the same key
+				# as a player in both active runs, never alter the clock.
+				if mode!="tour" and actor._valid() and surge.active():
+					var seconds_left=surge.until-actor.seconds
+					var early=(RunData.current_wave%2==0) if boost else (actor.totals.events.get("surge",0)%3==0)
+					if seconds_left<=(3.8 if early else 1.05):
+						press(KEY_R)
+				if RunData.current_wave in [1,9,17] and actor.totals.events.get("finish",0)==1 and not surge.active() and actor.seconds<surge.until+0.43:
+					snapshot("finish_"+str(RunData.current_wave))
 			if entering==21 and boost:
 				var species = {}
 				for pet in actor.spawner.pets:
@@ -830,6 +842,10 @@ func expedition(boost):
 			if not radio.report.empty():
 				var records = radio.report.stats.events
 				bursts += records.get("surge",0)
+				finishes += records.get("finish",0)
+				perfect += records.get("perfect",0)
+				loops += records.get("circuit_finish",0)
+				check(records.get("perfect",0)<=records.get("finish",0) and records.get("finish",0)<=records.get("surge",0),"no duplicated finish rewards")
 				recovered += records.get("rewind",0)
 				shots += records.get("dash",0)
 			if mode=="drive_tour" or boost:
@@ -948,8 +964,12 @@ func expedition(boost):
 				continue
 			snapshot("result")
 			print("RADIO CAMPAIGN workshops=",shop_count," first_bursts=",per_wave," bursts_through_shops=",bursts," dashes=",shots," rewinds=",recovered," item_errors=",failed_order)
+			print("RADIO FINISHERS casts=",finishes," perfect=",perfect," circuits=",loops)
 			if mode=="drive_tour" or boost:
 				check(per_wave.has(1) and bursts>=3 and shots>=2,"first wave and sustained overdrive")
+				check(finishes>=2 and perfect>=1,"real-time R inputs and refund window")
+			else:
+				check(finishes==0,"no automatic spending of overdrive")
 			print("RADIO COMPLETED ",mode," waves=",wave_count," shops=",shop_count," rewards=",rewards," picks=",choices," elapsed_ms=",OS.get_ticks_msec()-started_at)
 			check(wave_count==20 and shop_count==19 and choices.size()==5 if boost else wave_count>=5,"campaign coverage")
 			finish()
@@ -961,6 +981,12 @@ func expedition(boost):
 func drive_input(a):
 	var d = a.drive
 	if d==null or a.seconds < 1.6:
+		return
+	if RunData.current_wave==1 and d.surge.active() and a.totals.events.get("surge",0)==1:
+		# Try a circuit by walking a square during the opening burst.
+		var elapsed = d.surge.DURATION-(d.surge.until-a.seconds)
+		var turn = int(elapsed/0.93)
+		steer([Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT,Vector2.UP,Vector2.ZERO][int(clamp(turn,0,4))])
 		return
 	var hp = a.pilot.current_stats.health
 	if d.chronos<=0 and d.lost_health()>0 and hp<=a.pilot.max_stats.health*0.87 and not d.dashing:

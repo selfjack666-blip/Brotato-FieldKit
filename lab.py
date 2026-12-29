@@ -48,9 +48,8 @@ def stage(project):
     return package
 
 
-def run(mode, project, package):
-    automated = mode in AUTOMATED
-    group = {"buy":"profile", "resume":"profile", "check_demo":"profile",
+def profile_for(mode):
+    return {"buy":"profile", "resume":"profile", "check_demo":"profile",
              "draft":"signal_save", "rejoin":"signal_save", "v1seed":"old_save", "legacy":"old_save",
              "handoff":"mix_save", "repeat":"mix_save",
              "listener":"listener_save", "listen_again":"listener_save",
@@ -58,7 +57,11 @@ def run(mode, project, package):
              "v30seed":"v30_save", "v30resume":"v30_save",
              "tune":"dial_save", "tune_again":"dial_save",
              "kennel":"pet_save", "pets_again":"pet_save"}.get(mode, mode)
-    profile = V1 / group
+
+
+def run(mode, project, package, verbose=True):
+    automated = mode in AUTOMATED
+    profile = V1 / profile_for(mode)
     if mode == "v1seed":
         package = ROOT / "dist/SpudLab-FieldKit-1.0.0.zip"
     elif mode == "v2seed":
@@ -125,7 +128,7 @@ def run(mode, project, package):
         # ANSI code page is Western. GB18030 also covers GBK.
         output = raw.decode("gb18030", errors="replace")
     for line in output.splitlines():
-        if line.startswith(("CHECK", "STATS", "SMG", "NATURAL", "CAPPED", "BATTLE", "RESULT", "SCRIPT ERROR", "RADIO", "ARENA")):
+        if verbose and line.startswith(("CHECK", "STATS", "SMG", "NATURAL", "CAPPED", "BATTLE", "RESULT", "SCRIPT ERROR", "RADIO", "ARENA")):
             print(line, flush=True)
     if (rc != 0 or f"RESULT {mode} failures=0" not in output
             or "SCRIPT ERROR" in output or "CHECK FAIL" in output
@@ -133,6 +136,7 @@ def run(mode, project, package):
             or mode not in ("v1seed", "control") and "Radio catalog ready: 42" not in output
             or mode not in ("v1seed", "control", "v2seed") and "Overdrive ready: 12 rules / 24 weapons" not in output):
         raise RuntimeError(f"Failed {mode}. See {log}")
+    return sum(line.startswith("CHECK OK") for line in output.splitlines())
 
 
 if __name__ == "__main__":
