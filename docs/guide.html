@@ -260,7 +260,14 @@ function armTile(row){
 function filterItems(){
  const query=$('search').value.trim().toLowerCase()
  const pool=db.entries.filter(row=>row.kind===page)
- let selected=pool.filter(row=>(lane==='all'||lane===row.lane)&&[row.name.join(' '),names[row.lane],row.detail[0],...row.labels[0],row.awaken?.[0],row.drive?'改写':'',page==='chip'?db.forms[row.lane].name[0]:''].join(' ').toLowerCase().includes(query))
+ let selected=pool.filter(row=>{
+  if(lane!=='all'&&lane!==row.lane)return false
+  const form=db.forms[row.lane]
+  const fields=[...row.name,names[row.lane],row.detail[0],...row.labels[0],row.awaken?.[0],row.drive?'改写':'']
+  if(page==='chip'||page==='pet')fields.push(...form.name,...form.finisher,...form.finish_tip)
+  if(page==='pet')fields.push(...row.assist,name(row.lane),name(rows[row.lane].kit[0]))
+  return fields.join(' ').toLowerCase().includes(query)
+ })
  $('lanes').innerHTML=btn('all','全部',lane==='all')+db.lanes.map(k=>btn(k,names[k],k===lane)).join('')
  const info={
   good:['商店道具','基础价随波次和角色调整。搜索「改写」查看 12 件改变属性算法的道具。'],

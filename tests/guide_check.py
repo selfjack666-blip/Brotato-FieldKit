@@ -73,6 +73,11 @@ function exercise(){
   insist(count('#items .tile')===6 && $('items').textContent.includes('雷喉鸦'),'six companions')
   for(const pet of db.entries.filter(e=>e.kind==='pet'))
    insist($('items').textContent.includes(pet.assist[0]),'pet assist '+pet.key)
+  for(const [keyword,pet] of [['三角炮阵','反甲虫'],['成熟幼苗','食腐根'],['引雷员','雷喉鸦'],['催债左轮','磁尾蛭']]){
+   $('search').value=keyword
+   $('search').dispatchEvent(new Event('input'))
+   insist(count('#items .tile')===1 && $('items').textContent.includes(pet),'partner lookup '+keyword)
+  }
   fit()
   select('calc')
   insist(count('#rules button')===12,'twelve toggles')
