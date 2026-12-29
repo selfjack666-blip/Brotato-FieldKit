@@ -51,14 +51,24 @@ function exercise(){
   for(let k of db.lanes){focus('lanes',k);insist(count('#items .tile')===4,'lane '+k)}
   fit()
   select('good')
-  insist(count('#items .tile')===29,'goods')
+  insist(db.entries.length===101 && count('#items .tile')===59,'goods')
+  for(const [group,n] of Object.entries({fresh:30,wild:18,gadget:6,buddy:6,classic:12,normal:17,all:59})){
+   focus('kind',group)
+   insist(count('#items .tile')===n,'filter '+group)
+   fit()
+  }
   $('search').value='相位'
   $('search').dispatchEvent(new Event('input'))
   insist(count('#items .tile')===1 && $('items').textContent.includes('相位棱镜'),'search')
   fit()
   $('search').value='改写'
   $('search').dispatchEvent(new Event('input'))
-  insist(count('#items .tile')===12,'rule count')
+  insist(count('#items .tile')===42,'rule count')
+  tap('[data-sample="lastgun"]')
+  insist(page==='calc' && picked.size===1 && $('out-percent_damage').textContent==='1100%','single-item preview')
+  $('condition-guns').value=2
+  $('condition-guns').dispatchEvent(new Event('input',{bubbles:true}))
+  insist($('out-percent_damage').textContent==='0%' && $('conditions-tip').textContent.includes('未生效'),'second weapon disables lone chamber')
   select('arm')
   insist(count('#items .tile')===6,'six weapon families')
   for(let level=0;level<4;level++){
@@ -71,8 +81,13 @@ function exercise(){
   }
   select('pet')
   insist(count('#items .tile')===6 && $('items').textContent.includes('雷喉鸦'),'six companions')
-  for(const pet of db.entries.filter(e=>e.kind==='pet'))
-   insist($('items').textContent.includes(pet.assist[0]),'pet assist '+pet.key)
+  for(const pet of db.entries.filter(e=>e.kind==='pet')){
+   insist($('items').textContent.includes(pet.assist[0]) && $('items').textContent.includes(name(pet.gear)),'pet assist and gear '+pet.key)
+   const key='[data-attack="'+pet.key+'"]'
+   tap(key)
+   const pose=document.querySelector(key).closest('.tile').querySelector('.pet-frame')
+   insist(pose.classList.contains('attack') && getComputedStyle(pose).animationName==='bite','16-frame animation '+pet.key)
+  }
   for(const [keyword,pet] of [['三角炮阵','反甲虫'],['成熟幼苗','食腐根'],['引雷员','雷喉鸦'],['催债左轮','磁尾蛭']]){
    $('search').value=keyword
    $('search').dispatchEvent(new Event('input'))
@@ -80,12 +95,31 @@ function exercise(){
   }
   fit()
   select('calc')
-  insist(count('#rules button')===12,'twelve toggles')
-  for(let i=0;i<5;i++)focus('presets',i)
+  insist(count('#rules button')===42 && count('#raw input')===16,'42 toggles, 16 stats')
+  for(let i=0;i<presets.length;i++){focus('presets',i);fit()}
+  const byPreset=[
+   [0,{luck:4900,max_hp:832,percent_damage:'14400%'}],
+   [1,{max_hp:1,percent_damage:'77600%',attack_speed:'3000%'}],
+   [2,{melee_damage:1732,ranged_damage:1732,engineering:1732,elemental_damage:1732}],
+   [3,{percent_damage:'72800%'}],
+   [4,{percent_damage:'51100%'}],
+   [6,{harvesting:420,max_hp:8320,percent_damage:'400%'}]
+  ]
+  for(const [i,expected] of byPreset){
+   focus('presets',i)
+   for(const [key,val] of Object.entries(expected))
+    insist($('out-'+key).textContent===String(val),'preset '+i+' '+key+' got '+$('out-'+key).textContent)
+  }
+  focus('presets',8)
+  insist($('total').textContent.includes('冲刺次数7') && $('conditions-tip').textContent.includes('2.4'),'gadget interactions')
+  focus('groups','classic')
+  insist(count('#rules button:not([hidden])')===12,'classic filters')
+  focus('chosen','rollers')
+  insist(!picked.has('rollers') && $('total').textContent.includes('冲刺次数5'),'remove from chosen')
   fit()
   tap('#clear')
   $('in-armor').value=-3
-  $('in-armor').dispatchEvent(new Event('input'))
+  $('in-armor').dispatchEvent(new Event('input',{bubbles:true}))
   focus('rules','oath')
   insist($('out-percent_damage').textContent==='120%','paper crown')
   focus('rules','glass')
@@ -93,8 +127,9 @@ function exercise(){
   focus('rules','glass')
   insist($('out-percent_damage').textContent==='120%','undo')
   let ref={armor:-12,speed:-10,max_hp:72,harvesting:56,luck:119,crit_chance:11,engineering:19,elemental_damage:8,range:65,melee_damage:10,ranged_damage:0,percent_damage:10,attack_speed:-20,hp_regeneration:5,dodge:0}
-  for(let row of ruleSet)for(let [k,n] of Object.entries(row.stats))ref[k.slice(5)]-=n
-  const test=calculate(ref,new Set(ruleSet.map(e=>e.key)))
+  const classic=ruleSet.filter(r=>groupOf(r)==='classic')
+  for(let row of classic)for(let [k,n] of Object.entries(row.stats))ref[k.slice(5)]-=n
+  const test=calculate(ref,new Set(classic.map(e=>e.key)))
   for(let [k,n] of Object.entries({armor:-7,speed:-10,max_hp:20,hp_regeneration:10,crit_chance:130,engineering:23,elemental_damage:23,melee_damage:30,ranged_damage:30,range:0,percent_damage:1175,attack_speed:-20}))insist(test[k]===n,'match Godot '+k+' / '+test[k])
   fit()
   select('encore')
@@ -111,6 +146,53 @@ function exercise(){
   insist(trainer.judge(0).scale===2 && !trainer.judge(3799).perfect,'early window')
   insist(trainer.judge(3800).perfect && trainer.judge(4999).perfect,'gold window')
   insist(!trainer.judge(5000).perfect && !trainer.judge(5000).left,'end of burst')
+  tap('#long-burst')
+  tap('#egg')
+  insist(!trainer.judge(5599).perfect && trainer.judge(5600).perfect && trainer.judge(7999).perfect && !trainer.judge(8000).left,'8 second overdrive')
+  const pad={mapping:'standard',index:1,axes:[0],buttons:Array.from({length:16},()=>({pressed:false}))}
+  const when=performance.now()
+  trainer.readPad(pad,when)
+  pad.axes[0]=0.88
+  trainer.readPad(pad,when)
+  trainer.readPad(pad,when)
+  insist($('selected-move').textContent.includes(db.forms.arc.finisher[0]),'pad changes lane once')
+  pad.axes[0]=0
+  pad.buttons[7].pressed=true
+  trainer.readPad(pad,when)
+  trainer.readPad(pad,when+1600)
+  pad.buttons[7].pressed=false
+  trainer.readPad(pad,when+5400)
+  pad.buttons[11].pressed=true
+  trainer.readPad(pad,when+5700)
+  insist($('summary').textContent.includes('完美压轴') && $('summary').textContent.includes('2 金芯'),'controller edge and double core')
+  const button=(id,on,ms=0)=>{pad.buttons[id].pressed=on;trainer.readPad(pad,when+ms)}
+  button(11,false)
+  button(4,true)
+  button(3,true)
+  button(3,false)
+  button(4,false)
+  button(7,true)
+  button(7,false)
+  insist($('fire').textContent.includes('RS / LB')&&$('fire').textContent.includes('开始'),'switch layout with LB down')
+  button(4,true)
+  button(11,true,100)
+  button(4,false,200)
+  button(11,false,300)
+  button(4,true,6000)
+  insist($('summary').textContent.includes('完美压轴'),'alternative LB / RS shared edge')
+  button(4,false)
+  button(2,true)
+  button(2,true)
+  button(2,false)
+  button(0,true)
+  button(0,false)
+  insist($('long-burst').getAttribute('aria-pressed')==='false'&&$('egg').getAttribute('aria-pressed')==='false','practice equipment')
+  trainer.readPad(null)
+  button(11,true)
+  insist($('fire').textContent.includes('开始'),'ignore held input on reconnect')
+  trainer.readPad(null)
+  tap('#pad-layout')
+  insist($('fire').textContent.startsWith('R　'),'keyboard restored')
   for(const [ms,text] of [[900,'×1.82'],[3800,'完美压轴'],[5000,'自然结束']]){
    const first=performance.now()
    trainer.press(first)
@@ -167,7 +249,7 @@ def chrome(page, width, height, out, dump=False):
 doc = generate()
 text = doc.read_text(encoding="utf-8")
 assert not re.search(r"https?://",text)
-assert text.count("data:image/png;base64,") == 71
+assert text.count("data:image/png;base64,") == 107
 tested = QA / "exercise.html"
 tested.write_text(text.replace("</body>", SCRIPT + "</body>"), encoding="utf-8")
 frame = QA / "frame.html"
@@ -182,9 +264,10 @@ chrome(doc.as_uri()+"#calc", 1360, 1120, "calc")
 chrome(doc.as_uri()+"#arm", 1360, 1050, "arms")
 chrome(doc.as_uri()+"#pet", 1360, 980, "pets")
 chrome(doc.as_uri()+"#encore", 1360, 980, "encore")
+chrome(doc.as_uri()+"#help", 1360, 980, "pad_help")
 
 # The optional recordings are intentionally local only.
-viewer = ROOT/"local/playtest-310/index.html"
+viewer = ROOT/"local/playtest-320/index.html"
 if viewer.exists():
     player = viewer.read_text(encoding="utf-8")
     assert not re.search(r"https?://",player)
@@ -198,17 +281,27 @@ if viewer.exists():
       for(let i=0;i<6;i++){
        list.children[i].click()
        v.pause()
+       assert(mode==='attacks' && Math.abs(v.currentTime-i*4.5)<0.12,'pet jump '+i)
+       assert($('skill').textContent.includes(roster[i].gear) && $('tip').textContent.includes(roster[i].effect),'gear '+i)
+      }
+      $('demo').click()
+      for(let i=0;i<6;i++){
+       list.children[i].click()
+       v.pause()
        assert(Math.abs(v.currentTime-i*4.5)<0.12,'jump '+i)
        assert($('skill').textContent.includes(roster[i].move),'caption '+i)
        assert($('tip').textContent.includes(roster[i].assist),'tip '+i)
       }
       $('first').click()
-      assert(first && v.src.endsWith('opening.mp4'),'switch to first wave')
+      assert(mode==='opening' && v.src.endsWith('opening.mp4'),'switch to first wave')
       list.children[4].click()
-      assert(!first && v.src.endsWith('reel.mp4') && active===4,'return to chapter')
+      assert(mode==='reel' && v.src.endsWith('reel.mp4') && active===4,'return to chapter')
+      $('attack').click()
+      assert(mode==='attacks' && v.src.endsWith('attacks.mp4') && active===0,'switch back to pets')
       v.pause()
       document.body.dataset.test='PASS'
      }catch(err){document.body.dataset.test='FAIL '+err.message}
+     if(parent!==window)parent.postMessage(document.body.dataset.test+':'+innerWidth,'*')
     }
     window.addEventListener('load',runPreview)
     </script>"""
@@ -216,4 +309,7 @@ if viewer.exists():
     player = player.replace('<meta charset="utf-8">','<meta charset="utf-8"><base href="'+viewer.parent.as_uri()+'/">',1)
     player_test.write_text(player.replace("</body>",inject+"</body>"), encoding="utf-8")
     chrome(player_test.as_uri(), 1360, 960, "preview_checks", True)
+    phone = QA/"preview_phone.html"
+    phone.write_text(frame.read_text(encoding="utf-8").replace("exercise.html","preview.html"),encoding="utf-8")
+    chrome(phone.as_uri(), 560, 1850, "preview_mobile", True)
     chrome(viewer.as_uri(), 1360, 958, "preview")

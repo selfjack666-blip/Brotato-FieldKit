@@ -18,60 +18,69 @@ aside{display:grid;gap:10px}.side{width:100%;border-radius:9px;padding:7px 11px;
 footer{margin:12px 0 0;border-top:1px solid #404043;padding:13px 0 25px}footer p{margin-top:6px;color:#eee}
 kbd{background:#2e2e30;border-radius:5px;padding:1px 8px;border-bottom:2px solid #565657;font:inherit;color:#ffda7b}#play{color:#151515;background:var(--accent);border:0;font-weight:700}
 @media(max-width:980px){#clips{grid-template-columns:1fr;gap:8px;margin-top:15px}aside{grid-template-columns:repeat(3,1fr)}.side{gap:5px}.side time{display:none}header{flex-wrap:wrap}.side img{width:40px;height:40px}article{margin-bottom:6px}}
-@media(max-width:690px){aside{grid-template-columns:1fr 1fr;gap:6px}.side{padding:7px 4px}.side b{font-size:15px}.side small{font-size:12px}button,a{font-size:14px;padding:7px 10px}h2{font-size:19px}article img{display:none}nav{gap:6px}h1{font-size:23px}header{padding:15px 0}.title{font-size:12px}article p{font-size:14px}.side img{width:33px;height:33px}}
+@media(max-width:690px){aside{grid-template-columns:1fr 1fr;gap:6px}.side{padding:7px 4px}.side b{font-size:15px}.side small{font-size:12px}button,a{font-size:14px;padding:7px 10px}h2{font-size:19px}article img{display:none}nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;text-align:center}h1{font-size:23px}header{padding:15px 0}.title{font-size:12px}article p{font-size:14px}.side img{width:33px;height:33px}}
 </style>
 <body style="--accent:#b5de82">
-<header><div><h1>荒野电台</h1><div class="title">超频 3.1　/　实机回放</div></div>
-<nav><button id="demo" aria-pressed="true">六种合击</button><button id="first" aria-pressed="false">首波实录</button><a href="../../荒野电台图鉴.html#encore">压轴练习 ↗</a></nav></header>
+<header><div><h1>荒野电台</h1><div class="title">失控进化 3.2　/　实机回放</div></div>
+<nav><button id="attack" aria-pressed="true">宠物攻击</button><button id="demo" aria-pressed="false">六种合击</button><button id="first" aria-pressed="false">首波实录</button><a href="../../荒野电台图鉴.html#calc">属性试算 ↗</a></nav></header>
 <main><div id="clips"><div>
-<video id="screen" src="reel.mp4" poster="reel-arc.png" controls playsinline muted preload="metadata" aria-label="六组宠物合击实机演示"></video>
+<video id="screen" src="attacks.mp4" poster="attacks-arc.png" controls playsinline muted preload="metadata" aria-label="六只宠物带专属装备攻击"></video>
 <article><img id="hero" alt=""><div><h2 id="skill"></h2><p id="tip"></p></div></article>
-</div><div><div class="top"><strong>跳到指定招式</strong><button id="play">播放</button></div><aside aria-label="选择合击"></aside></div>
+</div><div><div class="top"><strong id="jump">跳到指定宠物</strong><button id="play">播放</button></div><aside aria-label="选择回放片段"></aside></div>
 </div>
 <footer><div class="note" id="note"></div>
-<p>本机双击「试玩荒野电台.cmd」，按 <kbd>1–6</kbd> 选人，<kbd>F</kbd> 带对应宠物开局。冲穿敌人或拾取金芯，超频最后 1.2 秒按 <kbd>R</kbd>。</p></footer></main>
+<p>独立试玩用 <kbd>G</kbd> 或手柄 <kbd>Y</kbd> 带整套装备开局。<kbd>F</kbd> 或 <kbd>X</kbd> 只带宠物。金圈亮起后按 <kbd>R</kbd>、<kbd>RT</kbd> 或按下右摇杆压轴。</p></footer></main>
 <script>
 const roster=/*MOVES*/null
 const $=id=>document.getElementById(id)
 const v=$('screen')
 const list=document.querySelector('aside')
-let active=-2, first=false
-list.innerHTML=roster.map((r,i)=>'<button class="side" data-id="'+i+'" style="--accent:'+r.color+'"><img src="'+r.petArt+'" alt=""><div><b>'+r.move+'</b><small>'+r.hero+' × '+r.pet+'</small></div><time>'+r.time.toFixed(1)+'s</time></button>').join('')
+let active=-2, mode='attacks', chapters='attacks'
+function drawList(){
+ const pets=chapters==='attacks'
+ $('jump').textContent=pets?'跳到指定宠物':'跳到指定合击'
+ list.innerHTML=roster.map((r,i)=>'<button class="side" data-id="'+i+'" style="--accent:'+r.color+'"><img src="'+r.petArt+'" alt=""><div><b>'+(pets?r.pet:r.move)+'</b><small>'+(pets?r.gear:r.hero+' × '+r.pet)+'</small></div><time>'+(pets?r.at:r.time).toFixed(1)+'s</time></button>').join('')
+}
 function refresh(){
- const index=first?-1:roster.reduce((idx,r,i)=>v.currentTime+0.001>=r.time?i:idx,0)
+ const first=mode==='opening', pets=mode==='attacks'
+ const index=first?-1:roster.reduce((idx,r,i)=>v.currentTime+0.001>=(pets?r.at:r.time)?i:idx,0)
  if(index===active)return
  active=index
  const r=roster[Math.max(index,0)]
  document.body.style.setProperty('--accent',r.color)
- $('hero').src=r.heroArt
- $('skill').textContent=first?'第一波　·　引雷员带雷喉鸦':r.hero+'　/　'+r.move
- $('tip').textContent=first?'沿着怪群外围跑一圈，回到闪电起点或穿过自己的电线。看见角色周围亮起金色双环，就可以收招。':r.tip+'。'+r.pet+'合击　'+r.assist+'。'
- $('note').textContent=first?'开局实录 · 自动操作独立试玩菜单及移动和按键。无额外材料、预设敌人或直接充能。':'靶场演示 · 使用预设的第 6 波敌人、额外生命、配套装备和满能量，所有技能都由实际游戏结算。'
- $('demo').setAttribute('aria-pressed',String(!first))
+ $('hero').src=pets?r.gearArt:r.heroArt
+ $('skill').textContent=first?'第一波　·　引雷员带雷喉鸦':pets?r.pet+'　＋　'+r.gear:r.hero+'　/　'+r.move
+ $('tip').textContent=first?'沿着怪群外围跑一圈，回到闪电起点或穿过自己的电线。看见角色周围亮起金色双环，就可以收招。':pets?r.effect+'。':r.tip+'。'+r.pet+'合击　'+r.assist+'。'
+ $('note').textContent=first?'开局实录 · 自动操作独立试玩菜单及移动和按键。无额外材料、预设敌人或直接充能。':pets?'半速近景 · 在独立测试关卡摆好目标，移除了玩家武器，控制了充能和出手时机。左下角实时放大宠物动作，伤害由模组结算。':'靶场演示 · 使用预设的第 6 波敌人、额外生命、配套装备和满能量，所有技能都由实际游戏结算。'
+ $('demo').setAttribute('aria-pressed',String(mode==='reel'))
+ $('attack').setAttribute('aria-pressed',String(pets))
  $('first').setAttribute('aria-pressed',String(first))
  Array.from(list.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
 }
 function play(){v.play().catch(()=>{$('play').textContent='播放'})}
-function select(i){
- const opening=i===-1
- if(opening!==first){
-  first=opening
-  v.poster=opening?'opening-ready.png':'reel-arc.png'
-  v.src=opening?'opening.mp4':'reel.mp4'
-  v.setAttribute('aria-label',opening?'第一波带宠物开局':'六组宠物合击实机演示')
+function select(i,kind=chapters){
+ if(mode!==kind){
+  mode=kind
+  if(mode!=='opening'){chapters=kind;drawList()}
+  active=-2
+  v.poster=mode+(mode==='opening'?'-ready.png':'-arc.png')
+  v.src=mode+'.mp4'
+  v.setAttribute('aria-label',mode==='opening'?'第一波带宠物开局':mode==='attacks'?'六只宠物带专属装备攻击':'六组宠物合击实机演示')
  }
- v.currentTime=first?0:roster[i].time
+ v.currentTime=mode==='opening'?0:mode==='attacks'?roster[i].at:roster[i].time
  refresh()
  play()
 }
-$('first').onclick=()=>select(-1)
-$('demo').onclick=()=>select(0)
+$('first').onclick=()=>select(-1,'opening')
+$('demo').onclick=()=>select(0,'reel')
+$('attack').onclick=()=>select(0,'attacks')
 $('play').onclick=()=>v.paused?play():v.pause()
 list.onclick=e=>{const b=e.target.closest('button');if(b)select(Number(b.dataset.id))}
 v.ontimeupdate=refresh
 v.onseeked=refresh
 v.onpause=()=>$('play').textContent='播放'
 v.onplaying=()=>$('play').textContent='暂停'
-v.onerror=()=>$('note').textContent='请将本页和两段录制好的 MP4 放在同一个文件夹里。'
+v.onerror=()=>$('note').textContent='请将本页和三段录制好的 MP4 放在同一个文件夹里。'
+drawList()
 refresh()
 </script></body></html>

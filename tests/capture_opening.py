@@ -20,20 +20,26 @@ from verify import validate_build
 
 
 def player(out,digest):
-    # Reference the two local movies. Game footage is never in the mod or Git.
-    for key in ("opening","reel"):
+    # Reference three local movies. Game footage is never in the mod or Git.
+    records = {}
+    for key in ("opening","reel","attacks"):
         record = out/(key+".json")
         media = out/(key+".mp4")
         if not record.is_file() or not media.is_file():
             return
         info = json.loads(record.read_text(encoding="utf-8"))
         if info["sha256"]!=digest or info["clip_sha256"]!=sha256(media.read_bytes()).hexdigest():
-            print("Capture both clips for the same package before building the player.")
+            print("Capture all clips for the same package before building the player.")
             return
-    times = {name:int(n)/30 for name,n in re.findall(r"REEL (\w+) first=(\d+)","\n".join(info["events"]))}
+        records[key] = info
+    def chapters(key,tag):
+        return {name:int(n)/30 for name,n in re.findall(tag+r" (\w+) first=(\d+)","\n".join(records[key]["events"]))}
+    times = chapters("reel","REEL")
+    impacts = chapters("attacks","ATTACK")
     data = catalog()
     rows = {row["key"]:row for row in data["entries"]}
     drive = tuning()
+    gear = {r["key"]:r for r in drive["rules"]}
     def icon(key):
         png = (ROOT/"art/radio"/(key+".png")).read_bytes()
         return "data:image/png;base64," + b64encode(png).decode("ascii")
@@ -41,7 +47,9 @@ def player(out,digest):
     for i,pet in enumerate(drive["pets"]):
         lane = pet["lane"]
         form = drive["forms"][lane]
-        roster.append(dict(time=times[lane],hero=rows[lane]["name"][0],move=form["finisher"][0],
+        item = gear[pet["gear"]]
+        roster.append(dict(time=times[lane],at=impacts[lane],hero=rows[lane]["name"][0],move=form["finisher"][0],
+                           gearArt=icon(pet["gear"]),gear=item["name"][0],effect=item["detail"][0],
                            pet=pet["name"][0],heroArt=icon(lane),petArt=icon(pet["key"]),
                            color="#"+data["colors"][i],assist=pet["assist"][0],tip=form["finish_tip"][0]))
     html = (ROOT/"tests/capture/player.html").read_text(encoding="utf-8")
@@ -53,22 +61,24 @@ def player(out,digest):
 
 def main():
     parser = ArgumentParser()
-    parser.add_argument("--reel",action="store_true",help="Record six controlled combat demonstrations")
-    parser.add_argument("--index",action="store_true",help="Rebuild just the player from two existing clips")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--reel",action="store_true",help="Record six controlled combat demonstrations")
+    modes.add_argument("--attacks",action="store_true",help="Record six slow-motion pet equipment scenes")
+    modes.add_argument("--index",action="store_true",help="Rebuild the player from three existing clips")
     args = parser.parse_args()
-    out = ROOT / "local" / "playtest-310"
+    out = ROOT / "local" / "playtest-320"
     if args.index:
         player(out,validate_build(lab.build()))
         return
-    mode = "reel" if args.reel else "opening"
+    mode = "reel" if args.reel else "attacks" if args.attacks else "opening"
     com = {key:shutil.which(key) for key in ("ffmpeg","ffprobe")}
     if not all(com.values()):
         raise RuntimeError("Add ffmpeg and ffprobe to PATH")
-    lab.HARNESS = "lab/fieldkit-opening"
+    lab.HARNESS = "lab/fieldkit320-"+mode
     package = lab.stage(lab.PROJECT)
     digest = validate_build(package)
     folder = lab.PROJECT / lab.HARNESS
-    for name in ("opening.gd","reel.gd",mode+".tscn"):
+    for name in ("opening.gd","reel.gd","attacks.gd",mode+".tscn"):
         script = (ROOT / "tests/capture" / name if name.endswith(".gd")
                   else ROOT / "tests/radio.tscn").read_text(encoding="utf-8")
         script = script.replace("res://lab/", "res://" + lab.HARNESS + "/")
@@ -101,7 +111,7 @@ def main():
             result = subprocess.run(cmd,cwd=lab.PROJECT,env=env,stdout=stream,
                                     stderr=subprocess.STDOUT,timeout=300,creationflags=flags)
         record = log.read_bytes().decode("utf-8","replace")
-        messages = [s for s in record.splitlines() if s.startswith(("OPENING ","REEL ","CHECK ","SCRIPT ERROR","RESULT "))]
+        messages = [s for s in record.splitlines() if s.startswith(("OPENING ","REEL ","ATTACK ","CHECK ","SCRIPT ERROR","RESULT "))]
         print("\n".join(messages),flush=True)
         count = len(list(frames.glob("*.png")))
         if result.returncode or f"RESULT {mode} failures=0" not in messages or "SCRIPT ERROR" in record:
@@ -110,6 +120,10 @@ def main():
             presses = re.findall(r"REEL (\w+) first=\d+ press=(\d+)",record)
             assert len(presses)==6 and count==810
             shots = [(lane,int(frame)+n) for (lane,frame),n in zip(presses,(6,11,9,5,6,31))]
+        elif args.attacks:
+            hits=re.findall(r"ATTACK (\w+) first=\d+ hit=(\d+)",record)
+            assert len(hits)==6 and count==810
+            shots=[(lane,int(frame)+n) for (lane,frame),n in zip(hits,(8,9,8,6,5,10))]
         else:
             stats = re.search(r"OPENING press=[\d.]+ frame=(\d+)",record)
             assert stats and 200 <= count <= 521
