@@ -279,6 +279,36 @@ func step():
 	update()
 
 
+func _wire(wire, arc, alpha, phase):
+	# Draw a moving current over a thin continuous line. Wide translucent
+	# segments make square joints and obscure hazards when the path doubles back.
+	var path = PoolVector2Array(wire)
+	draw_polyline(path,Color(INK,0.8*alpha),13.0,true)
+	draw_polyline(path,Color(arc,alpha),8.0,true)
+	draw_polyline(path,Color(HOT,alpha),2.5,true)
+	var electric = PoolVector2Array([wire[0]])
+	for i in range(1,wire.size()):
+		var start = wire[i-1]
+		var end = wire[i]
+		var axis = start.direction_to(end)
+		var steps = int(clamp(ceil(start.distance_to(end)/30.0),2,12))
+		for k in range(1,steps):
+			var q = k/float(steps)
+			var offset = sin(phase*TAU*2.0-i*2.2-k*2.7)*min(24.0,start.distance_to(end)*0.31)
+			electric.append(start.linear_interpolate(end,q)+axis.tangent()*offset)
+		electric.append(end)
+	draw_polyline(electric,Color(arc,0.92*alpha),5.0,true)
+	draw_polyline(electric,Color(HOT,alpha),1.8,true)
+	for j in 3:
+		var cursor = fmod(phase+j/3.0,1.0)*(wire.size()-1)
+		var i = int(cursor)
+		var pos = wire[i].linear_interpolate(wire[i+1],cursor-i)
+		draw_circle(pos,14,Color(arc,alpha))
+		draw_circle(pos,7,Color(HOT,alpha))
+		for dir in [Vector2.RIGHT,Vector2.UP]:
+			draw_line(pos-18*dir,pos+18*dir,Color(HOT,alpha),3.0,true)
+
+
 func _draw():
 	var opacity = ProgressData.settings.explosion_opacity
 	if opacity<=0.01:
@@ -316,14 +346,11 @@ func _draw():
 				if field.fill:
 					draw_colored_polygon(field.loop,Color(arc,(0.23-r*0.14)*a))
 			if wire.size()>1:
-				for i in range(1,wire.size()):
-					draw_line(wire[i-1],wire[i],Color(arc,0.09*a),WIRE*1.75)
-				draw_polyline(PoolVector2Array(wire),Color(INK,0.7*a),16.0,true)
-				draw_polyline(PoolVector2Array(wire),Color(arc,a),10.0,true)
-				draw_polyline(PoolVector2Array(wire),Color(HOT,a),4.0,true)
-			for i in [0,wire.size()-1]:
-				if not wire.empty():
-					draw_arc(wire[i],WIRE*(0.65+r*0.35),0,TAU,48,Color(arc,a),5.0,true)
+				_wire(wire,arc,a,r)
+			if not field.has("loop") and not wire.empty():
+				draw_arc(wire[0],WIRE*(0.65+r*0.35),0,TAU,48,Color(arc,a),5.0,true)
+				if wire[0].distance_squared_to(wire.back())>WIRE*WIRE:
+					draw_arc(wire.back(),WIRE*(0.65+r*0.35),0,TAU,48,Color(arc,a),5.0,true)
 		elif field.lane == "bloom":
 			var c = actor.db.hues.bloom
 			draw_circle(field.at,GARDEN,Color(c,0.07*a))
