@@ -71,6 +71,8 @@ function exercise(){
   }
   select('pet')
   insist(count('#items .tile')===6 && $('items').textContent.includes('雷喉鸦'),'six companions')
+  for(const pet of db.entries.filter(e=>e.kind==='pet'))
+   insist($('items').textContent.includes(pet.assist[0]),'pet assist '+pet.key)
   fit()
   select('calc')
   insist(count('#rules button')===12,'twelve toggles')
@@ -97,6 +99,7 @@ function exercise(){
    focus('finisher-crew',k)
    insist($('selected-move').textContent.includes(db.forms[k].finisher[0]),'finisher '+k)
    insist($('playbook').textContent.includes(name(rows[k].kit[0])),'weapon '+k)
+   insist($('playbook').textContent.includes(rows[rows[k].kit[1]].assist[0]),'practice pet '+k)
    insist($('action-tip').textContent.length>20,'tactics '+k)
    fit()
   }

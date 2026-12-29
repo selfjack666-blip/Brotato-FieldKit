@@ -3,7 +3,7 @@
 const trainer=(()=>{
  const duration=5000, windowMs=1200
  const tactics={
-  arc:'贴着怪群外围跑大一圈，回到闪电起点。闭环后整圈内外沿都能吃到三次电击，每次伤害再乘 1.5。来不及绕圈就沿直线放电。',
+  arc:'绕着怪群跑一大圈，回到闪电标记或穿过自己留下的电线。闭环后，圈内和电线附近的敌人都会受到三次电击，每次伤害再乘 1.5。来不及绕圈就沿直线放电。',
   rig:'把精英引到开阔地再收招。三座炮台围着你展开，每座最多连射三发。架好就可以走，别让追兵跑出火力范围。',
   bloom:'在准备坚守的位置放花园。每隔 0.9 秒震一次，共四次，每次在圈内能恢复 2 点生命。躲开冲锋，赶在下一次开花前回来。',
   guard:'迎着一片弹幕收招。震地时拦下附近至多六发敌弹并反击，随后有 1.2 秒免伤。被包围时可以提前按，不必硬等金圈。',
@@ -35,14 +35,14 @@ const trainer=(()=>{
  }
  function open(k){
   current=k
-  const form=db.forms[k], weapon=rows[k].kit[0]
+  const form=db.forms[k], [weapon,pet]=rows[k].kit
   $('encore').style.setProperty('--lane',hues[k])
   $('finisher-crew').innerHTML=db.lanes.map(id=>btn(id,img(id)+'<div><strong>'+name(id)+'</strong><small>'+db.forms[id].finisher[0]+'</small></div>',k===id)).join('')
   $('selected-move').textContent=form.name[0]+'　·　'+form.finisher[0]
   $('runner').src=rows[k].img
   $('action-name').textContent='怎么用「'+form.finisher[0]+'」'
   $('action-tip').textContent=tactics[k]
-  $('playbook').innerHTML='<div class="match">'+img(weapon)+'<div><h3>'+name(weapon)+'</h3><p>推荐开局　·　'+name(k)+'　/　'+names[k]+'</p></div></div>'
+  $('playbook').innerHTML='<div class="match"><div class="pics">'+img(weapon)+img(pet)+'</div><div><h3>'+name(weapon)+' ＋ '+name(pet)+'</h3><p><span class="gold">完美压轴</span>　'+rows[pet].assist[0]+'。</p></div></div>'
   reset()
  }
  function finish(state){
