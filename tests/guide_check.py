@@ -218,6 +218,46 @@ function exercise(){
   insist($('fire').textContent.includes('开始'),'offscreen controls')
   select('help')
   fit()
+  select('pad')
+  insist(count('#pad-face button')===16,'standard layout')
+  const testPad={connected:true,index:1,mapping:'standard',axes:[.35,.4,0,-.6],
+                 buttons:Array.from({length:16},()=>({pressed:false,value:0}))}
+  for(const [family,names] of [['0',['A','X','RT']],['1',['X','□','R2']],['2',['B','Y','ZR']]]){
+   focus('pad-family',family)
+   insist(['A','X','RT'].every((id,i)=>controller.key(id)===names[i]),'button style '+family)
+   for(const layout of [0,1]){
+    focus('pad-mode',layout)
+    for(let mode=0;mode<4;mode++){
+     focus('pad-scene',mode)
+     for(const b of document.querySelectorAll('#pad-keys button')){
+      b.click()
+      insist(b.classList.contains('selected')&&$('pad-tip').textContent.length>5&&!$('pad-tip').textContent.includes('{'),'action description')
+     }
+     if(mode===0){
+      tap('#pad-face [data-pad="RT"]')
+      insist($('pad-key').textContent.includes(layout?'冲刺':'压轴'),'RT binding')
+     }
+     fit()
+    }
+   }
+  }
+  focus('pad-scene',0)
+  testPad.buttons[7].value=.96
+  controller.update(testPad)
+  insist($('pad-analog').textContent.includes('60%')&&$('pull-right').textContent.includes('96%'),'controller meters')
+  insist(count('#pad .live')===2&&$('pad-key').textContent.includes('ZR'),'trigger lights')
+  testPad.buttons[7].value=.4
+  controller.update(testPad)
+  insist(count('#pad .live')===2,'trigger release hysteresis')
+  controller.update(null)
+  insist(!count('#pad .live')&&$('pull-right').textContent.endsWith('0%'),'controller release')
+  select('encore')
+  trainer.readPad(testPad)
+  insist($('fire').textContent.includes('RS / L')&&$('practice-input').textContent.includes('Y 沙漏'),'layout and labels carry into practice')
+  trainer.readPad(null)
+  select('pad')
+  focus('pad-family',0)
+  focus('pad-mode',0)
   select('pair')
   document.body.dataset.test='PASS'
  }catch(e){document.body.dataset.test='FAIL '+e.message}
@@ -265,6 +305,7 @@ chrome(doc.as_uri()+"#arm", 1360, 1050, "arms")
 chrome(doc.as_uri()+"#pet", 1360, 980, "pets")
 chrome(doc.as_uri()+"#encore", 1360, 980, "encore")
 chrome(doc.as_uri()+"#help", 1360, 980, "pad_help")
+chrome(doc.as_uri()+"#pad", 1360, 960, "pad_map")
 
 # The optional recordings are intentionally local only.
 viewer = ROOT/"local/playtest-320/index.html"

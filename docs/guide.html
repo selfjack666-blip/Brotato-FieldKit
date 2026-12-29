@@ -130,12 +130,49 @@ button,input,.match,.tags span,kbd{border-radius:7px}.box,details,.tile,.roster 
 #pad-table th{color:var(--gold)}#pad-table td+td{color:var(--mint)}
 @media(max-width:960px){#rules{grid-template-columns:repeat(4,minmax(0,1fr))}.workbench article:last-child{grid-row:1}#presets{display:flex;flex-wrap:nowrap;overflow-x:auto;padding-bottom:9px}#presets button{flex-shrink:0}}
 @media(max-width:555px){#rules{grid-template-columns:repeat(3,minmax(0,1fr))}#conditions label{padding:6px}#conditions input{font-size:16px}#total b{font-size:17px}.workbench .row{grid-template-columns:1.25fr 1fr 1fr .97fr;font-size:13px}}
+main section[id]{scroll-margin-top:240px}
+#pad .choices{margin:0;gap:6px}
+#pad .choices button{min-width:0;flex:auto;padding:8px 13px}
+#pad .modes{gap:12px;flex-wrap:wrap;margin-bottom:17px}
+.pad-wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+#pad .box{min-width:0}
+#pad .sub{font-size:14px;color:var(--mute);margin-top:10px}
+#pad .line{flex-wrap:wrap}
+#pad .pad-state{font-weight:680;color:var(--mute);font-size:15px}
+#pad .pad-state::before{content:"";display:inline-block;width:9px;height:9px;background:currentColor;border-radius:50%;margin-right:8px}
+#pad .pad-state.link{color:var(--mint)}
+#pad-face{width:100%;position:relative;aspect-ratio:600/345;margin:14px auto 8px;container-type:inline-size}
+#pad-face svg{width:100%;height:100%;display:block}
+.stick-well{fill:#141415;stroke:#57575a;stroke-width:2}
+#pad-face button{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);height:11.6%;width:6.67%;padding:0;line-height:1;border:1px solid #606063;box-shadow:0 3px #141414;background:#272729;color:var(--color,#eeeae0);font-size:clamp(11px,3cqw,20px);font-weight:710;border-radius:50%}
+#pad-face button.cap{width:18%;border-radius:9px;height:10.5%}
+#pad-face button.slim{width:10%;height:8%;border-radius:6px;font-size:clamp(9px,2.4cqw,15px)}
+#pad-face button.dir{width:5.8%;height:10.1%;border-radius:5px;font-size:clamp(12px,3.3cqw,21px)}
+#pad-face button.stick{height:17.4%;width:10%;box-shadow:0 4px #111,inset 0 0 0 4px #39393a;color:#ddd8ce}
+#pad-face button.selected,#pad-keys button.selected{outline:2px solid var(--gold);outline-offset:2px}
+#pad-face button.live,#pad-keys button.live{background:var(--mint);color:#101110;border-color:var(--mint)}
+#pad-face button:focus-visible{outline:3px solid #62dbff;outline-offset:3px}
+#pad-keys{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:17px 0}
+#pad-keys button{font-size:15px;text-align:left;padding:11px;display:flex;align-items:center;gap:10px;background:#1b1b1d}
+#pad-keys b{display:inline-block;border:1px solid #59585a;border-radius:6px;min-width:42px;text-align:center;padding:2px 5px;color:var(--mint)}
+#pad-keys .live b{border-color:currentColor;color:inherit}
+#pad-note{border-top:1px solid var(--edge);padding-top:16px}
+#pad-note h3{color:var(--gold);margin-bottom:6px}
+#pad-pull{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#pad-pull output{display:block;font-size:14px;color:var(--paper);font-variant-numeric:tabular-nums}
+#pad-pull span{display:block;margin-top:6px;background:#101012;border-radius:5px;height:7px;overflow:hidden}
+#pad-pull i{background:var(--gold);display:block;width:0;height:100%}
+#pad-foot{margin-top:16px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:15px}
+#pad-foot a{font-weight:700;text-decoration:none;color:var(--ink);background:var(--mint);border-radius:9px;padding:11px 19px}
+@media(min-width:821px) and (max-width:1240px){.tabs button{padding-inline:7px}.logo small{display:none}}
+@media(max-width:1010px){.pad-wrap{grid-template-columns:1fr}#pad-face{max-width:600px}#pad .choices{width:100%}#pad .modes{gap:7px}}
+@media(max-width:600px){#pad .choices button{font-size:14px;padding:7px 6px}#pad .box{padding:14px}#pad-face{margin-top:18px}#pad-keys button{padding:8px 5px;font-size:13px;gap:5px}#pad-keys b{min-width:34px;padding:2px}#pad-foot{grid-template-columns:1fr}#pad-foot a{text-align:center}}
 </style>
 </head>
 <body>
 <header><div class="bar wrap"><div class="logo"><svg viewBox="0 0 64 42" aria-hidden="true"><path d="M3 19v4m7-10v16m7-21v26m7-31v36m7-26v16m7-12v8m7-15v22m7-24v26m7-18v10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><strong>荒野电台</strong><small>失控进化  /  3.2</small></div>
 <nav class="tabs" aria-label="选择图鉴页面">
-<button data-page="pair">出战搭配</button><button data-page="encore">压轴练习</button><button data-page="arm">武器</button><button data-page="pet">宠物</button><button data-page="good">道具</button><button data-page="chip">强化</button><button data-page="calc">属性试算</button><button data-page="help">操作</button>
+<button data-page="pair">出战搭配</button><button data-page="encore">压轴练习</button><button data-page="arm">武器</button><button data-page="pet">宠物</button><button data-page="good">道具</button><button data-page="chip">强化</button><button data-page="calc">属性试算</button><button data-page="pad">手柄</button><button data-page="help">操作</button>
 </nav></div></header>
 <main class="wrap">
 <section id="pair">
@@ -171,7 +208,7 @@ button,input,.match,.tags span,kbd{border-radius:7px}.box,details,.tile,.roster 
 <div id="drills" class="choices" aria-label="模拟装备和手柄布局"><button id="long-burst" aria-pressed="false">停摆沙漏</button><button id="egg" aria-pressed="false">双黄蛋</button><button id="pad-layout" aria-pressed="false" title="仅用于此页练习。切换两套手柄布局">肩键冲刺</button></div>
 <div class="meter"><span id="early">前 3.8 秒　提前收招</span><span id="late">金圈</span></div>
 <p id="payout"></p>
-<small>连接标准手柄后先按任意键唤醒。按下右摇杆可以计时和收招，也可用 RT（肩键冲刺）或 LB（扳机冲刺）。本页的装备和布局仅用于练习，不影响游戏。</small>
+<small>连接标准手柄后先按任意键唤醒。按下右摇杆可以计时和收招，也可用当前布局的压轴键。手柄页可预览按键位置，图鉴里的设置不影响游戏。</small>
 </article></div></section>
 <section id="calc" hidden>
 <div class="line head"><h1>属性试算</h1><span class="desc">输入买道具前的数值，点亮道具就能看见变化。</span></div>
@@ -196,6 +233,32 @@ button,input,.match,.tags span,kbd{border-radius:7px}.box,details,.tile,.roster 
 <div class="choices tierbar" id="levels" aria-label="武器品质" hidden></div>
 <div class="choices" id="kind" aria-label="道具类型" hidden></div>
 <div class="grid" id="items" aria-live="polite"></div>
+</section>
+<section id="pad" hidden>
+<div class="line head"><h1>手柄按键图</h1><span id="pad-connected" class="pad-state" role="status">点击按键预览，或连接手柄后按任意键</span></div>
+<div class="line modes"><div class="choices" id="pad-family" aria-label="按键提示"></div><div class="choices" id="pad-mode" aria-label="战斗布局"></div></div>
+<div class="pad-wrap">
+<article class="box">
+<div class="line"><h2 id="pad-title">Xbox</h2><small id="pad-analog">左摇杆移动　·　右摇杆瞄准</small></div>
+<div id="pad-face" aria-label="选择手柄按钮">
+<svg viewBox="0 0 600 345" aria-hidden="true">
+<path d="M110 74 Q99 69 103 42 Q105 25 131 25 L184 25 Q212 25 214 45 L214 75 M490 74 Q501 69 497 42 Q495 25 469 25 L416 25 Q388 25 386 45 L386 75" fill="#323235" stroke="#111" stroke-width="6"/>
+<path d="M202 67 Q119 45 83 119 C58 169 33 291 63 321 C96 353 144 304 181 265 Q216 286 262 259 L338 259 Q384 286 419 265 C456 304 504 353 537 321 C567 291 542 169 517 119 Q481 45 398 67 Q300 76 202 67Z" fill="#3b3b3d" stroke="#111112" stroke-width="7"/>
+<path d="M83 177 Q57 249 66 295 M517 177 Q543 249 534 295" fill="none" stroke="#555457" stroke-width="4" stroke-linecap="round"/>
+<path d="M278 123v12m11-24v36m11-31v26m11-36v46m11-29v12" fill="none" stroke="#b0dc7b" stroke-width="6" stroke-linecap="round"/>
+<circle class="stick-well" id="well-left" cx="152" cy="154" r="46"/><circle class="stick-well" id="well-right" cx="373" cy="218" r="46"/>
+</svg>
+</div>
+<div id="pad-pull"><div><output id="pull-left"></output><span><i id="fill-left"></i></span></div><div><output id="pull-right"></output><span><i id="fill-right"></i></span></div></div>
+<p class="sub">绿色表示收到输入，金框标出所选按键。试按只在本页显示，不改游戏设置。</p>
+</article>
+<article class="box">
+<div class="choices" id="pad-scene" aria-label="按键使用场景"></div>
+<div id="pad-keys"></div>
+<div id="pad-note"><h3 id="pad-key"></h3><p id="pad-tip"></p></div>
+</article>
+</div>
+<div class="box" id="pad-foot"><div><h3>在游戏里切换布局</h3><p id="pad-help" class="sub"></p></div><a href="#encore" id="pad-practice">去练压轴 ↗</a></div>
 </section>
 <section id="help" hidden>
 <div class="line head"><h1>怎么玩</h1><span class="desc">单人模式 · 键鼠与手柄</span></div>
@@ -341,15 +404,18 @@ function filterItems(){
 }
 byKey('levels',k=>{tier=Number(k);filterItems();document.querySelector('#levels [data-key="'+k+'"]').focus({preventScroll:true})})
 function navigate(id){
- if(!['pair','chip','good','help','calc','arm','pet','encore'].includes(id))id='pair'
+ if(!['pair','chip','good','help','calc','arm','pet','encore','pad'].includes(id))id='pair'
  if(page==='encore')trainer.leave()
+ if(page==='pad')controller.leave()
  page=id
  document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===page))
  $('pair').hidden=id!=='pair'
  $('help').hidden=id!=='help'
  $('calc').hidden=id!=='calc'
- $('library').hidden=['pair','calc','help','encore'].includes(id)
+ $('library').hidden=['pair','calc','help','encore','pad'].includes(id)
+ $('pad').hidden=id!=='pad'
  $('encore').hidden=id!=='encore'
+ if(id==='pad')controller.enter()
  if(id==='encore')trainer.enter(hero)
  if(!$('library').hidden){lane='all';goodsKind='all';$('search').value='';filterItems()}
  window.scrollTo(0,0)
@@ -396,6 +462,7 @@ document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',(
 window.addEventListener('hashchange',()=>{if(page!==location.hash.slice(1))navigate(location.hash.slice(1))})
 /*CALCULATOR*/
 /*ENCORE*/
+/*CONTROLLER*/
 $('all').innerHTML=pairs.map(drawLink).join('')
 roster()
 navigate(location.hash.slice(1))

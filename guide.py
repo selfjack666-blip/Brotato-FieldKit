@@ -80,6 +80,9 @@ def generate():
             frames = (ROOT/"art/motions"/(row["key"]+".png")).read_bytes()
             row["frames"] = "data:image/png;base64," + b64encode(frames).decode("ascii")
     template = (ROOT / "docs/guide.html").read_text(encoding="utf-8")
+    controls = (ROOT / "src/radio/controls.gd").read_text(encoding="utf-8")
+    data["pad"] = {key:json.loads(re.search(r"^const "+key+r" = (.+)$",controls,re.M)[1])
+                   for key in ("PRIMARY","ALTERNATE","PS","NINTENDO")}
     assert template.count("/*CATALOG*/null") == 1
     data_json = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     html = template.replace("/*CATALOG*/null", data_json)
@@ -87,6 +90,8 @@ def generate():
     html = html.replace("/*CALCULATOR*/", (ROOT / "docs/calculator.js").read_text(encoding="utf-8"))
     assert html.count("/*ENCORE*/") == 1
     html = html.replace("/*ENCORE*/", (ROOT / "docs/encore.js").read_text(encoding="utf-8"))
+    assert html.count("/*CONTROLLER*/") == 1
+    html = html.replace("/*CONTROLLER*/", (ROOT / "docs/controller.js").read_text(encoding="utf-8"))
     OUT.write_text(html, encoding="utf-8", newline="\n")
     return OUT
 
