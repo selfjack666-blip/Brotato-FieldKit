@@ -4,6 +4,7 @@ var db
 var ui
 var labels = []
 var last_pad = null
+var layout_language = -1
 var sub
 var amount
 var bar
@@ -17,6 +18,12 @@ var pips = []
 var return_bar
 var return_base
 var surge_label
+var finish_tag
+var finish_key
+var finish_scale
+var finish_time
+var finish_gold
+var finish_hint
 var clear_after = -1.0
 
 
@@ -46,6 +53,15 @@ func _floating(y,w,size,tone):
 
 
 func _ready():
+	_layout()
+
+
+func _layout():
+	ui.clear(self)
+	labels.clear()
+	pips.clear()
+	last_pad = null
+	layout_language = db.language()
 	# One row on the game's margin. No permanent portrait or extra backdrop.
 	var span = 200 if db.language()==0 else 264
 	var primary = _tag(25,span,"Q  " + db.entries[actor.skill].active[db.language()],60)
@@ -65,6 +81,14 @@ func _ready():
 	return_bar = ui.rect(return_base,0,0,1,5,Color("#a5d877"))
 	surge_label = _floating(944,402,22,ui.GOLD)
 	sub = _floating(944,565,21,Color("#eceae1"))
+	finish_tag = ui.box(self,span+390+2*extra,993,271,60,Color(0.025,0.023,0.026,0.9),Color.black,2,7)
+	finish_key = ui.text(finish_tag,"",11,2,195,43,22,ui.PAPER)
+	finish_scale = ui.text(finish_tag,"",198,2,62,43,21,ui.PAPER,2)
+	ui.rect(finish_tag,10,46,251,5,Color("#514d50"))
+	finish_time = ui.rect(finish_tag,10,46,251,5,accent)
+	finish_gold = ui.rect(finish_tag,10,46,1,5,ui.GOLD)
+	finish_hint = _floating(891,815,24,ui.GOLD)
+	finish_tag.hide()
 	indicator = _floating(891,560,26,Color.white)
 	link_label = _floating(847,584,25,ui.GOLD)
 
@@ -78,6 +102,9 @@ func _process(delta):
 		hide()
 		return
 	show()
+	if layout_language!=db.language():
+		_layout()
+		actor.drive.surge.title = db.forms[actor.drive.surge.lane].name[layout_language]
 	# Follow the real notification state and leave room for its exit animation.
 	if actor.world._is_chal_ui_displayed:
 		clear_after = actor.seconds+0.32
@@ -106,12 +133,35 @@ func _process(delta):
 	bar.rect_size.x = (180.0 if db.language()==0 else 244.0)*clamp(1.0-actor.ready_in/actor.COOLDOWN, 0, 1)
 	var surge = drive.surge
 	var powered = surge.active()
+	finish_tag.visible = powered
+	finish_hint.text = ""
+	if powered:
+		var encore = drive.encore
+		var gold = encore.in_window()
+		var key = db.hint("R","RS")
+		var color = ui.GOLD if gold else surge.tint
+		var title = db.forms[surge.lane].finisher[db.language()]
+		finish_key.text = key+"  "+(db.say("闭环放电","Short circuit") if encore.looped else title)
+		finish_key.add_color_override("font_color",color)
+		finish_scale.text = db.say("完美","GO!") if gold else ("×%.1f" % encore.multiplier())
+		finish_scale.add_color_override("font_color",ui.GOLD if gold else ui.PAPER)
+		finish_time.color = color
+		finish_time.rect_size.x = max(1.0,251.0*(surge.until-actor.seconds)/surge.DURATION)
+		finish_gold.rect_size.x = min(finish_time.rect_size.x,251*encore.WINDOW/surge.DURATION)
+		if gold:
+			finish_hint.text = key+db.say("  完美压轴   +1 金芯   +1 冲刺","  Perfect finish   +1 core   +1 dash")
+		elif encore.looped:
+			finish_hint.text = key+db.say("  电网已闭合，圈内伤害 +50%","  Circuit closed, +50% damage across the loop")
+		elif surge.lane=="arc" and not actor.totals.events.has("circuit"):
+			finish_hint.text = key+db.say("  沿路放电，绕回闪电标记可电击整圈","  Shock your trail. Circle back to the bolt to catch foes inside")
+		elif RunData.current_wave<=2 and actor.totals.events.get("finish",0)==0:
+			finish_hint.text = key+db.say("  提前压轴伤害高，等金圈亮起返还金芯和冲刺","  Finish early for power or wait for gold to refuel")
 	surge_label.add_color_override("font_color",surge.tint if powered else ui.GOLD)
 	var tag = db.say("超频 ","Burst ") + surge.title
 	surge_label.text = tag + ("  %.1fs" % (surge.until-actor.seconds) if powered else "  " + str(surge.charge) + "/3")
 	sub.rect_position.x = 252 if db.language()==0 else 309
-	indicator.text = actor.feedback if actor.feedback_until > actor.seconds else ""
-	if actor.seconds<6 and RunData.current_wave<=2 and not powered and indicator.text=="":
+	indicator.text = actor.feedback if actor.feedback_until > actor.seconds and finish_hint.text.empty() else ""
+	if actor.seconds<6 and RunData.current_wave<=2 and not actor.totals.events.has("surge") and indicator.text=="":
 		indicator.text = db.say("捡金芯或冲穿敌人，集满 3 颗超频", "Grab 3 cores or dash through foes to power up")
 	link_label.text = ""
 	if actor.link_until > actor.seconds:

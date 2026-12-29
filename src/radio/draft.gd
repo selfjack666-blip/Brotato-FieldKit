@@ -269,7 +269,13 @@ func _select(i):
 	selected = i
 	if is_instance_valid(pick_hint):
 		var form = db.forms[db.entries[offers[i]].lane]
-		pick_hint.text = db.say("超频 · ","Overdrive · ") + form.name[lang] + "   " + form.detail[lang] + "\n" + preview(offers[i])
+		var moves = form.detail[lang] + "    /    " + form.finish_tip[lang]
+		var follow = preview(offers[i])
+		var size = 25
+		while size>18 and max(ui.font(size).get_string_size(moves).x, ui.font(size).get_string_size(follow).x)>pick_hint.rect_size.x-8:
+			size -= 1
+		pick_hint.add_font_override("font",ui.font(size))
+		pick_hint.text = moves + "\n" + follow
 		pick_hint.add_color_override("font_color",db.hues[db.entries[offers[i]].lane])
 	for j in cards.size():
 		var accent = db.hues[db.entries[offers[j]].lane]
@@ -375,7 +381,7 @@ func redraw():
 
 
 func draw_pick():
-	var heading = db.say("强化本局有效，最新一张决定超频形态", "Keep each module. The latest sets your Overdrive")
+	var heading = db.say("最新一张强化决定超频形态和压轴技", "Your latest pick sets Overdrive and its finisher")
 	ui.text(screen, heading, 189, 216, 1020, 63, 34)
 	var swap = ui.button(screen, db.hint("R","X")+db.say("    免费刷新   ", "   Reroll   ") + ("0 / 1" if shuffled else "1 / 1"),
 		1395, 218, 332, 60, ui.GOLD)
@@ -405,7 +411,8 @@ func draw_card(i, x):
 	ui.text(card, label + "  " + str(min(2, here + 1)) + " / 2", 227, 22, 239, 54, 24, c, 2)
 	ui.pic(card, db.objects[key].icon, 185, 68, 130)
 	ui.text(card, row.name[lang], 12, 191, 476, 57, 38 if lang == 0 else 34, ui.PAPER, 1)
-	ui.text(card, db.say("超频 · ", "Overdrive · ")+db.forms[lane].name[lang], 12, 242, 476, 42, 23, c, 1)
+	var form = db.forms[lane]
+	ui.text(card, form.name[lang]+"   ›   "+form.finisher[lang], 12, 242, 476, 42, 23, c, 1)
 	ui.rect(card, 55, 286, 390, 2, Color("#54504d"))
 	ui.text(card, row.detail[lang], 37, 296, 426, 93, 25, ui.PAPER, 1, true)
 	var labels = row.labels[lang]
@@ -477,8 +484,10 @@ func draw_guide():
 		ui.text(tile, item.detail[lang], 144, 47, 834, 40, 23, ui.PAPER)
 		ui.text(tile, PoolStringArray(item.labels[lang]).join("    "), 144, 83, 834, 40, 22, ui.MUTE)
 		number += 1
-	var hint = db.say("同系两张获得被动，主系两张强化原有被动。战斗中 Q 施放，H 切换自动。", "Pairs unlock passives. Home pairs improve yours. Q to use, H for auto.")
-	ui.text(screen, hint, 188, 910, 1470, 77, 26, ui.MUTE)
+	var form = db.forms[lane]
+	var hint = db.say("战斗中按 ","In combat, press ")+db.hint("R","RS")+db.say(" 压轴，越早伤害越高。最后 1.2 秒按下可返还 1 金芯和 1 格冲刺。"," to finish. Early hits harder. Last 1.2s refunds 1 core and 1 dash.")
+	ui.text(screen, form.name[lang]+"   ›   "+form.finisher[lang]+"      "+form.finish_tip[lang],188,908,1360,43,26,c)
+	ui.text(screen, hint, 188, 948, 1400, 44, 23, ui.MUTE)
 	ui.text(screen, db.say("1 – 6 切换", "1 – 6"), 1480, 911, 241, 76, 26, ui.MINT, 2)
 
 
@@ -519,7 +528,10 @@ func draw_report():
 	var sums = report.stats
 	var wave_text = db.say("第 %d 波    /    荒野电台战报", "Wave %d    /    Radio report") % report.wave
 	ui.text(screen,wave_text,185,210,951,65,33)
-	ui.text(screen,db.say("仅记录电台技能与道具直接产生的效果","Direct radio effects only"),1012,214,719,55,24,ui.MUTE,2)
+	var record = db.say("仅记录电台技能与道具直接产生的效果","Direct radio effects only")
+	if sums.events.has("surge"):
+		record = db.say("超频 %d 次      压轴 %d 次      完美 %d 次","Bursts  %d      Finishers  %d      Perfect  %d") % [sums.events.surge,sums.events.get("finish",0),sums.events.get("perfect",0)]
+	ui.text(screen,record,1012,214,719,55,25,ui.GOLD if sums.events.has("perfect") else ui.MUTE,2)
 	var labels = [db.say("直接伤害","Direct damage"), db.say("实际回血","Healing"), db.say("额外材料","Materials"), db.say("主动施放","Casts")]
 	var values = [sums.damage, sums.healing, sums.materials, sums.skills]
 	var colors = [db.hues.arc, db.hues.bloom, ui.GOLD, db.hues.mark]
@@ -559,8 +571,7 @@ func draw_report():
 			ui.pic(entry,db.objects[split[1]].icon,72,6,62)
 			ui.text(entry,db.links[key][lang],150,10,412,55,26)
 			ui.text(entry,str(sums.events.get(key,0)),548,8,172,59,32,ui.GOLD,2)
-	var foot = db.say("冲刺 %d    反击 %d    拦弹 %d    超频 %d    回溯 %d        B 返回     Esc 关闭     不计武器普攻", "Dash %d    Counter %d    Deflect %d    Burst %d    Rewind %d       B Back    Esc Close    Weapon attacks excluded")
-	foot = foot % [sums.events.get("dash",0),sums.events.get("counter",0),sums.events.get("deflect",0),sums.events.get("surge",0),sums.events.get("rewind",0)]
-	if db.pad:
-		foot = foot.replace("B ","LB ").replace("Esc ","B ")
-	ui.text(screen,foot,186,932,1545,55,25,ui.MUTE)
+	var foot = db.say("冲刺 %d    反击 %d    拦弹 %d    回溯 %d    ·    不计武器普攻", "Dash %d    Counter %d    Deflect %d    Rewind %d    ·    Direct radio effects only")
+	foot = foot % [sums.events.get("dash",0),sums.events.get("counter",0),sums.events.get("deflect",0)+sums.events.get("return_shot",0),sums.events.get("rewind",0)]
+	ui.text(screen,foot,186,932,1160,55,24,ui.MUTE)
+	ui.text(screen,db.hint("B","LB")+db.say(" 返回     "," Back     ")+db.hint("Esc","B")+db.say(" 关闭"," Close"),1360,932,362,55,24,ui.MINT,2)

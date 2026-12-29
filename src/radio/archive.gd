@@ -23,6 +23,7 @@ var drive_script
 var weapon_script
 var fx_script
 var surge_script
+var encore_script
 var forms = {}
 var sounds = {}
 var telemetry_script
@@ -53,7 +54,7 @@ func install(folder):
 		_register(row)
 	ModLoaderLog.info("Radio catalog ready: " + str(objects.size()), ID)
 	load(home.plus_file("drive/armory.gd")).new().install(self)
-	for cue in ["dash","recall","chip","counter","burst"]:
+	for cue in ["dash","recall","chip","counter","burst","window","finish"]:
 		var audio = File.new()
 		if audio.open(home.plus_file("audio/"+cue+".pcm"), File.READ)!=OK:
 			continue
@@ -70,6 +71,7 @@ func install(folder):
 	weapon_script = load(home.plus_file("drive/weapons.gd"))
 	fx_script = load(home.plus_file("drive/spectacle.gd"))
 	surge_script = load(home.plus_file("drive/surge.gd"))
+	encore_script = load(home.plus_file("drive/encore.gd"))
 	telemetry_script = load(home.plus_file("radio/telemetry.gd"))
 
 

@@ -14,11 +14,13 @@ if not (PROJECT / "project.godot").is_file():
 EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
 DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "v2seed", "v2resume", "v3seed", "v3resume",
          "drive_shop", "overclock", "pad", "red", "restore_probe", "drive_tour")
-AUTOMATED = DRIVE + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
+ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume")
+AUTOMATED = DRIVE + ENCORE + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
              "listener", "listen_again")
 V1 = LOCAL / "fieldkit"
+HARNESS = "lab/fieldkit31"  # keep 3.0 checkpoint runs on their staged scripts
 
 
 def sync_file(source, target):
@@ -34,12 +36,15 @@ def stage(project):
         raise RuntimeError("Expected the isolated BrotatoBallastLab editor project")
     if not EDITOR.is_file():
         raise FileNotFoundError(EDITOR)
-    (project / "lab").mkdir(exist_ok=True)
+    (project / HARNESS).mkdir(exist_ok=True, parents=True)
     package = build()
-    for name in ("fieldkit.gd", "fieldkit.tscn", "radio.gd", "radio.tscn", "briefing.gd", "drive.gd", "drive.tscn"):
+    for name in ("fieldkit.gd", "fieldkit.tscn", "radio.gd", "radio.tscn", "briefing.gd",
+                 "drive.gd", "drive.tscn", "encore.gd", "encore.tscn"):
         path = ROOT / "tests" / name
-        if path.exists():
-            sync_file(path, project / "lab" / name)
+        data = path.read_bytes().replace(b"res://lab/", ("res://"+HARNESS+"/").encode())
+        dst = project / HARNESS / name
+        if not dst.is_file() or dst.read_bytes() != data:
+            dst.write_bytes(data)
     return package
 
 
@@ -50,12 +55,15 @@ def run(mode, project, package):
              "handoff":"mix_save", "repeat":"mix_save",
              "listener":"listener_save", "listen_again":"listener_save",
              "v2seed":"v2_save", "v2resume":"v2_save", "v3seed":"v3_save", "v3resume":"v3_save",
+             "v30seed":"v30_save", "v30resume":"v30_save",
              "kennel":"pet_save", "pets_again":"pet_save"}.get(mode, mode)
     profile = V1 / group
     if mode == "v1seed":
         package = ROOT / "dist/SpudLab-FieldKit-1.0.0.zip"
     elif mode == "v2seed":
         package = ROOT / "dist/SpudLab-FieldKit-2.0.0.zip"
+    elif mode == "v30seed":
+        package = ROOT / "dist/SpudLab-FieldKit-3.0.0.zip"
     vanilla = mode == "control"
     mods = profile / "mods" / ("empty" if vanilla else package.stem)
     mods.mkdir(exist_ok=True, parents=True)
@@ -79,8 +87,10 @@ def run(mode, project, package):
         if automated:
             args += ["--no-window"]
         if mode != "play":
-            scene = "fieldkit" if mode in ("buy", "resume", "check_demo", "demo") else "drive" if mode in DRIVE else "radio"
-            args += [f"res://lab/{scene}.tscn"]
+            scene = "fieldkit" if mode in ("buy", "resume", "check_demo", "demo") else "radio"
+            if mode in ENCORE or mode in DRIVE:
+                scene = "encore" if mode in ENCORE else "drive"
+            args += [f"res://{HARNESS}/{scene}.tscn"]
     log = LOCAL / "fieldkit" / "logs" / f"{mode}.log"
     log.parent.mkdir(exist_ok=True)
     with log.open("wb") as stream:

@@ -77,6 +77,7 @@ func collect(source):
 	beat = 0
 	next_drop = until+0.3
 	gems.clear()
+	drive.encore.begin(here)
 	drive.recharge(drive.RECHARGE)
 	if lane=="guard":
 		drive.protect(1.5)
@@ -185,17 +186,30 @@ func _draw():
 	var now = actor.seconds
 	if now<flash:
 		var t = clamp(flash-now,0.0,1.0)
-		var origin = actor.pilot.global_position+Vector2(-callout_font.get_string_size(flash_text).x*0.5,-154+t*35)
+		var lift = 46 if active() and lane=="rig" else 14
+		var origin = actor.pilot.global_position+Vector2(-callout_font.get_string_size(flash_text).x*0.5,-154+t*35-lift)
 		draw_string(callout_font,origin,flash_text,Color(tint if active() else CORE,min(1.0,t*3.0)))
 	if active():
 		var center = actor.pilot.global_position+Vector2.UP*22
 		var size = 105 if lane=="rig" else 67
+		var gold = drive.encore.in_window()
+		var glow = CORE if gold else tint
+		var sweep = TAU*clamp((until-now)/DURATION,0.0,1.0)
+		var start = -PI/2.0
+		var ring = size+16
+		draw_arc(center,ring,start,start+TAU,64,Color(INK,0.72),7.0,true)
+		draw_arc(center,ring,start,start+sweep,64,glow,5.0,true)
+		draw_arc(center,ring,start,start+min(sweep,TAU*drive.encore.WINDOW/DURATION),24,CORE,5.0,true)
+		if gold:
+			draw_arc(center,ring+6,start,start+TAU,64,Color(CORE,0.86),2.5,true)
+			var key = actor.db.hint("R","RS")
+			draw_string(callout_font,center+Vector2(-callout_font.get_string_size(key).x/2.0,ring+30),key,CORE)
 		for i in (2 if lane=="rig" else 3):
 			var angle = now*3.5+TAU*i/(2 if lane=="rig" else 3)
 			var pos = center + Vector2.RIGHT.rotated(angle)*size
-			draw_arc(center,size,angle-0.79,angle,12,Color(tint,0.67),4,true)
+			draw_arc(center,size,angle-0.79,angle,12,Color(glow,0.67),4,true)
 			draw_circle(pos,14 if lane=="rig" else 9,INK)
-			draw_circle(pos,10 if lane=="rig" else 6,tint)
+			draw_circle(pos,10 if lane=="rig" else 6,glow)
 			draw_circle(pos,4,HOT)
 	for gem in gems:
 		var pos = gem.p+Vector2.UP*(8+4*sin(now*6))

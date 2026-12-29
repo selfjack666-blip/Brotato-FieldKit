@@ -467,6 +467,7 @@ func test_v3resume():
 	var a = get_tree().current_scene.get_node("FieldKitPilot0")
 	check(a.drive.arsenal.guns.size()==6 and a.drive.rewind_period==6.0 and a.spawner.pets.size()==1,"restored equipment bound to live actors")
 	check(a.skill=="arc" and a.form=="guard" and a.drive.surge.lane=="guard" and a.abilities.mark,"separate hero, latest form and paired passives")
+	check(a.drive.encore!=null and not a.drive.encore.finish() and a.totals.events.get("finish",0)==0,"no phantom finisher on a restored loadout")
 	snapshot("v3_restored")
 	finish()
 
@@ -480,7 +481,7 @@ func test_overclock():
 	var d=a.drive
 	var s=d.surge
 	check(s.prime and s.charge==2 and not s.active(),"first wave has two free initial cores")
-	check(db.sounds.size()==5 and AudioServer.get_bus_index("Sound")>=0 and d.impact_sound.bus=="Sound","five cues route through game sound volume")
+	check(db.sounds.size()==7 and AudioServer.get_bus_index("Sound")>=0 and d.impact_sound.bus=="Sound","seven cues route through game sound volume")
 	for i in 4:
 		var foe=spawn_near(a,370,i*PI/2,90000)
 		foe._can_move=false

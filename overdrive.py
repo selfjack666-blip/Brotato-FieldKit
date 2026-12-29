@@ -155,6 +155,17 @@ FORMS = {
 }
 
 
+# Card, shop guide, HUD and offline planner all read the same six finishers.
+FINISHERS = {
+    "arc": (["雷网回放", "Live Wire"], ["沿路放电 3 次，绕回起点可电击整圈", "Shock your trail 3 times or close a loop"]),
+    "rig": (["交叉火力", "Crossfire"], ["在身边架起三座连射炮台", "Deploy 3 sentries around you"]),
+    "bloom": (["回春花园", "Sanctuary"], ["开花震地 4 次，圈内回血", "4 pulses hurt foes and heal you inside"]),
+    "guard": (["弹幕奉还", "Reprisal"], ["免伤震地，反弹至多 6 发敌弹", "Guard, slam and return up to 6 shots"]),
+    "mark": (["头号通缉", "Most Wanted"], ["三连狙血量最高的敌人，狙杀赚 5 材料", "Triple-tap the healthiest foe, +5 on kill"]),
+    "fuse": (["聚星爆", "Implosion"], ["六枚炸弹从外向内引爆", "Collapse a ring of 6 bombs"]),
+}
+
+
 AWAKEN = {
     "rail": ["冲刺留下 2 秒电轨", "Dash leaves a live rail for 2s"],
     "hive": ["冲刺起点和落点都架炮", "Dash deploys a sentry at both ends"],
@@ -172,4 +183,6 @@ def tuning():
     for arm_data in ARMS:
         assert all(len(row) == 4 for row in [arm_data["damage"], arm_data["cooldown"], *arm_data["scales"].values()])
     arms = [dict(row, awaken=AWAKEN[row["key"]]) for row in ARMS]
-    return {"forms": FORMS, "pets": PETS, "rules": RULES, "arms": arms, "prices": [21, 40, 76, 144]}
+    assert set(FINISHERS) == set(FORMS) == set(LANES)
+    forms = {k: dict(v, finisher=FINISHERS[k][0], finish_tip=FINISHERS[k][1]) for k, v in FORMS.items()}
+    return {"forms": forms, "pets": PETS, "rules": RULES, "arms": arms, "prices": [21, 40, 76, 144]}

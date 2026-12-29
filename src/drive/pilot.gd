@@ -11,6 +11,7 @@ var actor
 var player
 var arsenal
 var surge
+var encore
 var motion_sound
 var impact_sound
 var solo = false
@@ -53,6 +54,9 @@ func configure(unit):
 		surge = actor.db.surge_script.new()
 		surge.configure(actor,self)
 		add_child(surge)
+		encore = actor.db.encore_script.new()
+		encore.configure(actor,self)
+		actor.bursts.add_child(encore)
 
 
 func _channel():
@@ -66,10 +70,10 @@ func cue(key):
 	if not solo or not actor.db.sounds.has(key) or AudioServer.get_bus_index("Sound")<0:
 		return
 	var voice = motion_sound if key=="dash" or key=="recall" else impact_sound
-	if voice.playing and voice.stream==actor.db.sounds.burst:
+	if voice.playing and voice.stream in [actor.db.sounds.burst,actor.db.sounds.finish] and key!="finish":
 		return
 	voice.stream = actor.db.sounds[key]
-	voice.volume_db = {"dash":-14,"recall":-11,"chip":-15,"counter":-11,"burst":-8}[key]
+	voice.volume_db = {"dash":-14,"recall":-11,"chip":-15,"counter":-11,"burst":-8,"window":-13,"finish":-9}[key]
 	voice.play()
 
 
@@ -247,6 +251,7 @@ func step(delta):
 		if not afterglow.empty() and afterglow[0].end <= now:
 			afterglow.clear()
 		surge.step(delta)
+		encore.step()
 		update()
 	arsenal.step()
 

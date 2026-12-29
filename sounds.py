@@ -4,7 +4,7 @@ from random import Random
 from struct import pack
 
 RATE = 22050
-LENGTHS = dict(dash=.16, recall=.34, chip=.112, counter=.215, burst=.47)
+LENGTHS = dict(dash=.16, recall=.34, chip=.112, counter=.215, burst=.47, window=.15, finish=.42)
 
 
 def samples(name):
@@ -30,6 +30,16 @@ def samples(name):
             value = (snap+whirr*.25)*exp(-38*t) + .74*noise*exp(-163*t)
         elif name == "counter":
             value = .72*thud*exp(-25*t) + (snap+noise)*exp(-44*t)+air*sin(pi*x)*.61
+        elif name == "window":
+            # Short metallic double click, audible in a crowd without a long tail.
+            value = (snap + .33*noise)*(exp(-75*t) + .72*exp(-90*abs(t-.06)))
+        elif name == "finish":
+            # A quick draw-in followed by a descending kick and a spray of grit.
+            value = air*exp(-30*abs(t-.045))
+            u = max(0, t-.051)
+            if u:
+                value += sin(2*pi*(68*u+3.6*(1-exp(-56*u))))*exp(-11*u)
+                value += (.63*noise+.48*snap)*exp(-42*u)+air*exp(-8*u)
         else:
             value = 1.17*thud*exp(-10*t) + (air+snap*.24)*exp(-6*t)
             value += (.37*whirr+noise)*exp(-35*abs(t-.059))*.47

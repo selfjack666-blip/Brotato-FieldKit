@@ -15,7 +15,7 @@ QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
          "repeat", "field", "arena", "showcase", "visual", "edges", "control", "loaded",
          "listener", "listen_again", "forge", "odds", "drive_shop", "flight", "arsenal",
          "red", "overclock", "pad", "pets", "kennel", "pets_again", "v2seed", "v2resume",
-         "v3seed", "v3resume")
+         "v3seed", "v3resume", "v30seed", "v30resume", "encore", "finishers", "circuit")
 CAMPAIGNS = ("tour", "drive_tour", "stress")
 
 
@@ -25,7 +25,7 @@ def validate_build(package):
         prefix = "mods-unpacked/SpudLab-FieldKit/"
         assert all(n.startswith(prefix) and ".." not in n for n in names)
         assert len(set(names)) == len(names)
-        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=89, tres=5, gd=14, json=3, pcm=5, tscn=6)
+        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=89, tres=5, gd=15, json=3, pcm=7, tscn=6)
         assert not any(p in n for n in names for p in ("tests/", "lab/", "user://", ".import/"))
         data = json.loads(archive.read(prefix+"catalog.json"))
         assert len(data["links"]) == 15 and len(data["entries"]) == 42
@@ -33,6 +33,9 @@ def validate_build(package):
         assert package.stem == "SpudLab-FieldKit-" + manifest["version_number"]
         tuning = json.loads(archive.read(prefix+"tuning.json"))
         assert set(tuning["forms"]) == set(data["lanes"])
+        for form in tuning["forms"].values():
+            for key in ("finisher", "finish_tip"):
+                assert len(form[key]) == 2 and all(form[key])
         assert len(tuning["rules"]) == 12 and len(tuning["arms"]) == len(tuning["pets"]) == 6
         for row in tuning["arms"]:
             assert len(row["damage"]) == 4 and all(row["awaken"])
@@ -41,7 +44,7 @@ def validate_build(package):
             scene = archive.read(prefix+"drive/"+key+".tscn").decode()
             assert "res://entities/units/pet/pet.tscn" in scene
             assert f'species = "{key}"' in scene
-        for cue in ("dash", "counter", "recall", "burst", "chip"):
+        for cue in ("dash", "counter", "recall", "burst", "chip", "window", "finish"):
             clip = archive.read(prefix+"audio/"+cue+".pcm")
             assert 3000 <= len(clip) < 22050 and len(clip) % 2 == 0 and any(clip)
         assert not any(b"FIELDKIT_CASE" in archive.read(n) for n in names if n.endswith(".gd"))

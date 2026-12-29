@@ -59,7 +59,7 @@ func draw_menu():
 		draw_pairs()
 		return
 	ui.text(root,"荒野电台",335,105,350,76,53)
-	ui.text(root,"超频    /    OVERDRIVE    3.0",702,112,420,68,25,ui.MINT)
+	ui.text(root,"超频    /    OVERDRIVE    3.1",702,112,420,68,25,ui.MINT)
 	mode_button = button_label(root,"T    合频试验",1137,108,261,70,ui.GOLD)
 	mode_button.connect("pressed", self, "toggle_lab")
 	if not demo_mode or not ProgressData.saved_run_state.has_run_state:
@@ -90,6 +90,8 @@ func draw_menu():
 	row = db.entries[hero_key]
 	var desc = ui.box(root,184,511,900,313,ui.INK,ui.LIFT,2,21)
 	ui.text(desc,"天赋",32,19,156,46,25,c)
+	var form = db.forms[hero_key]
+	ui.text(desc,"R  "+form.finisher[lang]+"    "+form.finish_tip[lang],145,19,718,46,23,c,2)
 	ui.text(desc,row.skill[lang],32,63,847,55,28)
 	ui.rect(desc,32,130,833,2,ui.LIFT)
 	ui.text(desc,"Q   "+row.active[lang]+"     /     冷却 14 秒",32,142,848,43,25,ui.GOLD)
@@ -110,8 +112,9 @@ func draw_menu():
 	if db.arm_ids.has(chosen.weapon_id):
 		note = db.arms[db.arm_ids[chosen.weapon_id]].detail[lang]
 	ui.text(slot,note,20,234,589,73,21,ui.MUTE,1,true)
-	ui.text(root,"1–6 选人    A、D 换武器    空格 冲刺    E 回溯",191,846,685,60,25,ui.PAPER)
-	ui.text(root,"快速试玩从首个商店起步，赠送 300 材料，V 选强化。",191,901,702,56,24,ui.MUTE)
+	ui.text(root,"1–6 选人    A、D 换武器    空格 冲刺    E 回溯",191,831,643,54,24,ui.PAPER)
+	ui.text(root,"首波冲穿敌人，等金圈亮起按 R 完美压轴。",191,877,643,51,24,ui.GOLD)
+	ui.text(root,"快速试玩从商店起步，额外 300 材料，V 选强化。",191,923,643,48,23,ui.MUTE)
 	fresh = button_label(root,"从第 1 波开始",845,865,365,83,ui.MINT)
 	fresh.connect("pressed",self,"depart",[false])
 	trial = button_label(root,"Enter    快速试玩",1231,865,505,83,c,true)

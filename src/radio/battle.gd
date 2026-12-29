@@ -6,6 +6,9 @@ const INK = Color("#171325")
 const LIGHT = Color("#fffce6")
 const COOLDOWN = 14.0
 const MAX_FX = 70
+const MAX_SHELLS = 32
+# Godot 3 uses button 9 for clicking the right stick (not the trigger).
+const RIGHT_STICK_CLICK = 9
 var db
 var world
 var pilot
@@ -335,7 +338,7 @@ func _reap(i):
 
 
 func _drop(center, duration, multiplier, source, split = false):
-	if shells.size() >= 32:
+	if shells.size() >= MAX_SHELLS:
 		return
 	var scale = clamp(1.0 + Utils.get_stat(Keys.explosion_size_hash, slot)/100.0, 0.4, 3.0)
 	var radius = (214.0 if _master("fuse") else 164.0)*scale
@@ -343,7 +346,7 @@ func _drop(center, duration, multiplier, source, split = false):
 	_count(source)
 
 
-func _detonate(i):
+func _detonate(i, reserved_slots = 0):
 	var bomb = shells[i]
 	shells.remove(i)
 	_burst(bomb.pos, bomb.r, "fuse", bomb.power)
@@ -351,6 +354,8 @@ func _detonate(i):
 	if bomb.split:
 		# Child bombs never inherit the splitter, even on a forced detonation.
 		for j in 3:
+			if shells.size() >= MAX_SHELLS - reserved_slots:
+				break
 			var point = bomb.pos+Vector2.RIGHT.rotated(seconds+j*TAU/3.0)*bomb.r*0.82
 			_drop(point,0.29+0.07*j,bomb.power*0.46,"nova_split")
 	if "arc_fuse" in pairs and totals.events.detonation % 2 == 0:
@@ -397,11 +402,15 @@ func _input(event):
 			JOY_L: key = KEY_E
 			JOY_XBOX_X: key = KEY_Q
 			JOY_XBOX_Y: key = KEY_H
+			RIGHT_STICK_CLICK: key = KEY_R
 	match key:
 		KEY_SPACE:
 			drive.dash()
 		KEY_E:
 			drive.rewind()
+		KEY_R:
+			if not drive.encore.finish():
+				return
 		KEY_Q:
 			use_skill()
 		KEY_H:
