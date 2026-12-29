@@ -24,6 +24,8 @@ var partner = 1
 var preset_idx = 0
 var pair_keys = []
 var link_id = ""
+var pad_sheet
+var prompt_version=-1
 const COMBOS = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]]
 var presets = {
 	"arc":["flywheel","axle","volt","cell"],
@@ -59,6 +61,9 @@ func configure(archive, interactive):
 
 
 func _ready():
+	db.controls.reset_nav()
+	if not db.pad:
+		db._start_pad()
 	root = ui.put(self,Control.new(),0,0,1920,1080)
 	draw_menu()
 	print("RADIO PANEL READY")
@@ -69,6 +74,10 @@ func button_label(parent, label, x, y, w, h, c, selected = false):
 
 
 func draw_menu():
+	prompt_version=db.prompts
+	if pad_sheet!=null:
+		pad_sheet.draw()
+		return
 	ui.clear(root)
 	buttons.clear()
 	ui.rect(root,0,0,1920,1080,Color("#090d18"))
@@ -77,8 +86,9 @@ func draw_menu():
 		draw_pairs()
 		return
 	ui.text(root,"荒野电台",335,105,350,76,53)
-	ui.text(root,"失控进化    /    WILD    3.2",702,112,420,68,25,ui.MINT)
-	mode_button = button_label(root,"T    合频试验",1137,108,261,70,ui.GOLD)
+	ui.text(root,"失控进化    3.2",620,112,239,68,25,ui.MINT)
+	button_label(root,db.hint("F1","View")+"  手柄设置",864,108,257,70,ui.MUTE).connect("pressed",self,"pad_open")
+	mode_button = button_label(root,db.hint("T","LT")+"    合频试验",1137,108,261,70,ui.GOLD)
 	mode_button.connect("pressed", self, "toggle_lab")
 	if not demo_mode or not ProgressData.saved_run_state.has_run_state:
 		ui.text(root,"单人试玩  ·  独立存档",1416,110,308,68,24,ui.MUTE,2)
@@ -109,10 +119,10 @@ func draw_menu():
 	var desc = ui.box(root,184,511,900,313,ui.INK,ui.LIFT,2,21)
 	ui.text(desc,"天赋",32,19,156,46,25,c)
 	var form = db.forms[hero_key]
-	ui.text(desc,"R  "+form.finisher[lang]+"    "+form.finish_tip[lang],145,19,718,46,23,c,2)
+	ui.text(desc,db.bind_hint("finish","R")+"  "+form.finisher[lang]+"    "+form.finish_tip[lang],145,19,718,46,23,c,2)
 	ui.text(desc,row.skill[lang],32,63,847,55,28)
 	ui.rect(desc,32,130,833,2,ui.LIFT)
-	ui.text(desc,"Q   "+row.active[lang]+"     /     冷却 14 秒",32,142,848,43,25,ui.GOLD)
+	ui.text(desc,db.bind_hint("cast","Q")+"   "+row.active[lang]+"     /     冷却 14 秒",32,142,848,43,25,ui.GOLD)
 	ui.text(desc,row.command[lang],32,184,844,50,28)
 	ui.text(desc, PoolStringArray(row.labels[lang]).join("    "),32,249,844,44,25,ui.MUTE)
 	var slot = ui.box(root,1106,511,629,313,ui.INK,ui.LIFT,2,21)
@@ -122,31 +132,34 @@ func draw_menu():
 	chosen = list[posmod(weapon_idx+6,list.size())]
 	ui.pic(slot,chosen.get_icon(),250,69,122)
 	ui.text(slot,chosen.get_name_text(),86,185,462,56,32,ui.PAPER,1)
-	var prev = button_label(slot,"A    <",35,109,121,64,ui.MUTE)
+	var prev = button_label(slot,db.hint("A","LB")+"   <",35,109,121,64,ui.MUTE)
 	prev.connect("pressed",self,"weapon",[-1])
-	var next = button_label(slot,">    D",473,109,121,64,ui.MUTE)
+	var next = button_label(slot,">   "+db.hint("D","RB"),473,109,121,64,ui.MUTE)
 	next.connect("pressed",self,"weapon",[1])
-	var note = "Q  主动技     H  自动     V  商店强化"
+	var note = db.bind_hint("cast","Q")+"  主动技     "+db.bind_hint("auto","H")+"  自动     "+db.hint("V","View")+"  商店强化"
 	if db.arm_ids.has(chosen.weapon_id):
 		note = db.arms[db.arm_ids[chosen.weapon_id]].detail[lang]
 	ui.text(slot,note,20,234,589,73,21,ui.MUTE,1,true)
-	ui.text(root,"1–6 选人    A、D 换武器    空格 冲刺    E 回溯",191,838,643,37,23,ui.PAPER)
+	var nav="1–6 选人    A、D 换武器    空格 冲刺    E 回溯"
+	if db.pad:
+		nav="左摇杆 / 十字键 选人    "+db.controls.binding("dash")+" 冲刺    "+db.controls.binding("rewind")+" 回溯"
+	ui.text(root,nav,191,838,643,37,23,ui.PAPER)
 	pet_key = db.pets[hero_idx]
-	ui.text(root,"冲穿敌人，等金圈亮起按 R 触发宠物合击。",191,879,643,37,23,ui.GOLD)
-	fresh = button_label(root,"从第 1 波开始",831,843,260,70,ui.MINT)
+	ui.text(root,"冲穿敌人，等金圈亮起按 "+db.bind_hint("finish","R",true)+" 触发宠物合击。",191,879,643,37,23,ui.GOLD)
+	fresh = button_label(root,db.hint("","A")+"  从第 1 波开始",831,843,260,70,ui.MINT)
 	fresh.connect("pressed",self,"depart",[false])
-	buddy = button_label(root,"F    带"+db.entries[pet_key].name[lang],1108,843,300,70,c,true)
+	buddy = button_label(root,db.hint("F","X")+"    带"+db.entries[pet_key].name[lang],1108,843,300,70,c,true)
 	buddy.connect("pressed",self,"depart",[false,true])
-	trial = button_label(root,"Enter    商店 +300",1425,843,311,70,ui.GOLD)
+	trial = button_label(root,db.hint("Enter","RT")+"    商店 +300",1425,843,311,70,ui.GOLD)
 	trial.connect("pressed",self,"depart",[true])
-	sandbox_button = button_label(root,"G    试配装    "+BUILD_NAMES[hero_idx],184,929,322,65,c,true)
+	sandbox_button = button_label(root,db.hint("G","Y")+"    试配装    "+BUILD_NAMES[hero_idx],184,929,322,65,c,true)
 	sandbox_button.connect("pressed",self,"depart",[false,true,true])
 	var picked=samples()
 	for i in picked.size():
 		ui.pic(root,db.objects[picked[i]].icon,540+244*i,929,65)
 		ui.text(root,db.entries[picked[i]].name[lang],611+244*i,929,174,65,24,ui.PAPER)
 	if demo_mode and ProgressData.saved_run_state.has_run_state:
-		resumed = button_label(root,"继续独立存档",1428,108,300,70,ui.GOLD)
+		resumed = button_label(root,db.hint("","Start")+"   继续存档",1428,108,300,70,ui.GOLD)
 		resumed.connect("pressed", self, "continue_demo")
 
 
@@ -163,11 +176,83 @@ func weapon(step):
 	draw_menu()
 
 
+func pad_open():
+	pad_sheet=db.pad_menu.new()
+	pad_sheet.show_menu(self,root)
+
+
+func pad_closed():
+	pad_sheet=null
+	draw_menu()
+
+
+func _process(delta):
+	if going or get_tree().paused:
+		return
+	if prompt_version!=db.prompts:
+		draw_menu()
+	if pad_sheet!=null:
+		pad_sheet.tick(delta)
+	elif db.pad:
+		step(db.controls.repeat_nav(delta))
+
+
+func step(direction):
+	if not direction:
+		return
+	if lab:
+		tune(posmod(partner+direction,6))
+	else:
+		choose(posmod(hero_idx+direction,6))
+
+
 func _input(event):
-	if going or not (event is InputEventKey) or not event.pressed or event.echo:
+	if going or get_tree().paused:
+		return
+	db.observe(event)
+	if prompt_version!=db.prompts and not event is InputEventMouseButton:
+		draw_menu()
+	var controller=event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction
+	if pad_sheet!=null:
+		pad_sheet.input(event)
+		if controller or event is InputEventKey:
+			get_tree().set_input_as_handled()
+		return
+	if controller:
+		get_tree().set_input_as_handled()
+		step(db.controls.navigate(event))
+		var joy=db.controls.button(event)
+		if joy in [8,10]:
+			pad_open()
+		elif lab:
+			if joy in [JOY_XBOX_B,6]:
+				toggle_lab()
+			elif joy in [JOY_XBOX_X,JOY_R]:
+				cycle_cards()
+			elif joy==JOY_L:
+				preset_idx=posmod(preset_idx-1,COMBOS.size())
+				draw_menu()
+			elif joy in [JOY_XBOX_A,7]:
+				depart(true)
+		else:
+			match joy:
+				JOY_L: weapon(-1)
+				JOY_R: weapon(1)
+				JOY_XBOX_A: depart(false)
+				JOY_XBOX_X: depart(false,true)
+				JOY_XBOX_Y: depart(false,true,true)
+				6: toggle_lab()
+				7: depart(true)
+				11:
+					if demo_mode:
+						continue_demo()
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var code = event.scancode
-	if code == KEY_T or (lab and code == KEY_ESCAPE):
+	if code==KEY_F1:
+		pad_open()
+	elif code == KEY_T or (lab and code == KEY_ESCAPE):
 		toggle_lab()
 	elif lab:
 		if code >= KEY_1 and code <= KEY_6:
@@ -243,6 +328,7 @@ func depart(quick,with_pet = false,with_gear = false):
 
 
 func transfer(path):
+	db.controls.reset_nav()
 	hide()
 	set_process_input(false)
 	if not demo_mode:
@@ -256,6 +342,7 @@ func toggle_lab():
 	if going:
 		return
 	lab = not lab
+	db.controls.reset_nav()
 	if lab:
 		partner = (hero_idx+1)%6
 		preset_idx = 0
@@ -297,9 +384,9 @@ func draw_pairs():
 	var detail = home.mastery[lang] if link_id.empty() else db.links[link_id][lang+2]
 	ui.text(root,"合频试验",335,105,350,76,53)
 	ui.text(root,"主系   "+home.name[lang]+"    /    "+chosen.get_name_text(),698,108,692,70,28,db.hues[hero_key])
-	mode_button = button_label(root,"Esc    返回选人",1426,108,302,70,ui.MINT)
+	mode_button = button_label(root,db.hint("Esc","B")+"    返回选人",1426,108,302,70,ui.MINT)
 	mode_button.connect("pressed",self,"toggle_lab")
-	ui.text(root,"1 – 6    选择第二个流派",185,213,820,66,32)
+	ui.text(root,db.hint("1 – 6","左摇杆 / 十字键")+"    选择第二个流派",185,213,820,66,32)
 	ui.text(root,"选择主系可以直接体验专精",962,217,773,56,25,ui.MUTE,2)
 	for i in 6:
 		var pick = db.lane_ids[i]
@@ -315,10 +402,10 @@ func draw_pairs():
 	ui.text(view,title,24,176,653,65,39,c,1)
 	ui.text(view,detail,30,245,641,86,27,ui.PAPER,1,true)
 	ui.rect(view,45,343,611,2,ui.LIFT)
-	ui.text(view,"Q   "+home.active[lang]+"      /      "+("强化自身被动" if link_id.empty() else "获得"+other.name[lang]+"被动"),14,352,673,62,24,ui.MUTE,1)
+	ui.text(view,db.bind_hint("cast","Q")+"   "+home.active[lang]+"      /      "+("强化自身被动" if link_id.empty() else "获得"+other.name[lang]+"被动"),14,352,673,62,24,ui.MUTE,1)
 	var panel = ui.box(root,910,396,825,424,ui.INK,ui.LIFT,2,24)
 	ui.text(panel,"预选两张强化",28,15,431,65,29,c)
-	var roll = button_label(panel,"F   换组合    "+str(preset_idx+1)+" / 6",503,17,295,62,ui.GOLD)
+	var roll = button_label(panel,db.hint("F","X")+"   换组合    "+str(preset_idx+1)+" / 6",503,17,295,62,ui.GOLD)
 	roll.connect("pressed",self,"cycle_cards")
 	for i in 2:
 		var chip = db.entries[pair_keys[i]]
@@ -330,5 +417,5 @@ func draw_pairs():
 		ui.text(panel,PoolStringArray(chip.labels[lang]).join("    "),159,y+(93 if not chip.detail[lang].empty() else 60),634,47,23,c)
 	ui.text(root,"仅限独立试玩    /    首个商店开始，赠送 300 材料",189,846,988,57,27)
 	ui.text(root,"提前使用第 1、4 波的选卡机会。下一次选卡在第 8 波。",189,905,1030,53,24,ui.MUTE)
-	trial = button_label(root,"Enter    试试这个组合",1210,865,525,83,c,true)
+	trial = button_label(root,db.hint("Enter","A")+"    试试这个组合",1210,865,525,83,c,true)
 	trial.connect("pressed",self,"depart",[true])

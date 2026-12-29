@@ -16,7 +16,8 @@ DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "
          "drive_shop", "overclock", "pad", "red", "restore_probe", "drive_tour")
 ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume", "tune", "tune_again", "assists")
 WILD = ("wild", "wild_shop", "wild_reload", "v31seed", "v31resume", "gadgets", "choreography", "bonds", "glass_cannon", "practice")
-AUTOMATED = DRIVE + ENCORE + WILD + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
+CONTROLLER = ("pad_menu","pad_shop","pad_load","pad_flight","pad_pair","pad_native","pad_trade")
+AUTOMATED = DRIVE + ENCORE + WILD + CONTROLLER + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
              "listener", "listen_again")
@@ -40,7 +41,8 @@ def stage(project):
     (project / HARNESS).mkdir(exist_ok=True, parents=True)
     package = build()
     for name in ("fieldkit.gd", "fieldkit.tscn", "radio.gd", "radio.tscn", "briefing.gd",
-                 "drive.gd", "drive.tscn", "encore.gd", "encore.tscn", "wild.gd", "wild.tscn"):
+                 "drive.gd", "drive.tscn", "encore.gd", "encore.tscn", "wild.gd", "wild.tscn",
+                 "controller.gd","controller.tscn"):
         path = ROOT / "tests" / name
         data = path.read_bytes().replace(b"res://lab/", ("res://"+HARNESS+"/").encode())
         dst = project / HARNESS / name
@@ -58,6 +60,7 @@ def profile_for(mode):
              "v30seed":"v30_save", "v30resume":"v30_save",
              "v31seed":"v31_save", "v31resume":"v31_save",
              "wild_shop":"wild_save", "wild_reload":"wild_save",
+             "pad_shop":"pad_save", "pad_load":"pad_save",
              "tune":"dial_save", "tune_again":"dial_save",
              "kennel":"pet_save", "pets_again":"pet_save"}.get(mode, mode)
 
@@ -103,6 +106,8 @@ def run(mode, project, package, verbose=True):
                 scene = "encore" if mode in ENCORE else "drive"
             if mode in WILD:
                 scene = "wild"
+            if mode in CONTROLLER:
+                scene = "controller"
             args += [f"res://{HARNESS}/{scene}.tscn"]
     log = V1 / "logs" / f"{mode}.log"
     log.parent.mkdir(exist_ok=True)
