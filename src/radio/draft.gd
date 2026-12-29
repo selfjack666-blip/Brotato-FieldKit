@@ -125,6 +125,13 @@ func show_page(target):
 	if not open:
 		previous_focus = shop.get_focus_owner()
 		previous_input = shop.is_processing_input()
+		# The radio consumes releases. Stop the native hold timers before
+		# moving focus or they can spend money underneath the overlay.
+		var reroll = shop._get_reroll_button(0)
+		if is_instance_valid(reroll) and reroll.has_method("cancel_loading"):
+			reroll.cancel_loading()
+		if shop.has_method("_on_ban_shortcut_released"):
+			shop._on_ban_shortcut_released(null, 0)
 		shop.set_process_input(false)
 		if is_instance_valid(previous_focus):
 			previous_focus.release_focus()
