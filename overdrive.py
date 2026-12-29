@@ -157,7 +157,7 @@ FORMS = {
 
 # Card, shop guide, HUD and offline planner all read the same six finishers.
 FINISHERS = {
-    "arc": (["雷网回放", "Live Wire"], ["沿路放电 3 次，绕回起点可电击整圈", "Shock your trail 3 times or close a loop"]),
+    "arc": (["雷网回放", "Live Wire"], ["放电 3 次，绕回起点或交叉走线可闭环", "Shock 3 times. Cross your trail or return to close a loop"]),
     "rig": (["三角炮阵", "Triad"], ["在身边架起三座连射炮台", "Deploy 3 sentries around you"]),
     "bloom": (["回春花园", "Sanctuary"], ["开花震地 4 次，圈内回血", "4 pulses hurt foes and heal you inside"]),
     "guard": (["弹幕奉还", "Reprisal"], ["免伤震地，反弹至多 6 发敌弹", "Guard, slam and return up to 6 shots"]),

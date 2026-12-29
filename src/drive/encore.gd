@@ -16,6 +16,8 @@ var actor
 var drive
 var surge
 var trail = []
+var ring = PoolVector2Array()
+var fill_ring = false
 var looped = false
 var fields = []
 var sampled_at = 0.0
@@ -33,6 +35,7 @@ func begin(here):
 	heard = false
 	looped = false
 	trail.clear()
+	ring = PoolVector2Array()
 	partner = ""
 	for key in actor.db.pets:
 		if actor.gear.has(key) and actor.db.entries[key].lane==surge.lane:
@@ -70,10 +73,11 @@ func _trace(here, force = false):
 				cheapest = loss
 				remove_at = i
 		trail.remove(remove_at)
-	if _closes(trail):
+	if _lock_loop():
+		fill_ring = Geometry.triangulate_polygon(ring).size()>0
 		looped = true
 		actor._count("circuit")
-		actor.bursts.emit("branch",trail[0],130,surge.tint,0.39)
+		actor.bursts.emit("branch",ring[0],130,surge.tint,0.39)
 		surge.flash = actor.seconds+0.75
 		surge.flash_text = actor.db.say("闭环！","Loop locked!")
 	update()
@@ -88,6 +92,35 @@ func _closes(path):
 	for i in range(2,path.size()):
 		area += (path[i-1]-path[0]).cross(path[i]-path[0])
 	return abs(area)>=2.0*MIN_AREA
+
+
+func _lock_loop():
+	# A wall or a mid-dash pickup can push the player past the bolt. A real
+	# crossing also closes the wire. Keep the lead live but outside the fill.
+	var end = trail.size()-1
+	if end<3:
+		return false
+	for i in range(end-3,-1,-1):
+		var hit = Geometry.segment_intersects_segment_2d(trail[i],trail[i+1],trail[end-1],trail[end])
+		if hit==null:
+			continue
+		var path = [hit]
+		for j in range(i+1,end):
+			if path.back().distance_squared_to(trail[j])>1.0:
+				path.append(trail[j])
+		path.append(hit)
+		if _closes(path):
+			path.pop_back()
+			ring = PoolVector2Array(path)
+			trail[end] = hit
+			actor._count("crossed_wire")
+			return true
+	if not _closes(trail):
+		return false
+	ring = PoolVector2Array(trail)
+	if trail[0].distance_squared_to(trail.back())<=1.0:
+		ring.remove(ring.size()-1)
+	return true
 
 
 func finish():
@@ -149,6 +182,7 @@ func finish():
 				surge.flash_text += "  + "+db.entries[partner].name[db.language()]
 				break
 	trail.clear()
+	ring = PoolVector2Array()
 	looped = false
 	update()
 	return true
@@ -162,12 +196,10 @@ func _field(lane, pos, pace, pulses, interval, points = []):
 	var field = {"lane":lane, "at":pos, "pace":pace, "left":pulses, "period":interval,
 		"next":actor.seconds, "end":actor.seconds+interval*(pulses-1)+0.28, "path":points, "paid":false}
 	if lane=="arc" and looped:
-		field.loop = PoolVector2Array(points)
-		if points[0].distance_squared_to(points.back())>1.0:
-			points.append(points[0])
-		else:
-			field.loop.remove(field.loop.size()-1)
-		field.fill = Geometry.triangulate_polygon(field.loop).size()>0
+		field.loop = ring
+		if ring[0].distance_squared_to(points.back())>1.0:
+			points.append(ring[0])
+		field.fill = fill_ring
 	fields.append(field)
 	_pulse(field)
 
@@ -285,6 +317,7 @@ func step():
 			_trace(actor.pilot.global_position)
 	elif not trail.empty():
 		trail.clear()
+		ring = PoolVector2Array()
 		looped = false
 		update()
 	if fields.empty():
@@ -343,8 +376,12 @@ func _draw():
 			if trail.size()>1:
 				draw_polyline(PoolVector2Array(trail),Color(arc,opacity*0.6),4.0,true)
 		else:
+			start = ring[0]
 			var path = PoolVector2Array(trail)
-			path.append(start)
+			if trail.back().distance_squared_to(start)>1.0:
+				path.append(start)
+			if fill_ring:
+				draw_colored_polygon(ring,Color(arc,opacity*0.09))
 			draw_polyline(path,Color(INK,opacity*0.8),11,true)
 			draw_polyline(path,Color(arc,opacity),6,true)
 		var bolt = PoolVector2Array([start+Vector2(5,-19),start+Vector2(-8,1),start+Vector2(7,1),start+Vector2(-5,20)])

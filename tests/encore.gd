@@ -162,6 +162,40 @@ func test_circuit():
 	for j in 150:
 		f._trace(start+Vector2(4*j,0),true)
 	check(f.trail.size()==f.TRAIL_LIMIT and f.trail[0].distance_to(p.global_position)<2 and not f.looped,"simplification retains socket and cap")
+	check(f.finish() and not f.looped,"spend the open wire before starting another burst")
+	yield(get_tree().create_timer(1.38),"timeout")
+	# Reproduce a wall-side path recorded during the opening of drive_tour.
+	# It crosses the outgoing wire far from the bolt. The approach must not
+	# become part of the polygon or gain an imaginary diagonal hit.
+	var socket=p.global_position
+	var corner=socket+Vector2(300,0)
+	prime_form(a,"arc")
+	for offset in [Vector2(660,0),Vector2(660,360),Vector2(300,360),Vector2(300,45)]:
+		f._trace(socket+offset,true)
+	check(not f.looped,"near miss far from the original bolt")
+	f._trace(socket+Vector2(300,-80),true)
+	# The near-miss sample on the final edge is collinear. Check the area,
+	# not a vertex count, to include both dense and simplified paths.
+	var area = 0.0
+	for i in range(2,f.ring.size()):
+		area += (f.ring[i-1]-corner).cross(f.ring[i]-corner)*0.5
+	print("RADIO CROSS size=",f.ring.size()," area=",area," crossed=",e.get("crossed_wire",0))
+	check(f.looped and abs(abs(area)-360.0*360.0)<1.0 and f.ring[0].distance_to(corner)<1 and e.get("crossed_wire",0)>0,"cross the wire to lock a real loop")
+	var interior=corner+Vector2(180,180)
+	var exterior=socket+Vector2(100,180)
+	check(Geometry.is_point_in_polygon(interior,f.ring) and not Geometry.is_point_in_polygon(exterior,f.ring),"exclude approach from circuit interior")
+	victim.global_position=interior
+	out.global_position=exterior
+	hp=victim.current_stats.health
+	safe=out.current_stats.health
+	check(f.finish() and victim.current_stats.health<hp and out.current_stats.health==safe,"no phantom diagonal across the lead")
+	check(f.fields.back().path.front()==socket and f.fields.back().path.back().distance_to(corner)<1 and f.fields.back().fill,"lead stays live and the ring can be drawn")
+	yield(get_tree().create_timer(0.17),"timeout")
+	snapshot("crossing")
+	prime_form(a,"arc")
+	for offset in [Vector2(400,0),Vector2(400,65),Vector2(340,65),Vector2(340,-100)]:
+		f._trace(socket+offset,true)
+	check(not f.looped and f.ring.empty(),"tiny crossings cannot earn a circuit")
 	finish()
 
 

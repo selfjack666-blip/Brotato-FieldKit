@@ -155,7 +155,7 @@ func _process(delta):
 		elif encore.looped:
 			finish_hint.text = key+db.say("  电网已闭合，圈内伤害 +50%","  Circuit closed, +50% damage across the loop")
 		elif surge.lane=="arc" and not actor.totals.events.has("circuit"):
-			finish_hint.text = key+db.say("  沿路放电，绕回闪电标记可电击整圈","  Shock your trail. Circle back to the bolt to catch foes inside")
+			finish_hint.text = key+db.say("  沿路放电，绕回闪电或交叉走线可电击整圈","  Shock your trail. Cross the wire or return to the bolt for a loop")
 		elif RunData.current_wave<=2 and actor.totals.events.get("finish",0)==0:
 			finish_hint.text = key+db.say("  提前压轴伤害高，等金圈亮起返还金芯和冲刺","  Finish early for power or wait for gold to refuel")
 	surge_label.add_color_override("font_color",surge.tint if powered else ui.GOLD)
