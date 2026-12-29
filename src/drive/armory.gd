@@ -10,6 +10,11 @@ func install(db):
 	var book = parse_json(file.get_as_text())
 	file.close()
 	db.forms = book.forms
+	# Native load restores each effect by ID. Register the read-only tip
+	# before a saved shop is deserialized, as for any other item effect.
+	var tip_script = load(db.home.plus_file("drive/wild_tip.gd"))
+	if not tip_script in ItemService.effects:
+		ItemService.effects.append(tip_script)
 	for rule in book.rules:
 		db._register(rule)
 		var item = db.objects[rule.key]

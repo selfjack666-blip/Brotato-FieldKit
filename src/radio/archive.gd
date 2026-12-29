@@ -231,7 +231,15 @@ func _register(row):
 				help[j] += "\n[color=#ffcf55]"+combo+row.assist[j]+"[/color]"
 	if not help[0].empty():
 		words[data.name + "_INFO"] = help
-		data.effects.append(_effect("", 0, data.name + "_INFO"))
+		if row.get("wild",false):
+			var preview = load(home.plus_file("drive/wild_tip.gd")).new()
+			preview.text_key = data.name + "_INFO"
+			preview.custom_args = []
+			preview._generate_hashes()
+			Utils.fieldkit_wild[preview.text_key] = row
+			data.effects.append(preview)
+		else:
+			data.effects.append(_effect("", 0, data.name + "_INFO"))
 	for stat in row.stats:
 		data.effects.append(_effect(stat, int(row.stats[stat])))
 	pool.append(data)

@@ -12,7 +12,7 @@ func set_raw(key, amount):
 
 func test_forge():
 	setup("vanilla")
-	check(db.families.size()==6 and db.rules.size()==12,"six families and twelve rules")
+	check(db.families.size()==6 and db.rules.size()==24,"six families and twenty-four rules")
 	for key in db.arms:
 		var ok = true
 		for tier in 4:
@@ -42,7 +42,8 @@ func test_forge():
 			check(current.my_id==db.families[key][tier+1].my_id and RunData.get_player_weapons_ref(0).size()==1,"combine " + key + " -> " + str(tier+2))
 	setup("vanilla")
 	for key in db.rules:
-		RunData.add_item(db.objects[key],0)
+		if not db.entries[key].get("wild",false):
+			RunData.add_item(db.objects[key],0)
 	var vals = {"armor":-12,"speed":-10,"max_hp":72,"harvesting":56,"luck":119,"crit_chance":11,
 		"engineering":19,"elemental_damage":8,"range":65,"melee_damage":10,"ranged_damage":0,"percent_damage":10,
 		"attack_speed":-20,"hp_regeneration":5}
@@ -133,7 +134,7 @@ func test_odds():
 		for slot in ItemService.get_player_shop_items(18,0,args):
 			if slot[0] is ItemData and (slot[0].my_id_hash in ItemService.fieldkit_shelf or slot[0].my_id_hash in ItemService.fieldkit_pets):
 				respected=false
-	check(respected,"all eighteen native purchase limits")
+	check(respected,"all thirty native purchase limits")
 	finish()
 
 

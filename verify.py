@@ -16,7 +16,7 @@ QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
          "listener", "listen_again", "forge", "odds", "drive_shop", "flight", "arsenal",
          "red", "overclock", "pad", "pets", "kennel", "pets_again", "v2seed", "v2resume",
          "v3seed", "v3resume", "v30seed", "v30resume", "encore", "finishers", "circuit",
-         "tune", "tune_again", "assists")
+         "tune", "tune_again", "assists", "v31seed", "v31resume", "wild", "wild_shop", "wild_reload")
 CAMPAIGNS = ("tour", "drive_tour", "stress")
 
 
@@ -26,7 +26,7 @@ def validate_build(package):
         prefix = "mods-unpacked/SpudLab-FieldKit/"
         assert all(n.startswith(prefix) and ".." not in n for n in names)
         assert len(set(names)) == len(names)
-        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=89, tres=5, gd=15, json=3, pcm=7, tscn=6)
+        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=101, tres=5, gd=16, json=3, pcm=7, tscn=6)
         assert not any(p in n for n in names for p in ("tests/", "lab/", "user://", ".import/"))
         data = json.loads(archive.read(prefix+"catalog.json"))
         assert len(data["links"]) == 15 and len(data["entries"]) == 42
@@ -37,7 +37,8 @@ def validate_build(package):
         for form in tuning["forms"].values():
             for key in ("finisher", "finish_tip"):
                 assert len(form[key]) == 2 and all(form[key])
-        assert len(tuning["rules"]) == 12 and len(tuning["arms"]) == len(tuning["pets"]) == 6
+        assert len(tuning["rules"]) == 24 and len(tuning["arms"]) == len(tuning["pets"]) == 6
+        assert len([r for r in tuning["rules"] if r.get("wild") and r["limit"] == 1]) == 12
         for row in tuning["arms"]:
             assert len(row["damage"]) == 4 and all(row["awaken"])
         assert len({p["lane"] for p in tuning["pets"]}) == 6
@@ -62,7 +63,7 @@ def test_fingerprint(cases):
     key = sha256(json.dumps(cases).encode())
     sources = [ROOT/"verify.py", ROOT/"lab.py", *sorted((ROOT/"tests").glob("*.gd")),
                *sorted((ROOT/"tests").glob("*.tscn")), PROJECT/"project.godot"]
-    for version, mode in (("1.0.0","v1seed"),("2.0.0","v2seed"),("3.0.0","v30seed")):
+    for version, mode in (("1.0.0","v1seed"),("2.0.0","v2seed"),("3.0.0","v30seed"),("3.1.0","v31seed")):
         if mode in cases:
             sources.append(ROOT / "dist" / f"SpudLab-FieldKit-{version}.zip")
     for source in sources:

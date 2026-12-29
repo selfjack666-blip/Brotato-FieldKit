@@ -49,6 +49,48 @@ RULES = [
 ]
 
 
+# One copy per run. The native item handles the small flat stat, the preview
+# and actual payout share the same stat computation in drive/stat_rules.gd.
+WILD = [
+    rule("yeast", "bloom", "巨人酵母", "Giant Yeast", 0, 29, dict(hp=8),
+         "每到 4 的倍数波，正最大生命再翻一倍。第 20 波达到 ×32",
+         "Positive Max HP doubles every 4 waves, up to ×32 on wave 20"),
+    rule("scrapyard", "guard", "破烂之王", "King of Junk", 0, 26, dict(harvest=5),
+         "持有 N 件白色道具，额外获得 N² 收获和 N²% 伤害。计入自身，N 最高 50",
+         "Gain N² Harvesting and N²% Damage for N common items. Includes itself, up to 50"),
+    rule("spool", "arc", "万转发条", "Redline Spring", 1, 49, dict(attack=15),
+         "正攻速加成乘以当前波数，最多 ×20，最高 +3000%",
+         "Multiply positive Attack Speed bonus by the wave number, up to ×20 and +3000%"),
+    rule("abacus", "rig", "废铁算盘", "Scrap Abacus", 1, 48, dict(eng=3),
+         "每装备 1 把武器，正工程学翻倍。6 把 ×64，最高 9999",
+         "Double positive Engineering for each equipped weapon. ×64 at 6, up to 9999"),
+    rule("dentures", "guard", "钨钢假牙", "Tungsten Teeth", 1, 44, dict(armor=4),
+         "正护甲归零，近战伤害增加原正护甲的平方。最多增加 9999",
+         "Spend all positive Armor to gain its square in Melee Damage, up to +9999"),
+    rule("circus", "bloom", "怪物园门票", "Freak Show", 1, 49, dict(attack=10),
+         "每养 1 只宠物，总伤害翻倍。原版宠物也算，最多 ×64",
+         "Double total Damage per pet, including base-game pets, up to ×64"),
+    rule("scope", "mark", "天文瞄具", "Deep Sky Sight", 1, 52, dict(range=50),
+         "每满 100 正范围，正远程伤害翻倍。先于折叠空间，最多 ×64，最高 9999",
+         "Double positive Ranged Damage per 100 Range before Pocket Dimension. Up to ×64 and 9999"),
+    rule("snakeeyes", "mark", "灌铅骰子", "Loaded Dice", 2, 74, dict(luck=7),
+         "正幸运变成自己的平方，最高 9999。先于必中彩票结算",
+         "Square positive Luck before Winning Ticket, up to 9999"),
+    rule("lastgun", "arc", "独狼弹膛", "Lone Chamber", 2, 79, dict(gun=2),
+         "只装备 1 把武器时，总伤害 ×12，额外 +300% 攻速。拿第二把就失效",
+         "With exactly one weapon, deal ×12 total Damage and gain +300% Attack Speed"),
+    rule("invoice", "fuse", "倒贴发票", "Bad Credit", 2, 77, dict(dodge=-8),
+         "16 项基础属性中，每一项负值都让总伤害翻倍。按转换前数值，最多 ×32",
+         "Double total Damage per negative primary stat before conversions, up to ×32"),
+    rule("busbar", "rig", "万用转接头", "Universal Adapter", 3, 112, dict(elem=4),
+         "近战、远程、元素伤害和工程学全部变成四者中的最高值",
+         "Set Melee, Ranged, Elemental Damage and Engineering to the highest of the four"),
+    rule("martyr", "fuse", "一命通关", "One Hit Wonder", 3, 119, dict(hp=16),
+         "最大生命变成 1。每牺牲 1 点最大生命，+25% 伤害。先于最后一滴结算",
+         "Keep 1 Max HP. Gain +25% Damage per Max HP sacrificed before The Last Drop"),
+]
+
+
 def arm(key, lane, zh, en, source, extra_set, damage, cooldown, reach, critical, scales,
         text, english, *, pellets=None, pierce=None, bounce=None, spread=0.0, crit_mult=2.0):
     return dict(key=key, lane=lane, name=[zh, en], source=source, extra_set=extra_set,
@@ -188,8 +230,8 @@ AWAKEN = {
 
 
 def tuning():
-    keys = {r["key"] for r in ARMS + RULES + PETS}
-    assert len(keys) == 24 and not keys.intersection(r["key"] for r in catalog()["entries"])
+    keys = {r["key"] for r in ARMS + RULES + WILD + PETS}
+    assert len(keys) == 36 and not keys.intersection(r["key"] for r in catalog()["entries"])
     assert [w["lane"] for w in ARMS] == list(LANES)
     for arm_data in ARMS:
         assert all(len(row) == 4 for row in [arm_data["damage"], arm_data["cooldown"], *arm_data["scales"].values()])
@@ -198,4 +240,5 @@ def tuning():
     forms = {k: dict(v, finisher=FINISHERS[k][0], finish_tip=FINISHERS[k][1]) for k, v in FORMS.items()}
     assert {p["key"] for p in PETS} == set(ASSISTS) and [p["lane"] for p in PETS] == list(LANES)
     pets = [dict(p, assist=ASSISTS[p["key"]]) for p in PETS]
-    return {"forms": forms, "pets": pets, "rules": RULES, "arms": arms, "prices": [21, 40, 76, 144]}
+    return {"forms": forms, "pets": pets, "rules": RULES + [dict(r, wild=True) for r in WILD],
+            "arms": arms, "prices": [21, 40, 76, 144]}

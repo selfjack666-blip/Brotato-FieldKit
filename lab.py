@@ -15,12 +15,13 @@ EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
 DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "v2seed", "v2resume", "v3seed", "v3resume",
          "drive_shop", "overclock", "pad", "red", "restore_probe", "drive_tour")
 ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume", "tune", "tune_again", "assists")
-AUTOMATED = DRIVE + ENCORE + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
+WILD = ("wild", "wild_shop", "wild_reload", "v31seed", "v31resume")
+AUTOMATED = DRIVE + ENCORE + WILD + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
              "listener", "listen_again")
 V1 = LOCAL / "fieldkit"
-HARNESS = "lab/fieldkit31"  # keep 3.0 checkpoint runs on their staged scripts
+HARNESS = "lab/fieldkit32"  # keep previous checkpoint scripts separate
 
 
 def sync_file(source, target):
@@ -39,7 +40,7 @@ def stage(project):
     (project / HARNESS).mkdir(exist_ok=True, parents=True)
     package = build()
     for name in ("fieldkit.gd", "fieldkit.tscn", "radio.gd", "radio.tscn", "briefing.gd",
-                 "drive.gd", "drive.tscn", "encore.gd", "encore.tscn"):
+                 "drive.gd", "drive.tscn", "encore.gd", "encore.tscn", "wild.gd", "wild.tscn"):
         path = ROOT / "tests" / name
         data = path.read_bytes().replace(b"res://lab/", ("res://"+HARNESS+"/").encode())
         dst = project / HARNESS / name
@@ -55,6 +56,8 @@ def profile_for(mode):
              "listener":"listener_save", "listen_again":"listener_save",
              "v2seed":"v2_save", "v2resume":"v2_save", "v3seed":"v3_save", "v3resume":"v3_save",
              "v30seed":"v30_save", "v30resume":"v30_save",
+             "v31seed":"v31_save", "v31resume":"v31_save",
+             "wild_shop":"wild_save", "wild_reload":"wild_save",
              "tune":"dial_save", "tune_again":"dial_save",
              "kennel":"pet_save", "pets_again":"pet_save"}.get(mode, mode)
 
@@ -68,6 +71,8 @@ def run(mode, project, package, verbose=True):
         package = ROOT / "dist/SpudLab-FieldKit-2.0.0.zip"
     elif mode == "v30seed":
         package = ROOT / "dist/SpudLab-FieldKit-3.0.0.zip"
+    elif mode == "v31seed":
+        package = ROOT / "dist/SpudLab-FieldKit-3.1.0.zip"
     vanilla = mode == "control"
     mods = profile / "mods" / ("empty" if vanilla else package.stem)
     mods.mkdir(exist_ok=True, parents=True)
@@ -96,9 +101,20 @@ def run(mode, project, package, verbose=True):
             scene = "fieldkit" if mode in ("buy", "resume", "check_demo", "demo") else "radio"
             if mode in ENCORE or mode in DRIVE:
                 scene = "encore" if mode in ENCORE else "drive"
+            if mode in WILD:
+                scene = "wild"
             args += [f"res://{HARNESS}/{scene}.tscn"]
     log = V1 / "logs" / f"{mode}.log"
     log.parent.mkdir(exist_ok=True)
+    engine_log = profile / "Roaming/BrotatoBallastLab/logs/godot.log"
+    old_stamp = engine_log.stat().st_mtime_ns if engine_log.is_file() else None
+    def fresh_errors():
+        # Redirected stdout can lag behind Godot's native log on Windows.
+        try:
+            return (engine_log.stat().st_mtime_ns != old_stamp and
+                    b"SCRIPT ERROR" in engine_log.read_bytes())
+        except (FileNotFoundError, PermissionError):
+            return False
     with log.open("wb") as stream:
         proc = subprocess.Popen(args, env=env, cwd=project, stdout=stream,
                                 stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
@@ -111,7 +127,7 @@ def run(mode, project, package, verbose=True):
                 if time.monotonic() > until:
                     raise subprocess.TimeoutExpired(args, timeout)
                 time.sleep(0.35)
-                if b"SCRIPT ERROR" in log.read_bytes():
+                if b"SCRIPT ERROR" in log.read_bytes() or fresh_errors():
                     try:
                         proc.wait(timeout=2)
                     except subprocess.TimeoutExpired:
@@ -133,10 +149,11 @@ def run(mode, project, package, verbose=True):
         if verbose and line.startswith(("CHECK", "STATS", "SMG", "NATURAL", "CAPPED", "BATTLE", "RESULT", "SCRIPT ERROR", "RADIO", "ARENA")):
             print(line, flush=True)
     if (rc != 0 or f"RESULT {mode} failures=0" not in output
-            or "SCRIPT ERROR" in output or "CHECK FAIL" in output
+            or "SCRIPT ERROR" in output or "CHECK FAIL" in output or fresh_errors()
             or output.count("SpudLab-FieldKit: Registered item_spudlab_") != (0 if vanilla else 5)
             or mode not in ("v1seed", "control") and "Radio catalog ready: 42" not in output
-            or mode not in ("v1seed", "control", "v2seed") and "Overdrive ready: 12 rules / 24 weapons" not in output):
+            or mode not in ("v1seed", "control", "v2seed") and
+            ("Overdrive ready: %d rules / 24 weapons" % (12 if mode in ("v30seed","v31seed") else 24)) not in output):
         raise RuntimeError(f"Failed {mode}. See {log}")
     return sum(line.startswith("CHECK OK") for line in output.splitlines())
 

@@ -65,7 +65,8 @@ func _ready():
 			finish()
 			return
 		db = libs[0]
-		check(db.objects.size() == (42 if mode == "v2seed" else 60), "complete expansion inventory")
+		var expected = 60 if mode in ["v30seed","v31seed"] else 72
+		check(db.objects.size() == (42 if mode == "v2seed" else expected), "complete expansion inventory")
 	if not has_method("test_" + mode):
 		check(false, "missing test " + mode)
 		finish()
