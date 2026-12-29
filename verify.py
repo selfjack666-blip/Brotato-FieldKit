@@ -15,7 +15,8 @@ QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
          "repeat", "field", "arena", "showcase", "visual", "edges", "control", "loaded",
          "listener", "listen_again", "forge", "odds", "drive_shop", "flight", "arsenal",
          "red", "overclock", "pad", "pets", "kennel", "pets_again", "v2seed", "v2resume",
-         "v3seed", "v3resume", "v30seed", "v30resume", "encore", "finishers", "circuit")
+         "v3seed", "v3resume", "v30seed", "v30resume", "encore", "finishers", "circuit",
+         "tune", "tune_again")
 CAMPAIGNS = ("tour", "drive_tour", "stress")
 
 

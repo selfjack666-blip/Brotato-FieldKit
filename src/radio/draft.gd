@@ -28,6 +28,7 @@ var receipt_time = 0.0
 var report = {}
 var report_from = "book"
 var report_offset = 0
+var tune_button
 
 
 func configure(archive, scene):
@@ -219,11 +220,10 @@ func choose(i):
 	consumed = true
 	var summary = preview(key, true)
 	# Skip purchase effects, duplication and mutation. Grant exactly one module.
-	RunData.add_item(db.module_for_pick(key, latest.chips.size()+1), 0)
+	RunData.add_item(db.module_for_pick(key, latest.chips.size()+1, latest.pinned), 0)
 	shop._get_gear_container(0).set_items_data(RunData.get_player_items(0))
 	shop._update_stats(0)
-	ProgressData.save_run_state(shop._shop_items, shop._reroll_count, shop._paid_reroll_count,
-		shop._initial_free_rerolls, shop._free_rerolls, shop._item_steals)
+	_save_shop()
 	book_lane = db.lane_ids.find(db.entries[key].lane)
 	close()
 	var c = db.hues[db.entries[key].lane]
@@ -232,8 +232,32 @@ func choose(i):
 	receipt = ui.box(self, 32, 949, 997, 99, ui.INK, c, 2, 16)
 	receipt_time = 3.1
 	ui.pic(receipt, db.objects[key].icon, 12, 9, 80)
-	ui.text(receipt, db.say("已获得   ", "Received   ") + db.entries[key].name[lang], 109, 5, 871, 43, 27, c)
+	var active_form = latest.pinned if not latest.pinned.empty() else db.entries[key].lane
+	ui.text(receipt, db.say("已获得   ", "Received   ") + db.entries[key].name[lang], 109, 5, 493, 43, 26, c)
+	var label = db.say("超频  ", "Burst  ") if latest.pinned.empty() else db.say("已固定  ", "Pinned  ")
+	if latest.pinned.empty() and latest.chips.empty():
+		label = db.hint("V","View")+db.say(" 可固定超频  "," to pin  ")
+	ui.text(receipt, label+db.forms[active_form].name[lang], 604, 5, 366, 43, 23, db.hues[active_form], 2)
 	ui.text(receipt, summary, 109, 46, 865, 44, 23, ui.PAPER, 0, true)
+
+
+func _save_shop():
+	ProgressData.save_run_state(shop._shop_items, shop._reroll_count, shop._paid_reroll_count,
+		shop._initial_free_rerolls, shop._free_rerolls, shop._item_steals)
+
+
+func toggle_pin():
+	if not open or page!="book" or get_tree().paused:
+		return
+	var lane = db.lane_ids[book_lane]
+	var latest = db.inventory(0)
+	if not db.tunable(latest,lane):
+		return
+	var next = "" if latest.pinned == lane else lane
+	if db.tune(0,next):
+		_save_shop()
+		refresh()
+		redraw()
 
 
 func preview(key, confirmed = false):
@@ -253,7 +277,7 @@ func preview(key, confirmed = false):
 			return db.say("合频    ", "Link    ") + PoolStringArray(titles).join("  +  ")
 		return db.say("解锁被动    ", "Passive    ") + db.lane_names[lane][lang]
 	if bag.role.empty() and bag.chips.empty():
-		return db.say("获得主动技    Q  ", "Skill    Q  ") + db.entries[lane].active[lang]
+		return db.say("获得主动技    ", "Skill    ") + db.hint("Q","X")+"  "+db.entries[lane].active[lang]
 	if here == 0:
 		if lane == bag.role:
 			return db.say("再选一张本系卡可获得专精    ", "One more for mastery    ") + db.lane_names[lane][lang]
@@ -314,6 +338,8 @@ func _input(event):
 		show_page("book" if page == "links" else "links")
 	elif code == KEY_TAB or joy == db.VIEW_BUTTON:
 		show_page("book" if page == "pick" else "pick")
+	elif page=="book" and (code==KEY_T or joy==JOY_XBOX_A):
+		toggle_pin()
 	elif code == KEY_R or joy == JOY_XBOX_X:
 		reroll()
 	elif code in [KEY_LEFT, KEY_A] or joy == JOY_DPAD_LEFT:
@@ -382,6 +408,8 @@ func redraw():
 
 func draw_pick():
 	var heading = db.say("最新一张强化决定超频形态和压轴技", "Your latest pick sets Overdrive and its finisher")
+	if not bag.pinned.empty():
+		heading = db.say("已固定 %s，选卡不会替换超频形态", "Pinned %s. Picks keep your Overdrive") % db.forms[bag.pinned].name[lang]
 	ui.text(screen, heading, 189, 216, 1020, 63, 34)
 	var swap = ui.button(screen, db.hint("R","X")+db.say("    免费刷新   ", "   Reroll   ") + ("0 / 1" if shuffled else "1 / 1"),
 		1395, 218, 332, 60, ui.GOLD)
@@ -412,7 +440,10 @@ func draw_card(i, x):
 	ui.pic(card, db.objects[key].icon, 185, 68, 130)
 	ui.text(card, row.name[lang], 12, 191, 476, 57, 38 if lang == 0 else 34, ui.PAPER, 1)
 	var form = db.forms[lane]
-	ui.text(card, form.name[lang]+"   ›   "+form.finisher[lang], 12, 242, 476, 42, 23, c, 1)
+	var caption = form.name[lang]+"   ›   "+form.finisher[lang]
+	if not bag.pinned.empty() and bag.pinned!=lane:
+		caption = db.say("可切换至  ", "Unlock  ")+caption
+	ui.text(card, caption, 12, 242, 476, 42, 23 if lang==0 else 21, c, 1)
 	ui.rect(card, 55, 286, 390, 2, Color("#54504d"))
 	ui.text(card, row.detail[lang], 37, 296, 426, 93, 25, ui.PAPER, 1, true)
 	var labels = row.labels[lang]
@@ -445,6 +476,8 @@ func draw_tabs():
 		var lane_id = db.lane_ids[i]
 		var count = bag.signals[lane_id]
 		var name_text = db.lane_names[lane_id][lang] + "   " + str(count) + " / 4"
+		if bag.pinned==lane_id:
+			name_text = db.lane_names[lane_id][lang]+db.say("   已固定","   Pinned")
 		var tab = ui.button(screen, name_text, 184 + i*261, 227, 246, 67, db.hues[lane_id], i == book_lane, 24)
 		tab.connect("pressed", self, "set_lane", [i])
 
@@ -466,7 +499,7 @@ func draw_guide():
 	ui.text(portrait, message, 15, 241, 496, 48, 28, c, 1)
 	ui.text(portrait, row.skill[lang], 32, 291, 462, 111, 25, ui.PAPER, 1, true)
 	ui.rect(portrait, 50, 410, 427, 2, ui.LIFT)
-	var caption = db.say("主系专精", "Mastery") if own else "Q   " + row.active[lang]
+	var caption = db.say("主系专精", "Mastery") if own else db.hint("Q","X")+"   " + row.active[lang]
 	ui.text(portrait, caption, 18, 418, 490, 45, 23, ui.GOLD, 1)
 	var detail = row.mastery[lang] if own else row.command[lang]
 	ui.text(portrait, detail, 30, 464, 466, 90, 24, ui.MUTE, 1, true)
@@ -486,9 +519,19 @@ func draw_guide():
 		number += 1
 	var form = db.forms[lane]
 	var hint = db.say("战斗中按 ","In combat, press ")+db.hint("R","RS")+db.say(" 压轴，越早伤害越高。最后 1.2 秒按下可返还 1 金芯和 1 格冲刺。"," to finish. Early hits harder. Last 1.2s refunds 1 core and 1 dash.")
-	ui.text(screen, form.name[lang]+"   ›   "+form.finisher[lang]+"      "+form.finish_tip[lang],188,908,1360,43,26,c)
-	ui.text(screen, hint, 188, 948, 1400, 44, 23, ui.MUTE)
-	ui.text(screen, db.say("1 – 6 切换", "1 – 6"), 1480, 911, 241, 76, 26, ui.MINT, 2)
+	ui.text(screen, form.name[lang]+"   ›   "+form.finisher[lang]+"      "+form.finish_tip[lang],188,908,1180,43,26,c)
+	ui.text(screen, hint, 188, 948, 1190, 44, 22, ui.MUTE)
+	var eligible = db.tunable(bag,lane)
+	var pin_text = db.say("先拿一张本系卡","Take a module here")
+	if bag.chips.empty():
+		pin_text = db.say("选卡后可固定","Pick a module first")
+	if eligible:
+		pin_text = db.hint("T","A")+db.say("   固定超频","   Pin form")
+		if bag.pinned==lane:
+			pin_text = db.hint("T","A")+db.say("   取消固定","   Unpin form")
+	tune_button=ui.button(screen,pin_text,1400,921,335,61,c,bag.pinned==lane,24)
+	tune_button.disabled=not eligible
+	tune_button.connect("pressed",self,"toggle_pin")
 
 
 func draw_links():

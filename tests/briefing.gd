@@ -197,8 +197,8 @@ func depart(quick):
 		if lab:
 			# Use the two normal picks from waves 1 and 4 in advance. The same
 			# inventory drives continuation and re-opens the draft at wave 8.
-			for key in pair_keys:
-				RunData.add_item(db.objects[key], 0)
+			for i in pair_keys.size():
+				RunData.add_item(db.module_for_pick(pair_keys[i],i+1), 0)
 		for key in presets[hero_key]:
 			var item = db.objects.get(key)
 			if item == null:

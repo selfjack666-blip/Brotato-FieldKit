@@ -399,6 +399,8 @@ func test_v2resume():
 	var data=db.inventory(0)
 	check(data.role=="bloom" and data.chips==["dew","rhizome"] and data.gear.has("cress"),"2.0 loadout unchanged")
 	check(RunData.current_wave==4 and RunData.get_player_gold(0)==377,"2.0 wallet and wave")
+	check(db.tune(0,"bloom") and db.inventory(0).pinned=="bloom","2.0 unnumbered cards can be retuned")
+	check(db.tune(0,"") and db.inventory(0).chips==["dew","rhizome"],"unpin old cards without changing their order")
 	shop._get_go_button(0).emit_signal("pressed")
 	yield(get_tree().create_timer(1.9),"timeout")
 	var a=get_tree().current_scene.get_node_or_null("FieldKitPilot0")

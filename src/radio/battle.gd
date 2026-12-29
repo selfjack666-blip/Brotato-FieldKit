@@ -69,6 +69,8 @@ func configure(archive, scene, player_index, loadout):
 				skill = db.entries[key].lane
 				break
 	form = skill if loadout.chips.empty() else db.entries[loadout.chips.back()].lane
+	if not loadout.get("pinned","").empty():
+		form = loadout.pinned
 	for key in loadout.chips:
 		modules[key] = true
 	counts = loadout.signals

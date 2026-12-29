@@ -14,7 +14,7 @@ if not (PROJECT / "project.godot").is_file():
 EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
 DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "v2seed", "v2resume", "v3seed", "v3resume",
          "drive_shop", "overclock", "pad", "red", "restore_probe", "drive_tour")
-ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume")
+ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume", "tune", "tune_again")
 AUTOMATED = DRIVE + ENCORE + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
@@ -56,6 +56,7 @@ def run(mode, project, package):
              "listener":"listener_save", "listen_again":"listener_save",
              "v2seed":"v2_save", "v2resume":"v2_save", "v3seed":"v3_save", "v3resume":"v3_save",
              "v30seed":"v30_save", "v30resume":"v30_save",
+             "tune":"dial_save", "tune_again":"dial_save",
              "kennel":"pet_save", "pets_again":"pet_save"}.get(mode, mode)
     profile = V1 / group
     if mode == "v1seed":

@@ -260,24 +260,59 @@ func say(zh, en):
 const PICK_TAG = "fieldkit_pick_"
 
 
-func module_for_pick(key, number):
+func module_for_pick(key, number, pinned = ""):
 	# Native mutation removes and re-adds an item. Save the choice order on
 	# our inert text-only effect so it survives both that path and a reload.
 	# Never stamp the shared catalog resource or the player's save format.
 	var item = objects[key].duplicate()
 	item.effects = objects[key].effects.duplicate()
 	var caption = objects[key].effects[0].duplicate()
-	caption.custom_key = PICK_TAG+str(number)
+	caption.custom_key = PICK_TAG+str(number)+("~"+pinned if pinned in lane_ids else "")
 	caption._generate_hashes()
 	item.effects[0] = caption
 	return item
 
 
-func pick_number(item):
+func pick_tag(item):
 	for effect in item.effects + item.mutation_removed_effects:
 		if effect.custom_key.begins_with(PICK_TAG):
-			return int(effect.custom_key.trim_prefix(PICK_TAG))
-	return 0
+			return effect.custom_key.trim_prefix(PICK_TAG).split("~")
+	return ["0"]
+
+
+func tunable(bag, lane):
+	return not bag.chips.empty() and lane in lane_ids and (lane==bag.role or bag.signals[lane]>0)
+
+
+func tune(index,lane):
+	# Store only an optional lane suffix on a copy of the inert description.
+	# Do not reapply stats, reorder the inventory or edit the shared catalog.
+	var bag = inventory(index)
+	if bag.chips.empty() or (lane!="" and not tunable(bag,lane)):
+		return false
+	var changed = false
+	for item in RunData.get_player_items_ref(index):
+		var key = identities.get(item.my_id,"")
+		if not key in bag.chips or item==objects[key]:
+			continue
+		var order = pick_tag(item)[0]
+		for prop in ["effects","mutation_removed_effects"]:
+			var list = item.get(prop)
+			for i in list.size():
+				var effect = list[i]
+				if effect.text_key != objects[key].effects[0].text_key:
+					continue
+				if not effect.custom_key.empty() and not effect.custom_key.begins_with(PICK_TAG):
+					continue
+				var updated = list.duplicate()
+				var caption = effect.duplicate()
+				caption.custom_key = PICK_TAG+order+("~"+lane if lane!="" else "")
+				caption._generate_hashes()
+				updated[i] = caption
+				item.set(prop,updated)
+				changed = true
+				break
+	return changed
 
 
 func observe(event):
@@ -298,6 +333,7 @@ func inventory(index):
 		role = identities.get(character.my_id, "")
 	var chips = []
 	var order = []
+	var pinned = ""
 	var gear = {}
 	var signals = {}
 	for lane in lane_ids:
@@ -308,7 +344,10 @@ func inventory(index):
 			continue
 		var row = entries[key]
 		if row.kind == "chip" and not key in chips:
-			var index_of_pick = pick_number(item)
+			var tag = pick_tag(item)
+			var index_of_pick = int(tag[0])
+			if tag.size()==2 and tag[1] in lane_ids:
+				pinned = tag[1]
 			var cursor = order.size()
 			while cursor>0 and order[cursor-1]>index_of_pick:
 				cursor -= 1
@@ -321,7 +360,9 @@ func inventory(index):
 	for weapon in RunData.get_player_weapons_ref(index):
 		if arm_ids.has(weapon.weapon_id):
 			arsenal.append(arm_ids[weapon.weapon_id])
-	return {"role":role, "chips":chips, "gear":gear, "signals":signals, "arsenal":arsenal}
+	if pinned!=role and signals.get(pinned,0)==0:
+		pinned = ""
+	return {"role":role, "chips":chips, "gear":gear, "signals":signals, "arsenal":arsenal,"pinned":pinned}
 
 
 func available(wave, owned):

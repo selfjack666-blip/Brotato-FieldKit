@@ -152,6 +152,7 @@ func test_draft():
 		return
 	check(radio.pending == 1 and radio.offers.size() == 3, "first pick")
 	print("RADIO offers ", radio.offers)
+	yield(get_tree().create_timer(0.15),"timeout")
 	snapshot("draft")
 	var first = radio.offers.duplicate()
 	check(db.entries[first[0]].lane == "arc", "home offered")
