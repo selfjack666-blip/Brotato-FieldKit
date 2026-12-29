@@ -81,6 +81,8 @@ def generate():
     html = template.replace("/*CATALOG*/null", data_json)
     assert html.count("/*CALCULATOR*/") == 1
     html = html.replace("/*CALCULATOR*/", (ROOT / "docs/calculator.js").read_text(encoding="utf-8"))
+    assert html.count("/*ENCORE*/") == 1
+    html = html.replace("/*ENCORE*/", (ROOT / "docs/encore.js").read_text(encoding="utf-8"))
     OUT.write_text(html, encoding="utf-8", newline="\n")
     return OUT
 
