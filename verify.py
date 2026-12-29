@@ -16,7 +16,8 @@ QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
          "listener", "listen_again", "forge", "odds", "drive_shop", "flight", "arsenal",
          "red", "overclock", "pad", "pets", "kennel", "pets_again", "v2seed", "v2resume",
          "v3seed", "v3resume", "v30seed", "v30resume", "encore", "finishers", "circuit",
-         "tune", "tune_again", "assists", "v31seed", "v31resume", "wild", "wild_shop", "wild_reload")
+         "tune", "tune_again", "assists", "v31seed", "v31resume", "wild", "wild_shop", "wild_reload", "gadgets",
+         "choreography", "bonds", "glass_cannon", "practice")
 CAMPAIGNS = ("tour", "drive_tour", "stress")
 
 
@@ -26,7 +27,7 @@ def validate_build(package):
         prefix = "mods-unpacked/SpudLab-FieldKit/"
         assert all(n.startswith(prefix) and ".." not in n for n in names)
         assert len(set(names)) == len(names)
-        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=101, tres=5, gd=16, json=3, pcm=7, tscn=6)
+        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=125, tres=5, gd=17, json=3, pcm=13, tscn=6)
         assert not any(p in n for n in names for p in ("tests/", "lab/", "user://", ".import/"))
         data = json.loads(archive.read(prefix+"catalog.json"))
         assert len(data["links"]) == 15 and len(data["entries"]) == 42
@@ -37,8 +38,10 @@ def validate_build(package):
         for form in tuning["forms"].values():
             for key in ("finisher", "finish_tip"):
                 assert len(form[key]) == 2 and all(form[key])
-        assert len(tuning["rules"]) == 24 and len(tuning["arms"]) == len(tuning["pets"]) == 6
-        assert len([r for r in tuning["rules"] if r.get("wild") and r["limit"] == 1]) == 12
+        assert len(tuning["rules"]) == 42 and len(tuning["arms"]) == len(tuning["pets"]) == 6
+        assert len([r for r in tuning["rules"] if r.get("wild") and r["limit"] == 1]) == 18
+        assert len([r for r in tuning["rules"] if r.get("gadget") and r["limit"] == 1]) == 6
+        assert {r["buddy"]:r["key"] for r in tuning["rules"] if "buddy" in r} == {p["key"]:p["gear"] for p in tuning["pets"]}
         for row in tuning["arms"]:
             assert len(row["damage"]) == 4 and all(row["awaken"])
         assert len({p["lane"] for p in tuning["pets"]}) == 6
@@ -50,7 +53,8 @@ def validate_build(package):
             scene = archive.read(prefix+"drive/"+key+".tscn").decode()
             assert "res://entities/units/pet/pet.tscn" in scene
             assert f'species = "{key}"' in scene
-        for cue in ("dash", "counter", "recall", "burst", "chip", "window", "finish"):
+            assert archive.read(prefix+"motions/"+key+".png")[16:24] == (640).to_bytes(4, "big")*2
+        for cue in ("dash", "counter", "recall", "burst", "chip", "window", "finish", "volt", "aegis", "tuber", "maw", "blade", "blister"):
             clip = archive.read(prefix+"audio/"+cue+".pcm")
             assert 3000 <= len(clip) < 22050 and len(clip) % 2 == 0 and any(clip)
         assert not any(b"FIELDKIT_CASE" in archive.read(n) for n in names if n.endswith(".gd"))

@@ -15,7 +15,7 @@ EDITOR = LOCAL / "tools/godot37/Godot_v3.7-dev1_win64.exe"
 DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "v2seed", "v2resume", "v3seed", "v3resume",
          "drive_shop", "overclock", "pad", "red", "restore_probe", "drive_tour")
 ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume", "tune", "tune_again", "assists")
-WILD = ("wild", "wild_shop", "wild_reload", "v31seed", "v31resume")
+WILD = ("wild", "wild_shop", "wild_reload", "v31seed", "v31resume", "gadgets", "choreography", "bonds", "glass_cannon", "practice")
 AUTOMATED = DRIVE + ENCORE + WILD + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
@@ -153,7 +153,7 @@ def run(mode, project, package, verbose=True):
             or output.count("SpudLab-FieldKit: Registered item_spudlab_") != (0 if vanilla else 5)
             or mode not in ("v1seed", "control") and "Radio catalog ready: 42" not in output
             or mode not in ("v1seed", "control", "v2seed") and
-            ("Overdrive ready: %d rules / 24 weapons" % (12 if mode in ("v30seed","v31seed") else 24)) not in output):
+            ("Overdrive ready: %d rules / 24 weapons" % (12 if mode in ("v30seed","v31seed") else 42)) not in output):
         raise RuntimeError(f"Failed {mode}. See {log}")
     return sum(line.startswith("CHECK OK") for line in output.splitlines())
 

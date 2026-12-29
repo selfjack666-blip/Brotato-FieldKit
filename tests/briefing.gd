@@ -13,6 +13,7 @@ var launch
 var fresh
 var trial
 var buddy
+var sandbox_button
 var pet_key = ""
 var resumed
 var buttons = []
@@ -32,6 +33,21 @@ var presets = {
 	"mark":["ticket","fold","magnet","lens"],
 	"fuse":["idle","glass","blister","flint"]
 }
+
+# These six starter kits are exclusive to the opt-in practice shortcut.
+const BUILDS = {
+	"arc":["lastgun","spool","rollers"],
+	"rig":["abacus","twin","busbar"],
+	"bloom":["marrow","rings","yeast"],
+	"guard":["marrow","bunker","dentures"],
+	"mark":["snakeeyes","ticket","insurance"],
+	"fuse":["firecracker","seedpouch","sundial"]
+}
+const BUILD_NAMES = ["单枪暴走","全能工程","巨人再生","血肉磨牙","暴击暴富","烟花盛宴"]
+
+
+func samples():
+	return [pet_key, db.entries[pet_key].gear]+BUILDS[hero_key]
 
 
 func configure(archive, interactive):
@@ -61,7 +77,7 @@ func draw_menu():
 		draw_pairs()
 		return
 	ui.text(root,"荒野电台",335,105,350,76,53)
-	ui.text(root,"超频    /    OVERDRIVE    3.1",702,112,420,68,25,ui.MINT)
+	ui.text(root,"失控进化    /    WILD    3.2",702,112,420,68,25,ui.MINT)
 	mode_button = button_label(root,"T    合频试验",1137,108,261,70,ui.GOLD)
 	mode_button.connect("pressed", self, "toggle_lab")
 	if not demo_mode or not ProgressData.saved_run_state.has_run_state:
@@ -114,16 +130,21 @@ func draw_menu():
 	if db.arm_ids.has(chosen.weapon_id):
 		note = db.arms[db.arm_ids[chosen.weapon_id]].detail[lang]
 	ui.text(slot,note,20,234,589,73,21,ui.MUTE,1,true)
-	ui.text(root,"1–6 选人    A、D 换武器    空格 冲刺    E 回溯",191,831,643,54,24,ui.PAPER)
+	ui.text(root,"1–6 选人    A、D 换武器    空格 冲刺    E 回溯",191,838,643,37,23,ui.PAPER)
 	pet_key = db.pets[hero_idx]
-	ui.text(root,"冲穿敌人，等金圈亮起按 R 触发宠物合击。",191,877,643,51,24,ui.GOLD)
-	ui.text(root,"F 带宠物打首波    回车进商店，额外 300 材料",191,923,643,48,23,ui.MUTE)
-	fresh = button_label(root,"从第 1 波开始",831,865,260,83,ui.MINT)
+	ui.text(root,"冲穿敌人，等金圈亮起按 R 触发宠物合击。",191,879,643,37,23,ui.GOLD)
+	fresh = button_label(root,"从第 1 波开始",831,843,260,70,ui.MINT)
 	fresh.connect("pressed",self,"depart",[false])
-	buddy = button_label(root,"F    带"+db.entries[pet_key].name[lang],1108,865,300,83,c,true)
+	buddy = button_label(root,"F    带"+db.entries[pet_key].name[lang],1108,843,300,70,c,true)
 	buddy.connect("pressed",self,"depart",[false,true])
-	trial = button_label(root,"Enter    商店试玩",1425,865,311,83,ui.GOLD)
+	trial = button_label(root,"Enter    商店 +300",1425,843,311,70,ui.GOLD)
 	trial.connect("pressed",self,"depart",[true])
+	sandbox_button = button_label(root,"G    试配装    "+BUILD_NAMES[hero_idx],184,929,322,65,c,true)
+	sandbox_button.connect("pressed",self,"depart",[false,true,true])
+	var picked=samples()
+	for i in picked.size():
+		ui.pic(root,db.objects[picked[i]].icon,540+244*i,929,65)
+		ui.text(root,db.entries[picked[i]].name[lang],611+244*i,929,174,65,24,ui.PAPER)
 	if demo_mode and ProgressData.saved_run_state.has_run_state:
 		resumed = button_label(root,"继续独立存档",1428,108,300,70,ui.GOLD)
 		resumed.connect("pressed", self, "continue_demo")
@@ -167,6 +188,8 @@ func _input(event):
 		weapon(-1 if code==KEY_A else 1)
 	elif code == KEY_F:
 		depart(false,true)
+	elif code == KEY_G:
+		depart(false,true,true)
 	elif code == KEY_ENTER or code == KEY_KP_ENTER:
 		depart(true)
 	else:
@@ -181,7 +204,7 @@ func continue_demo():
 		transfer(RunData.get_shop_scene_path())
 
 
-func depart(quick,with_pet = false):
+func depart(quick,with_pet = false,with_gear = false):
 	if going:
 		return
 	going = true
@@ -191,7 +214,8 @@ func depart(quick,with_pet = false):
 	RunData.add_weapon(chosen, 0, true)
 	RunData.add_starting_items_and_weapons()
 	if with_pet and not quick and not lab:
-		RunData.add_item(db.objects[pet_key],0)
+		for key in (samples() if with_gear else [pet_key]):
+			RunData.add_item(db.objects[key],0)
 	RunData.reset_elites_spawn()
 	RunData.init_elites_spawn()
 	RunData.init_events_nightmare()

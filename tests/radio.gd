@@ -65,7 +65,7 @@ func _ready():
 			finish()
 			return
 		db = libs[0]
-		var expected = 60 if mode in ["v30seed","v31seed"] else 72
+		var expected = 60 if mode in ["v30seed","v31seed"] else 90
 		check(db.objects.size() == (42 if mode == "v2seed" else expected), "complete expansion inventory")
 	if not has_method("test_" + mode):
 		check(false, "missing test " + mode)
@@ -284,10 +284,10 @@ func test_market():
 				contaminated = true
 			elif id.begins_with("item_fieldkit_") or id.begins_with("item_spudlab_"):
 				names[id] = true
-		if names.size() == 35:
+		if names.size() == 65:
 			print("RADIO market complete after ",draw+1," shops")
 			break
-	check(names.size()==35 and not contaminated,"all 35 natural, no private modules on sale")
+	check(names.size()==65 and not contaminated,"all 59 shop items plus six pets, no private modules on sale")
 	print("RADIO MARKET ",names.keys())
 	var gear = []
 	for key in db.entries:
@@ -432,6 +432,8 @@ func test_check_radio():
 	for idx in 6:
 		launch.buttons[idx].emit_signal("pressed")
 		ok = ok and db.entries[launch.pet_key].lane==launch.hero_key and launch.buddy.text.find(db.entries[launch.pet_key].name[0])>=0
+		var sample=launch.samples()
+		check(sample.size()==5 and db.entries[sample[1]].buddy==sample[0] and db.objects.has(sample[4]),"practice bundle "+str(idx))
 		for n in 12:
 			ok = ok and launch.chosen == db.objects[db.lane_ids[idx]].starting_weapons[(n+6)%12]
 			launch.weapon(1)
@@ -763,6 +765,10 @@ func expedition(boost):
 		RunData.add_stat(Keys.stat_armor_hash, 120, 0)
 		RunData.add_stat(Keys.stat_engineering_hash, 16, 0)
 		for key in db.pets + db.rules:
+			# Stress needs all 20 waves. The one-life trade has a separate
+			# combat test because it explicitly discards the boost above.
+			if key=="martyr":
+				continue
 			RunData.add_item(db.objects[key],0)
 		for family in ["ram","sickle","deed","nova","rail"]:
 			RunData.add_weapon(db.families[family][2],0)
@@ -1045,6 +1051,8 @@ func drive_input(a):
 
 
 func rate(item):
+	if mode=="stress" and db.identities.get(item.my_id,"")=="martyr":
+		return -1
 	var score = 0
 	var priority = {"stat_engineering":16 if mode=="stress" else 0, "stat_elemental_damage":12, "stat_speed":5,"stat_armor":12,"stat_max_hp":8,"stat_hp_regeneration":7,
 		"stat_dodge":6,"stat_attack_speed":4,"stat_harvesting":4,"stat_lifesteal":4,"stat_melee_damage":3,

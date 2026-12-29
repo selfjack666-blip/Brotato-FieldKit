@@ -12,7 +12,7 @@ func set_raw(key, amount):
 
 func test_forge():
 	setup("vanilla")
-	check(db.families.size()==6 and db.rules.size()==24,"six families and twenty-four rules")
+	check(db.families.size()==6 and db.rules.size()==42,"six families and forty-two unique rules")
 	for key in db.arms:
 		var ok = true
 		for tier in 4:
@@ -42,7 +42,7 @@ func test_forge():
 			check(current.my_id==db.families[key][tier+1].my_id and RunData.get_player_weapons_ref(0).size()==1,"combine " + key + " -> " + str(tier+2))
 	setup("vanilla")
 	for key in db.rules:
-		if not db.entries[key].get("wild",false):
+		if not (db.entries[key].get("wild",false) or db.entries[key].has("buddy") or db.entries[key].get("gadget",false)):
 			RunData.add_item(db.objects[key],0)
 	var vals = {"armor":-12,"speed":-10,"max_hp":72,"harvesting":56,"luck":119,"crit_chance":11,
 		"engineering":19,"elemental_damage":8,"range":65,"melee_damage":10,"ranged_damage":0,"percent_damage":10,
@@ -79,20 +79,26 @@ func test_forge():
 func test_odds():
 	var n = 800
 	var result = []
+	var newcomers = {}
+	for key in db.rules:
+		var row = db.entries[key]
+		if row.get("wild",false) or row.has("buddy") or row.get("gadget",false):
+			newcomers[db.objects[key].my_id_hash] = true
+	check(newcomers.size()==30,"new store items only")
 	for boosted in [false,true]:
 		ItemService.fieldkit_weighted = boosted
-		var total = [0,0,0,0,0,0,0,0,0]
+		var total = [0,0,0,0,0,0,0,0,0,0]
 		for wave in [1,6,12,18]:
 			setup("arc",6)
 			RunData.current_wave = wave
 			seed(86171+wave)
 			var previous = []
-			var counts = [0,0,0,0,0,0,0,0,0]
+			var counts = [0,0,0,0,0,0,0,0,0,0]
 			for _roll in n:
 				var args = ItemServiceGetShopItemsArgs.new([[],[],[],[]],0)
 				args.prev_items = previous
 				var offers = ItemService.get_player_shop_items(wave,0,args)
-				var flags = [false,false,false,false]
+				var flags = [false,false,false,false,false]
 				for slot in offers:
 					var item = slot[0]
 					if item is WeaponData:
@@ -104,6 +110,8 @@ func test_odds():
 							counts[6]+=1
 					else:
 						counts[4]+=1
+						if newcomers.has(item.my_id_hash):
+							flags[4]=true
 						if item.my_id_hash in ItemService.fieldkit_shelf:
 							flags[0]=true
 							counts[5]+=1
@@ -115,9 +123,10 @@ func test_odds():
 				for k in 3:
 					counts[k] += int(flags[k])
 				counts[7] += int(flags[3])
+				counts[9] += int(flags[4])
 				previous=offers
-			print("RADIO ODDS boosted=",boosted," wave=",wave," n=",n," rules/arms/match/armslots/goodslots/rulehits/matchhits/pets/pethits=",counts)
-			for k in 9:
+			print("RADIO ODDS boosted=",boosted," wave=",wave," n=",n," rules/arms/match/armslots/goodslots/rulehits/matchhits/pets/pethits/new=",counts)
+			for k in counts.size():
 				total[k]+=counts[k]
 		result.append(total)
 		print("RADIO TOTAL boosted=",boosted," n=",n*4," counts=",total)
@@ -126,6 +135,7 @@ func test_odds():
 	check(result[1][2] > result[0][2]*1.12,"held family boost")
 	check(result[1][5]+result[1][8] < result[1][4]*0.55,"reserve regular item slots")
 	check(result[1][7]>result[0][7]*1.2,"pets found more often")
+	check(result[1][9]>result[0][9]*1.7,"thirty newest items found more often")
 	for key in db.rules + db.pets:
 		RunData.add_item(db.objects[key],0)
 	var respected = true
@@ -134,7 +144,7 @@ func test_odds():
 		for slot in ItemService.get_player_shop_items(18,0,args):
 			if slot[0] is ItemData and (slot[0].my_id_hash in ItemService.fieldkit_shelf or slot[0].my_id_hash in ItemService.fieldkit_pets):
 				respected=false
-	check(respected,"all thirty native purchase limits")
+	check(respected,"all forty-eight native purchase limits")
 	finish()
 
 
@@ -294,7 +304,7 @@ func test_pets():
 		if "species" in pet:
 			pets[pet.species] = pet
 			print("RADIO PET ",pet.species," size=",pet.sprite.texture.get_size()," pos=",pet.global_position," delta=",pet.global_position.distance_to(a.pilot.global_position))
-			check(pet.loaded and pet.keeper==a.pilot and pet.sprite.texture.get_width()<74,"attached pet "+pet.species)
+			check(pet.loaded and pet.keeper==a.pilot and pet.sprite.texture.get_width()==96 and pet.poses.size()==16,"attached animated pet "+pet.species)
 	check(pets.size()==6,"spawned six different species")
 	if pets.size()!=6:
 		finish()
@@ -496,7 +506,7 @@ func test_overclock():
 	var d=a.drive
 	var s=d.surge
 	check(s.prime and s.charge==2 and not s.active(),"first wave has two free initial cores")
-	check(db.sounds.size()==7 and AudioServer.get_bus_index("Sound")>=0 and d.impact_sound.bus=="Sound","seven cues route through game sound volume")
+	check(db.sounds.size()==13 and AudioServer.get_bus_index("Sound")>=0 and d.impact_sound.bus=="Sound","skill and pet cues use game sound volume")
 	for i in 4:
 		var foe=spawn_near(a,370,i*PI/2,90000)
 		foe._can_move=false
