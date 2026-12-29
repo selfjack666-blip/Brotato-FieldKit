@@ -8,7 +8,6 @@ const COOLDOWN = 14.0
 const MAX_FX = 70
 const MAX_SHELLS = 32
 # Godot 3 uses button 9 for clicking the right stick (not the trigger).
-const RIGHT_STICK_CLICK = 9
 var db
 var world
 var pilot
@@ -51,6 +50,7 @@ var feedback_until = 0.0
 var link_flash = ""
 var link_until = 0.0
 var hit_count = 0
+var pad_guide_until=0.0
 
 
 func configure(archive, scene, player_index, loadout):
@@ -410,28 +410,40 @@ func _input(event):
 	var key = -1
 	if event is InputEventKey and event.pressed and not event.echo:
 		key = event.scancode
-	elif event is InputEventJoypadButton and event.pressed:
-		match event.button_index:
-			JOY_R: key = KEY_SPACE
-			JOY_L: key = KEY_E
-			JOY_XBOX_X: key = KEY_Q
-			JOY_XBOX_Y: key = KEY_H
-			RIGHT_STICK_CLICK: key = KEY_R
+	elif event is InputEventJoypadButton and event.pressed and event.button_index==db.VIEW_BUTTON:
+		pad_guide_until=0.0 if seconds<pad_guide_until else seconds+5.0
+		get_tree().set_input_as_handled()
+		return
+	elif event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		key=db.controls.battle_key(event)
+	var pulse=""
 	match key:
 		KEY_SPACE:
-			drive.dash()
+			# Sample this pad's latest left-stick direction even when the
+			# player changes aim and presses Dash in the same physics tick.
+			var aim=Vector2.ZERO
+			if db.pad and db.controls.moving and ProgressData.settings.movement_with_gamepad:
+				aim=db.controls.stick
+			if drive.dash(aim):
+				pulse="dash"
 		KEY_E:
-			drive.rewind()
+			if drive.rewind():
+				pulse="rewind"
 		KEY_R:
+			var gold=drive.encore.in_window()
 			if not drive.encore.finish():
 				return
+			pulse="perfect" if gold else "finish"
 		KEY_Q:
-			use_skill()
+			if use_skill():
+				pulse="cast"
 		KEY_H:
 			db.auto_cast = not db.auto_cast
 			_announce(db.say("自动施放", "Auto") if db.auto_cast else db.say("手动施放", "Manual"))
 		_:
 			return
+	if db.pad and pulse!="":
+		db.controls.buzz(pulse)
 	get_tree().set_input_as_handled()
 
 

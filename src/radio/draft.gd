@@ -29,6 +29,8 @@ var report = {}
 var report_from = "book"
 var report_offset = 0
 var tune_button
+var pad_sheet
+var prompt_version=-1
 
 
 func configure(archive, scene):
@@ -61,6 +63,7 @@ func _ready():
 
 
 func refresh():
+	prompt_version=db.prompts
 	bag = db.inventory(0)
 	pending = db.available(RunData.current_wave, bag.chips)
 	if bag.role.empty() and bag.chips.empty():
@@ -74,6 +77,18 @@ func refresh():
 
 
 func _process(delta):
+	if get_tree().paused:
+		return
+	if prompt_version!=db.prompts:
+		refresh()
+		if open:
+			redraw()
+	if open and pad_sheet!=null:
+		pad_sheet.tick(delta)
+	elif open and db.pad:
+		var move=db.controls.repeat_nav(delta)
+		if move!=0:
+			step(move)
 	if not open and is_instance_valid(shop):
 		badge.visible = shop.get_node("Content").visible and not shop._block_background.visible and not get_tree().paused
 	if is_instance_valid(receipt):
@@ -114,6 +129,7 @@ func show_page(target):
 		if is_instance_valid(previous_focus):
 			previous_focus.release_focus()
 	open = true
+	db.controls.reset_nav()
 	refresh()
 	consumed = false
 	lang = db.language()
@@ -130,6 +146,8 @@ func show_page(target):
 
 func close():
 	open = false
+	pad_sheet=null
+	db.controls.reset_nav()
 	screen.hide()
 	refresh()
 	if is_instance_valid(shop):
@@ -139,7 +157,13 @@ func close():
 
 func _restore_focus(node):
 	# The shop may replace an item button before the idle frame.
-	if open or not is_inside_tree() or not is_instance_valid(node) or node.is_queued_for_deletion():
+	if open or not is_inside_tree() or not is_instance_valid(shop) or get_tree().paused:
+		return
+	if db.pad and (not is_instance_valid(node) or node.is_queued_for_deletion() or not node.is_visible_in_tree()):
+		node=shop._get_reroll_button(0)
+		if not is_instance_valid(node) or node.disabled:
+			node=shop._get_go_button(0)
+	if not is_instance_valid(node) or node.is_queued_for_deletion():
 		return
 	if node.is_inside_tree() and node.is_visible_in_tree() and node.get_focus_owner() == null:
 		node.grab_focus()
@@ -309,15 +333,42 @@ func _select(i):
 		switches[j].add_color_override("font_color", ui.INK if i == j else accent)
 
 
+func pad_open():
+	pad_sheet=db.pad_menu.new()
+	pad_sheet.show_menu(self,screen)
+
+
+func pad_closed():
+	pad_sheet=null
+	refresh()
+	redraw()
+
+
 func _input(event):
 	if get_tree().paused:
 		return
-	var last_pad = db.pad
 	db.observe(event)
-	if last_pad!=db.pad:
+	if prompt_version!=db.prompts:
+		# Avoid replacing the button under a click while changing devices.
+		if open and event is InputEventMouseButton:
+			return
 		refresh()
-		if open and not event is InputEventMouseButton:
+		if open:
 			redraw()
+	var controller=event is InputEventJoypadMotion or event is InputEventJoypadButton or event is InputEventAction
+	if open and pad_sheet!=null:
+		pad_sheet.input(event)
+		if controller or event is InputEventKey:
+			get_tree().set_input_as_handled()
+		return
+	if open and controller:
+		var direction=db.controls.navigate(event)
+		if direction!=0:
+			step(direction)
+		# The game's stick-repeat actions should never leak to shop focus.
+		if not (event is InputEventJoypadButton and event.pressed):
+			get_tree().set_input_as_handled()
+			return
 	var code = -1
 	var joy = -1
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -326,13 +377,15 @@ func _input(event):
 		joy = event.button_index
 	else:
 		return
-	if code == KEY_V or (not open and joy == db.VIEW_BUTTON):
+	if code == KEY_V or (not open and joy in [db.VIEW_BUTTON,8]):
 		toggle()
+	elif open and (code==KEY_F1 or joy==JOY_XBOX_Y):
+		pad_open()
 	elif (code == KEY_B or (open and joy==JOY_L)) and not report.empty():
 		toggle_report()
 	elif not open:
 		return
-	elif code == KEY_ESCAPE or joy == JOY_XBOX_B:
+	elif code == KEY_ESCAPE or joy in [JOY_XBOX_B,8]:
 		close()
 	elif code == KEY_C or joy == JOY_R:
 		show_page("book" if page == "links" else "links")
@@ -342,9 +395,9 @@ func _input(event):
 		toggle_pin()
 	elif code == KEY_R or joy == JOY_XBOX_X:
 		reroll()
-	elif code in [KEY_LEFT, KEY_A] or joy == JOY_DPAD_LEFT:
+	elif code in [KEY_LEFT, KEY_A]:
 		step(-1)
-	elif code in [KEY_RIGHT, KEY_D] or joy == JOY_DPAD_RIGHT:
+	elif code in [KEY_RIGHT, KEY_D]:
 		step(1)
 	elif page == "pick" and code in [KEY_1, KEY_2, KEY_3]:
 		choose(code - KEY_1)
@@ -371,12 +424,17 @@ func set_lane(idx):
 
 
 func redraw():
+	if pad_sheet!=null:
+		pad_sheet.draw()
+		return
 	ui.clear(screen)
 	cards = []
 	switches = []
 	ui.backdrop(screen)
 	var heading = db.say("荒野电台", "WILDWAVE")
-	ui.text(screen, heading, 338, 101, 365, 78, 49)
+	ui.text(screen, heading, 338, 91, 303, 58, 40)
+	var options=db.hint("F1","Y")+db.say("    手柄设置","    Controller")
+	ui.button(screen,options,338,151,226,40,ui.MUTE,false,21).connect("pressed",self,"pad_open")
 	var desc = db.say("第 %d 波    /    电台强化  %02d", "WAVE %d    /    SIGNAL %02d")
 	if report.empty():
 		ui.text(screen, desc % [RunData.current_wave, bag.chips.size() + (1 if pending > 0 else 0)],
@@ -420,7 +478,8 @@ func draw_pick():
 		draw_card(i, start_x + i*522)
 	pick_hint = ui.text(screen, "", 190, 900, 955, 87, 26, ui.MUTE, 0, true)
 	_select(selected)
-	ui.text(screen, db.hint(db.say("左右切换     回车确认     V 稍后选", "Arrows   Enter   V to defer"),db.say("十字键切换     A 确认     B 稍后选","D-pad   A Confirm   B Later")), 1150, 906, 575, 78, 25, ui.MINT, 2)
+	var pad_pick=db.say("左摇杆 / 十字键    %s 确认    %s 稍后选","Stick / D-pad    %s Confirm    %s Later") % [db.controls.label("A"),db.controls.label("B")]
+	ui.text(screen,db.hint(db.say("左右切换     回车确认     V 稍后选", "Arrows   Enter   V to defer"),pad_pick),1150,906,575,78,24,ui.MINT,2)
 
 
 func draw_card(i, x):
@@ -499,7 +558,7 @@ func draw_guide():
 	ui.text(portrait, message, 15, 241, 496, 48, 28, c, 1)
 	ui.text(portrait, row.skill[lang], 32, 291, 462, 111, 25, ui.PAPER, 1, true)
 	ui.rect(portrait, 50, 410, 427, 2, ui.LIFT)
-	var caption = db.say("主系专精", "Mastery") if own else db.hint("Q","X")+"   " + row.active[lang]
+	var caption = db.say("主系专精", "Mastery") if own else db.bind_hint("cast","Q")+"   " + row.active[lang]
 	ui.text(portrait, caption, 18, 418, 490, 45, 23, ui.GOLD, 1)
 	var detail = row.mastery[lang] if own else row.command[lang]
 	ui.text(portrait, detail, 30, 464, 466, 90, 24, ui.MUTE, 1, true)
@@ -518,7 +577,10 @@ func draw_guide():
 		ui.text(tile, PoolStringArray(item.labels[lang]).join("    "), 144, 83, 834, 40, 22, ui.MUTE)
 		number += 1
 	var form = db.forms[lane]
-	var hint = db.say("战斗中按 ","In combat, press ")+db.hint("R","RS")+db.say(" 压轴，越早伤害越高。最后 1.2 秒按下可返还 1 金芯和 1 格冲刺。"," to finish. Early hits harder. Last 1.2s refunds 1 core and 1 dash.")
+	var window="2.4" if bag.gear.has("sundial") else "1.2"
+	var cores="2" if bag.gear.has("doublecore") else "1"
+	var amount=cores+db.say(" 金芯"," cores" if cores=="2" else " core")
+	var hint=db.say("按 %s 压轴，越早伤害越高。最后 %s 秒按下返还 %s 和 1 格冲刺。","%s to finish. Early hits harder. Last %ss refunds %s and 1 dash.") % [db.bind_hint("finish","R",true),window,amount]
 	ui.text(screen, form.name[lang]+"   ›   "+form.finisher[lang]+"      "+form.finish_tip[lang],188,908,1180,43,26,c)
 	ui.text(screen, hint, 188, 948, 1190, 44, 22, ui.MUTE)
 	var eligible = db.tunable(bag,lane)

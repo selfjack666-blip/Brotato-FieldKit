@@ -318,6 +318,8 @@ func step():
 		if in_window() and not heard:
 			heard = true
 			drive.cue("window")
+			if actor.db.pad and drive.solo:
+				actor.db.controls.buzz("window")
 		if surge.lane == "arc":
 			_trace(actor.pilot.global_position)
 	elif not trail.empty():

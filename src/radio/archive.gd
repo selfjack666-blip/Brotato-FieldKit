@@ -13,6 +13,10 @@ var thresholds = []
 var words = {}
 var auto_cast = false
 var pad = false
+var controls
+var pad_menu
+var tables=[]
+var prompts=0
 const VIEW_BUTTON = 10
 var last_wave = {}
 var tex_cache = {}
@@ -38,6 +42,9 @@ var rules = []
 
 func install(folder):
 	home = folder
+	controls=load(home.plus_file("radio/controls.gd")).new()
+	controls.restore()
+	pad_menu=load(home.plus_file("radio/pad_panel.gd"))
 	var file = File.new()
 	if file.open(home.plus_file("catalog.json"), File.READ) != OK:
 		ModLoaderLog.error("Missing Field Kit catalog", ID)
@@ -79,7 +86,11 @@ func install(folder):
 
 func _ready():
 	set_process(false)
+	pause_mode=Node.PAUSE_MODE_PROCESS
 	add_to_group("fieldkit_radio")
+	Input.connect("joy_connection_changed",self,"_connection")
+	if InputService.using_gamepad:
+		_start_pad()
 	call_deferred("_translate")
 	get_tree().connect("node_added", self, "_entered")
 
@@ -120,7 +131,9 @@ func _mount(scene):
 		return
 	if scene.filename == "res://ui/menus/shop/shop.tscn":
 		if not RunData.is_coop_run and not scene.has_node("FieldKitRadio"):
-			pad = pad or InputService.using_gamepad
+			controls.reset_nav()
+			if not pad and InputService.using_gamepad:
+				_start_pad()
 			var radio = draft_script.new()
 			radio.name = "FieldKitRadio"
 			radio.configure(self, scene)
@@ -134,7 +147,9 @@ func _mount(scene):
 			var node_name = "FieldKitPilot" + str(index)
 			if scene.has_node(node_name):
 				continue
-			pad = pad or InputService.using_gamepad
+			controls.reset_nav()
+			if not pad and InputService.using_gamepad:
+				_start_pad()
 			var pilot = battle_script.new()
 			pilot.name = node_name
 			pilot.configure(self, scene, index, loadout)
@@ -245,8 +260,7 @@ func _register(row):
 	var help = ["", ""]
 	if is_hero:
 		for j in 2:
-			help[j] = row.skill[j] + "\n[color=#" + hues[key].to_html(false) + "]Q  " + row.active[j] + "[/color]  " + row.command[j]
-			help[j] += "\n[color=#ffcf55]" + ("空格 冲刺免伤    E 回溯    3 金芯开启超频" if j == 0 else "Space: dash    E: rewind    3 cores: overdrive") + "[/color]"
+			help[j] = _hero_tip(row,j)
 	elif is_chip or not row.detail[0].empty():
 		for j in 2:
 			if is_chip:
@@ -287,6 +301,27 @@ func _translate():
 		for key in words:
 			table.add_message(key, words[key][1 if locale == "en" else 0])
 		TranslationServer.add_translation(table)
+		tables.append(table)
+
+
+func _hero_tip(row,j):
+	var skill=bind_hint("cast","Q")
+	var dash=bind_hint("dash","空格" if j==0 else "Space")
+	var rewind=bind_hint("rewind","E")
+	var body=row.skill[j]+"\n[color=#"+hues[row.key].to_html(false)+"]"+skill+"  "+row.active[j]+"[/color]  "+row.command[j]
+	var text="%s 冲刺免伤    %s 回溯    3 金芯开启超频" if j==0 else "%s: dash    %s: rewind    3 cores: overdrive"
+	return body+"\n[color=#ffcf55]"+(text % [dash,rewind])+"[/color]"
+
+
+func refresh_buttons():
+	prompts+=1
+	for key in lane_ids:
+		if not objects.has(key):
+			continue
+		var id=objects[key].name+"_INFO"
+		words[id]=[_hero_tip(entries[key],0),_hero_tip(entries[key],1)]
+		for table in tables:
+			table.add_message(id,words[id][1 if table.locale=="en" else 0])
 
 
 func language():
@@ -355,15 +390,51 @@ func tune(index,lane):
 	return changed
 
 
+func _start_pad():
+	var connected=Input.get_connected_joypads()
+	if connected.empty():
+		return
+	controls.use(connected[0])
+	pad=true
+	refresh_buttons()
+
+
+func _connection(device,connected):
+	if not connected and device==controls.device:
+		controls.release()
+		pad=false
+		refresh_buttons()
+
+
+func _input(event):
+	# Track button style on the original roster, and release triggers even
+	# when the wave node itself is paused. Never swallow a native action.
+	observe(event)
+	if get_tree().paused or not RunData.wave_in_progress:
+		controls.button(event)
+		if get_tree().paused:
+			controls.reset_nav()
+
+
 func observe(event):
-	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and abs(event.axis_value)>0.55):
-		pad = true
-	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length_squared()>6.0):
-		pad = false
+	var old_pad=pad
+	var generation=controls.generation
+	if controls.observe(event):
+		pad=true
+	elif (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed) or (event is InputEventMouseMotion and event.relative.length_squared()>16.0):
+		pad=false
+	if old_pad!=pad or generation!=controls.generation:
+		if not pad:
+			controls.reset_nav()
+		refresh_buttons()
 
 
 func hint(key,controller_key):
-	return controller_key if pad else key
+	return controls.label(controller_key) if pad else key
+
+
+func bind_hint(action,key,extra=false):
+	return controls.binding(action,null,extra) if pad else key
 
 
 func inventory(index):

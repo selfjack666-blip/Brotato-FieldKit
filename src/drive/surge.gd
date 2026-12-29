@@ -208,7 +208,7 @@ func _draw():
 		draw_arc(center,ring,start,start+min(sweep,TAU*drive.encore.WINDOW/DURATION),24,CORE,5.0,true)
 		if gold:
 			draw_arc(center,ring+6,start,start+TAU,64,Color(CORE,0.86),2.5,true)
-			var key = actor.db.hint("R","RS")
+			var key = actor.db.bind_hint("finish","R",true)
 			draw_string(callout_font,center+Vector2(-callout_font.get_string_size(key).x/2.0,ring+30),key,CORE)
 		for i in (2 if lane=="rig" else 3):
 			var angle = now*3.5+TAU*i/(2 if lane=="rig" else 3)

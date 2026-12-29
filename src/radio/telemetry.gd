@@ -24,6 +24,7 @@ var finish_scale
 var finish_time
 var finish_gold
 var finish_hint
+var pad_guide
 var clear_after = -1.0
 
 
@@ -91,6 +92,7 @@ func _layout():
 	finish_tag.hide()
 	indicator = _floating(891,560,26,Color.white)
 	link_label = _floating(847,584,25,ui.GOLD)
+	pad_guide = _floating(799,1430,24,ui.PAPER)
 
 
 func _process(delta):
@@ -110,11 +112,19 @@ func _process(delta):
 		clear_after = actor.seconds+0.32
 	offset.y = -105.0 if actor.seconds<clear_after else 0.0
 	var drive = actor.drive
-	if last_pad!=db.pad:
-		last_pad = db.pad
-		labels[0].text = db.hint("Q","X")+"  "+db.entries[actor.skill].active[db.language()]
-		labels[1].text = db.hint(db.say("空格","Space"),"RB")+db.say(" 冲刺"," Dash")
-		labels[2].text = db.hint("E","LB")+db.say(" 回溯"," Rewind")
+	if last_pad!=db.prompts:
+		last_pad = db.prompts
+		labels[0].text = db.bind_hint("cast","Q")+"  "+db.entries[actor.skill].active[db.language()]
+		labels[1].text = db.bind_hint("dash",db.say("空格","Space"))+db.say(" 冲刺"," Dash")
+		labels[2].text = db.bind_hint("rewind","E")+db.say(" 回溯"," Rewind")
+		for label in labels:
+			var size=23 if db.language()==0 else 20
+			while size>16 and ui.font(size).get_string_size(label.text).x>label.rect_size.x-3:
+				size-=1
+			label.add_font_override("font",ui.font(size))
+		var guide=db.say("%s 冲刺      %s 回溯      %s 主动技      %s 切换自动      %s 压轴","%s Dash      %s Rewind      %s Skill      %s Auto      %s Finish")
+		pad_guide.text=guide % [db.controls.binding("dash"),db.controls.binding("rewind"),db.controls.binding("cast",null,true),db.controls.binding("auto"),db.controls.binding("finish",null,true)]
+	pad_guide.visible=db.pad and actor.pad_guide_until>actor.seconds
 	var width = ((154.0 if db.language()==0 else 186.0)-(drive.capacity-1)*5.0)/drive.capacity
 	for i in pips.size():
 		var track = pips[i][0]
@@ -138,10 +148,14 @@ func _process(delta):
 	if powered:
 		var encore = drive.encore
 		var gold = encore.in_window()
-		var key = db.hint("R","RS")
+		var key = db.bind_hint("finish","R",true)
 		var color = ui.GOLD if gold else surge.tint
 		var title = db.forms[surge.lane].finisher[db.language()]
 		finish_key.text = key+"  "+(db.say("闭环放电","Short circuit") if encore.looped else title)
+		var font_size=22
+		while font_size>14 and ui.font(font_size).get_string_size(finish_key.text).x>181:
+			font_size-=1
+		finish_key.add_font_override("font",ui.font(font_size))
 		finish_key.add_color_override("font_color",color)
 		finish_scale.text = db.say("完美","GO!") if gold else ("×%.1f" % encore.multiplier())
 		finish_scale.add_color_override("font_color",ui.GOLD if gold else ui.PAPER)
@@ -150,6 +164,8 @@ func _process(delta):
 		finish_gold.rect_size.x = min(finish_time.rect_size.x,251*encore.WINDOW/surge.DURATION)
 		if gold:
 			finish_hint.text = key+db.say("  完美压轴   +1 金芯   +1 冲刺","  Perfect finish   +1 core   +1 dash")
+			if actor.gear.has("doublecore"):
+				finish_hint.text=key+db.say("  完美压轴   +2 金芯   +1 冲刺   回溯 -4s","  Perfect   +2 cores   +1 dash   Rewind -4s")
 			if encore.partner!="":
 				finish_hint.text += "  + "+db.entries[encore.partner].name[db.language()]
 		elif encore.looped:
@@ -168,7 +184,7 @@ func _process(delta):
 	link_label.text = ""
 	if actor.link_until > actor.seconds:
 		link_label.text = db.say("合频  ", "Link  ") + db.links[actor.link_flash][db.language()]
-	var state = db.hint("H","Y") + (db.say(" 自动", " Auto") if db.auto_cast else db.say(" 手动", " Manual"))
+	var state = db.bind_hint("auto","H") + (db.say(" 自动", " Auto") if db.auto_cast else db.say(" 手动", " Manual"))
 	var detail = ""
 	match actor.skill:
 		"arc":
