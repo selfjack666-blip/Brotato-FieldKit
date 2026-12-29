@@ -182,3 +182,38 @@ chrome(doc.as_uri()+"#calc", 1360, 1120, "calc")
 chrome(doc.as_uri()+"#arm", 1360, 1050, "arms")
 chrome(doc.as_uri()+"#pet", 1360, 980, "pets")
 chrome(doc.as_uri()+"#encore", 1360, 980, "encore")
+
+# The optional recordings are intentionally local only.
+viewer = ROOT/"local/playtest-310/index.html"
+if viewer.exists():
+    player = viewer.read_text(encoding="utf-8")
+    assert not re.search(r"https?://",player)
+    inject = """<script>
+    function runPreview(){
+     try{
+      const assert=(val,title)=>{if(!val)throw new Error(title)}
+      assert(roster.length===6 && list.children.length===6,'all chapters')
+      assert(document.documentElement.scrollWidth<=innerWidth,'horizontal overflow')
+      assert(!v.error && !!v.canPlayType('video/mp4'),'local video')
+      for(let i=0;i<6;i++){
+       list.children[i].click()
+       v.pause()
+       assert(Math.abs(v.currentTime-i*4.5)<0.12,'jump '+i)
+       assert($('skill').textContent.includes(roster[i].move),'caption '+i)
+       assert($('tip').textContent.includes(roster[i].assist),'tip '+i)
+      }
+      $('first').click()
+      assert(first && v.src.endsWith('opening.mp4'),'switch to first wave')
+      list.children[4].click()
+      assert(!first && v.src.endsWith('reel.mp4') && active===4,'return to chapter')
+      v.pause()
+      document.body.dataset.test='PASS'
+     }catch(err){document.body.dataset.test='FAIL '+err.message}
+    }
+    window.addEventListener('load',runPreview)
+    </script>"""
+    player_test = QA/"preview.html"
+    player = player.replace('<meta charset="utf-8">','<meta charset="utf-8"><base href="'+viewer.parent.as_uri()+'/">',1)
+    player_test.write_text(player.replace("</body>",inject+"</body>"), encoding="utf-8")
+    chrome(player_test.as_uri(), 1360, 960, "preview_checks", True)
+    chrome(viewer.as_uri(), 1360, 958, "preview")

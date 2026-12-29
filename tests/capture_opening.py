@@ -1,5 +1,6 @@
 """Optional silent real-game clip. Requires the isolated editor, FFmpeg and ffprobe."""
 from argparse import ArgumentParser
+from base64 import b64encode
 from hashlib import sha256
 import json
 import os
@@ -13,13 +14,52 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import lab
+from content import catalog
+from overdrive import tuning
 from verify import validate_build
+
+
+def player(out,digest):
+    # Reference the two local movies. Game footage is never in the mod or Git.
+    for key in ("opening","reel"):
+        record = out/(key+".json")
+        media = out/(key+".mp4")
+        if not record.is_file() or not media.is_file():
+            return
+        info = json.loads(record.read_text(encoding="utf-8"))
+        if info["sha256"]!=digest or info["clip_sha256"]!=sha256(media.read_bytes()).hexdigest():
+            print("Capture both clips for the same package before building the player.")
+            return
+    times = {name:int(n)/30 for name,n in re.findall(r"REEL (\w+) first=(\d+)","\n".join(info["events"]))}
+    data = catalog()
+    rows = {row["key"]:row for row in data["entries"]}
+    drive = tuning()
+    def icon(key):
+        png = (ROOT/"art/radio"/(key+".png")).read_bytes()
+        return "data:image/png;base64," + b64encode(png).decode("ascii")
+    roster = []
+    for i,pet in enumerate(drive["pets"]):
+        lane = pet["lane"]
+        form = drive["forms"][lane]
+        roster.append(dict(time=times[lane],hero=rows[lane]["name"][0],move=form["finisher"][0],
+                           pet=pet["name"][0],heroArt=icon(lane),petArt=icon(pet["key"]),
+                           color="#"+data["colors"][i],assist=pet["assist"][0],tip=form["finish_tip"][0]))
+    html = (ROOT/"tests/capture/player.html").read_text(encoding="utf-8")
+    assert html.count("/*MOVES*/null")==1
+    html = html.replace("/*MOVES*/null",json.dumps(roster,ensure_ascii=False).replace("</","<\\/"))
+    (out/"index.html").write_text(html,encoding="utf-8",newline="\n")
+    print("Player",out/"index.html")
 
 
 def main():
     parser = ArgumentParser()
     parser.add_argument("--reel",action="store_true",help="Record six controlled combat demonstrations")
+    parser.add_argument("--index",action="store_true",help="Rebuild just the player from two existing clips")
     args = parser.parse_args()
+    out = ROOT / "local" / "playtest-310"
+    if args.index:
+        player(out,validate_build(lab.build()))
+        return
     mode = "reel" if args.reel else "opening"
     com = {key:shutil.which(key) for key in ("ffmpeg","ffprobe")}
     if not all(com.values()):
@@ -35,7 +75,6 @@ def main():
         if name.endswith(".tscn"):
             script = script.replace("/radio.gd", "/"+mode+".gd")
         (folder/name).write_text(script,encoding="utf-8")
-    out = ROOT / "local" / "playtest-310"
     out.mkdir(parents=True, exist_ok=True)
     log = lab.V1 / "logs" / (mode+".log")
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -96,6 +135,7 @@ def main():
         (out/(mode+".json")).write_text(json.dumps(dict(sha256=digest,video=streams[0],
             clip_sha256=sha256(clip.read_bytes()).hexdigest(),events=messages),indent=2),encoding="utf-8")
         print(out/clip.name,streams[0])
+        player(out,digest)
 
 
 if __name__=="__main__":
