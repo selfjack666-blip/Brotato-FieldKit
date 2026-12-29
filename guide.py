@@ -64,7 +64,8 @@ def generate():
     for gun in drive["arms"]:
         tags = [data["statNames"][k] for k in gun["scales"]]
         data["entries"].append(dict(gun, kind="arm", labels=[tags], prices=drive["prices"]))
-    assert len({row["key"] for row in data["entries"]}) == len(data["entries"]) == 71
+    assert len({row["key"] for row in data["entries"]}) == len(data["entries"]) == 101
+    assert sum(row["kind"]=="good" for row in data["entries"]) == 59
     for row in data["entries"]:
         if row["kind"] == "hero":
             row["weapons"] = [WEAPONS[k] for k in row["weapons"]]
@@ -75,6 +76,9 @@ def generate():
         folder = ROOT / "art" if row.get("legacy") else ROOT / "art/radio"
         icon = (folder / (row["key"] + ".png")).read_bytes()
         row["img"] = "data:image/png;base64," + b64encode(icon).decode("ascii")
+        if row["kind"] == "pet":
+            frames = (ROOT/"art/motions"/(row["key"]+".png")).read_bytes()
+            row["frames"] = "data:image/png;base64," + b64encode(frames).decode("ascii")
     template = (ROOT / "docs/guide.html").read_text(encoding="utf-8")
     assert template.count("/*CATALOG*/null") == 1
     data_json = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
