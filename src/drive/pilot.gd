@@ -78,7 +78,7 @@ func cue(key):
 
 
 func _set_slots():
-	capacity = 2
+	capacity = 4 if actor.gear.has("rollers") else 2
 	if actor.gear.has("axle"):
 		capacity += int(clamp(floor(Utils.get_capped_stat(Keys.stat_dodge_hash, actor.slot)/10.0),0,3))
 	charges = min(charges,capacity)
@@ -143,6 +143,9 @@ func dash(wanted = Vector2.ZERO):
 	protect(0.32)
 	cue("dash")
 	actor._count("dash")
+	if actor.gear.has("rollers") and actor.totals.events.dash%2==0:
+		actor._burst(origin,285,"guard",1.9)
+		actor._count("rollers")
 	actor._flash(origin,60,GRID)
 	if actor.gear.has("axle"):
 		actor._drop(origin,0.52,1.8,"axle")
@@ -216,6 +219,11 @@ func rewind():
 	actor._flash(now,130,TEAL)
 	actor._flash(then,104,TEAL)
 	actor._line(now,then,"bloom")
+	if actor.gear.has("backtrack"):
+		recharge(capacity*RECHARGE)
+		for spot in [now,then]:
+			actor._burst(spot,237,"guard",1.65)
+			actor._count("backtrack")
 	if actor.gear.has("tape"):
 		var power = WeaponService.apply_damage_bonus(15 + 12*damage_taken,actor.slot)
 		for enemy in actor.spawner.get_all_enemies().duplicate():

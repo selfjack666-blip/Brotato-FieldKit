@@ -5,6 +5,7 @@ from struct import pack
 
 RATE = 22050
 LENGTHS = dict(dash=.16, recall=.34, chip=.112, counter=.215, burst=.47, window=.15, finish=.42)
+LENGTHS.update(volt=.193, aegis=.203, tuber=.234, maw=.206, blade=.19, blister=.22)
 
 
 def samples(name):
@@ -40,6 +41,18 @@ def samples(name):
             if u:
                 value += sin(2*pi*(68*u+3.6*(1-exp(-56*u))))*exp(-11*u)
                 value += (.63*noise+.48*snap)*exp(-42*u)+air*exp(-8*u)
+        elif name == "volt":
+            value = (noise-.5*air)*(.52+.48*sin(155*t))*exp(-14*t) + .45*whirr*exp(-23*t)
+        elif name == "aegis":
+            value = (snap+.35*air)*exp(-22*t) + .5*thud*exp(-46*t)
+        elif name == "tuber":
+            value = .82*air*exp(-14*t) + .37*sin(2*pi*(95*t+1500*t*t))*exp(-21*abs(t-.07))
+        elif name == "maw":
+            value = (1.4*air+thud)*exp(-18*t) + (.47*noise+.44*thud)*exp(-48*abs(t-.054))
+        elif name == "blade":
+            value = (.74*air+.35*whirr)*sin(pi*x)**1.7 + .25*snap*exp(-30*t)
+        elif name == "blister":
+            value = .67*thud*exp(-17*t)+(.9*air+.17*noise)*exp(-26*t)+.18*whirr*exp(-38*abs(t-.059))
         else:
             value = 1.17*thud*exp(-10*t) + (air+snap*.24)*exp(-6*t)
             value += (.37*whirr+noise)*exp(-35*abs(t-.059))*.47

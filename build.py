@@ -28,11 +28,16 @@ def build():
     drive = tuning()
     expected[f"{prefix}/tuning.json"] = json.dumps(drive, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     members += [src / "drive" / f"{stem}.gd" for stem in
-                ("stat_rules", "wild_tip", "shop_weights", "armory", "pilot", "weapons", "companion", "spectacle", "surge", "encore")]
+                ("stat_rules", "wild_tip", "shop_weights", "armory", "pilot", "weapons", "companion", "pet_tracks", "spectacle", "surge", "encore")]
     for cue in LENGTHS:
         expected[f"{prefix}/audio/{cue}.pcm"] = samples(cue)
     for pet in drive["pets"]:
         expected[f"{prefix}/drive/{pet['key']}.tscn"] = pet_scene(pet["key"]).encode("utf-8")
+        book = ROOT / "art/motions" / (pet["key"] + ".png")
+        pixels = book.read_bytes()
+        if not pixels.startswith(b"\x89PNG\r\n\x1a\n") or pixels[16:24] != (640).to_bytes(4, "big")*2:
+            raise ValueError(f"Expected a four by four pet atlas: {book}")
+        expected[f"{prefix}/motions/{book.name}"] = pixels
     for row in data["entries"] + drive["rules"] + drive["arms"] + drive["pets"]:
         for part in ("", "_hat", "_face") if row.get("kind") == "hero" else (("", "_hand") if "source" in row else ("",)):
             file = ROOT / "art" / "radio" / (row["key"] + part + ".png")

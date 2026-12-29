@@ -34,6 +34,9 @@ func install(db):
 		item.effects = [pet]
 		db.pets.append(row.key)
 		ItemService.fieldkit_pets[item.my_id_hash] = true
+		var equipment = db.objects[row.gear]
+		ItemService.fieldkit_bonds[item.my_id_hash] = equipment.my_id_hash
+		ItemService.fieldkit_bonds[equipment.my_id_hash] = item.my_id_hash
 	for row in book.arms:
 		var stock = ItemService.get_element_safe(ItemService.weapons, "weapon_" + row.source + "_1")
 		if stock == null:

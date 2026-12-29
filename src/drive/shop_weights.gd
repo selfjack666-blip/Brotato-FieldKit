@@ -5,6 +5,8 @@ extends "res://singletons/item_service.gd"
 var fieldkit_weighted = true
 var fieldkit_shelf = {}
 var fieldkit_pets = {}
+var fieldkit_bonds = {}
+var fieldkit_wanted = {}
 var fieldkit_customer = -1
 var fieldkit_loadout = {}
 var fieldkit_seen = 0
@@ -15,6 +17,14 @@ func get_player_shop_items(wave: int, player_index: int, args: ItemServiceGetSho
 		return .get_player_shop_items(wave, player_index, args)
 	fieldkit_customer = player_index
 	fieldkit_loadout.clear()
+	fieldkit_wanted.clear()
+	var held = {}
+	for item in RunData.get_player_items_ref(player_index):
+		if fieldkit_bonds.has(item.my_id_hash):
+			held[item.my_id_hash] = true
+	for id in held:
+		if not held.has(fieldkit_bonds[id]):
+			fieldkit_wanted[fieldkit_bonds[id]] = true
 	fieldkit_seen = 0
 	for weapon in RunData.get_player_weapons_ref(player_index):
 		if weapon.weapon_id.begins_with("weapon_fieldkit_"):
@@ -43,6 +53,14 @@ func _get_rand_item_for_wave(wave: int, player_index: int, type: int, args: GetR
 			var extra = ._get_rand_item_for_wave(wave, player_index, type, args)
 			if fieldkit_shelf.has(extra.my_id_hash) or (_try<3 and fieldkit_pets.has(extra.my_id_hash)):
 				pick = extra
+		# Look for a pet's matching piece (or vice versa) within the rolled
+		# tier. Never force an offer or touch the player's locked items.
+		if fieldkit_seen==0 and not fieldkit_wanted.empty() and not fieldkit_wanted.has(pick.my_id_hash):
+			for _match in 5:
+				var candidate = ._get_rand_item_for_wave(wave,player_index,type,args)
+				if fieldkit_wanted.has(candidate.my_id_hash):
+					pick = candidate
+					break
 		if fieldkit_shelf.has(pick.my_id_hash) or fieldkit_pets.has(pick.my_id_hash):
 			fieldkit_seen += 1
 	elif type == TierData.WEAPONS:

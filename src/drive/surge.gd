@@ -4,7 +4,7 @@ extends Node2D
 const CORE = Color("#ffd553")
 const INK = Color("#251928")
 const HOT = Color("#fff9c6")
-const DURATION = 5.0
+var DURATION = 5.0
 const REQUIRED = 3
 var actor
 var drive
@@ -28,6 +28,7 @@ var prime = false
 
 func configure(host,mobility):
 	actor = host
+	DURATION = 8.0 if actor.gear.has("sundial") else 5.0
 	drive = mobility
 	lane = actor.form
 	title = actor.db.forms[lane].name[actor.db.language()]
@@ -63,6 +64,11 @@ func collect(source):
 	actor._count(source)
 	var here = actor.pilot.global_position
 	actor.bursts.emit("jackpot",here,102,CORE,0.3)
+	if actor.gear.has("seedpouch"):
+		for side in [-1,1]:
+			var site = drive.bounded(here+Vector2(side*147,0))
+			actor._plant(site,"seedpouch")
+			actor.bursts.emit("petals",site,88,actor.db.hues.bloom,0.4)
 	if charge < REQUIRED:
 		drive.cue("chip" if source=="core" else "counter")
 		flash = actor.seconds+0.82

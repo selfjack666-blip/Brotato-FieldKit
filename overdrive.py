@@ -91,6 +91,70 @@ WILD = [
 ]
 
 
+WILD.extend([
+    rule("marrow", "bloom", "造血骨髓", "Blood Orchard", 1, 45, dict(leech=3),
+         "每 1% 正生命窃取 +10 生命再生。每点正再生再 +2 最大生命，先于巨人酵母",
+         "+10 HP Regeneration per positive Life Steal. Each positive Regeneration then grants 2 Max HP before Giant Yeast"),
+    rule("bunker", "guard", "肉身堡垒", "Meat Fortress", 2, 61, dict(hp=14),
+         "每满 25 最大生命，额外 +3 护甲。先于钨钢假牙和一命通关，最多 +999",
+         "+3 Armor per 25 Max HP before Tungsten Teeth and One Hit Wonder. Up to +999"),
+    rule("giantstar", "fuse", "红巨星", "Red Giant", 3, 115, dict(attack=-20),
+         "每把 IV 阶武器让总伤害变成 3 倍。6 把 ×729，面板伤害最高 +99999%",
+         "Triple total Damage per tier IV weapon. ×729 at 6, up to +99999% Damage"),
+    rule("insurance", "mark", "过期保险", "Expired Insurance", 1, 47, dict(dodge=12),
+         "正闪避每 1% 额外 +2% 暴击率。闪避每超过 60% 一点，再 +20% 伤害",
+         "+2% Crit per positive Dodge. Gain +20% Damage per point of Dodge above 60%"),
+    rule("reverse", "arc", "倒车档", "Reverse Gear", 0, 26, dict(speed=-12),
+         "把负速度翻成正数，每翻转 1% 再 +5% 攻速。陆行锚仍按负速度结算",
+         "Turn negative Speed positive and gain 5% Attack Speed for each point flipped. Land Anchor still applies"),
+    rule("disco", "rig", "六色灯球", "Disco Reactor", 2, 74, dict(eng=5),
+         "每拥有一种不同流派的电台强化，总伤害翻倍。每系只算一次，最多 ×64",
+         "Double total Damage for every distinct radio discipline in your cards, up to ×64"),
+])
+
+GEAR = [
+    rule("thunderbill", "arc", "雷鸣鸟哨", "Thunder Whistle", 0, 28, dict(elem=4),
+         "雷喉鸦充能距离减半，连电额外弹跳 3 次",
+         "Volt Vulture charges in half the distance and chains to 3 extra enemies"),
+    rule("ratchet", "rig", "反击棘轮", "Return Ratchet", 1, 45, dict(eng=5),
+         "反甲虫拦弹冷却缩至 0.55 秒，反击同时瞄准 3 个敌人",
+         "Shellback blocks every 0.55s and counters up to 3 targets"),
+    rule("rootpot", "bloom", "贪吃花盆", "Bottomless Pot", 0, 30, dict(harvest=12),
+         "食腐根每 3 秒咬一次，回复 4 生命，受伤时也能播种",
+         "Carrion Root bites every 3s, heals 4 HP and plants even while injured"),
+    rule("chewtoy", "guard", "磨牙轮胎", "Chew Tire", 1, 45, dict(melee=5),
+         "三眼獒扑咬半径 ×1.5，0.3 秒后在落点再咬一次",
+         "Tri-Maw pounces in a 50% larger radius and bites again at the landing spot after 0.3s"),
+    rule("inductor", "mark", "牵引线圈", "Tractor Coil", 1, 44, dict(luck=18),
+         "磁尾蛭每次吸取上限 3 → 6，每吸 3 份就充能并发射磁刃",
+         "Magnet Leech retrieves up to 6 materials and charges a magnetic blade every 3"),
+    rule("torpedo", "fuse", "鱼雷罐头", "Tinned Torpedoes", 1, 48, dict(elem=5),
+         "爆浆豚每次吐 4 枚炸弹，回溯引爆后立刻重新装填",
+         "Blowfuse spits 4 bombs per volley and reloads instantly on Rewind"),
+]
+
+GADGETS = [
+    rule("rollers", "arc", "音爆轮鞋", "Sonic Skates", 1, 52, dict(speed=6),
+         "冲刺容量 +2，每第 2 次冲刺从起点发出震波",
+         "Hold 2 more dashes. Every second dash sends a shockwave from the starting point"),
+    rule("backtrack", "guard", "回程车票", "Return Ticket", 1, 47, dict(armor=2),
+         "回溯时补满冲刺，并在出发点与落点各产生一次震地",
+         "Rewind restores all dashes and slams both ends of the trip"),
+    rule("sundial", "rig", "停摆沙漏", "Still Hourglass", 2, 68, dict(attack=10),
+         "超频延长到 8 秒，最后 2.4 秒均能打出完美压轴",
+         "Overdrive lasts 8s. Land a perfect finisher in the last 2.4s"),
+    rule("doublecore", "mark", "双黄蛋", "Double Yolk", 2, 73, dict(crit=8),
+         "完美压轴保留 2 颗金芯，回溯剩余冷却减少 4 秒",
+         "Perfect finishers keep 2 cores and shorten remaining Rewind cooldown by 4s"),
+    rule("firecracker", "fuse", "开席礼炮", "Party Cannon", 1, 56, dict(damage=12),
+         "施放主动技时，向附近生命最高的敌人倾泻 6 枚延时炸弹",
+         "On active skill use, drop 6 timed bombs around the toughest nearby enemy"),
+    rule("seedpouch", "bloom", "炸芽豆荚", "Pop Seeds", 0, 30, dict(regen=3),
+         "每次捡到金芯或冲刺反击充能，在身边播种 2 株爆炸幼苗",
+         "Charge a core by pickup or dash counter to plant 2 explosive sprouts nearby"),
+]
+
+
 def arm(key, lane, zh, en, source, extra_set, damage, cooldown, reach, critical, scales,
         text, english, *, pellets=None, pierce=None, bounce=None, spread=0.0, crit_mult=2.0):
     return dict(key=key, lane=lane, name=[zh, en], source=source, extra_set=extra_set,
@@ -141,8 +205,8 @@ PETS = [
               "每移动 420 距离，连电 3 个目标。冲刺直接充满。受元素伤害加成",
               "Move 420 units to chain through 3 enemies. Dash to charge instantly. Scales with Elemental Damage"),
     companion("aegis", "rig", "反甲虫", "Shellback", 1, 46, "eng",
-              "每 1.6 秒拦截身边一发敌弹并反击。受工程学加成",
-              "Every 1.6s intercept a nearby enemy bullet and counter. Scales with Engineering"),
+              "每 1.6 秒拦弹反击。近身还能用双钳剪击，受工程学加成",
+              "Intercept a shot and counter every 1.6s. Also snaps at close targets. Scales with Engineering"),
     companion("tuber", "bloom", "食腐根", "Carrion Root", 1, 43, "harvest",
               "每 6 秒咬一口敌人，回复 2 生命。满血改为播种，回溯刷新冷却",
               "Bites every 6s. Heal 2 HP or plant a sprout at full health. Rewind resets the bite"),
@@ -150,8 +214,8 @@ PETS = [
               "每 2.4 秒扑咬一片敌人。冲刺后追加一扑。受近战伤害和护甲加成",
               "Pounces every 2.4s. Dash for an extra pounce. Scales with Melee Damage and Armor"),
     companion("magnet", "mark", "磁尾蛭", "Magnet Leech", 1, 45, "luck",
-              "每 0.8 秒吸回至多 3 份地面材料。吸到 6 份后，冲刺充能快进 1 秒",
-              "Retrieve up to 3 loose materials every 0.8s. Every 6 retrieved advance dash recharge by 1s"),
+              "每 0.8 秒吸回 3 份材料。每吸 6 份发射磁刃，冲刺充能快进 1 秒",
+              "Retrieve up to 3 materials every 0.8s. Every 6 retrieved fire a blade and advance dash recharge by 1s"),
     companion("blister", "fuse", "爆浆豚", "Blowfuse", 2, 59, "elem",
               "每 3 秒向敌群吐两枚延时炸弹，回溯引爆所有烟花。受元素和爆炸加成",
               "Spit 2 delayed bombs every 3s. Rewind detonates all fireworks. Scales with Elemental and Explosions"),
@@ -230,8 +294,8 @@ AWAKEN = {
 
 
 def tuning():
-    keys = {r["key"] for r in ARMS + RULES + WILD + PETS}
-    assert len(keys) == 36 and not keys.intersection(r["key"] for r in catalog()["entries"])
+    keys = {r["key"] for r in ARMS + RULES + WILD + GEAR + GADGETS + PETS}
+    assert len(keys) == 54 and not keys.intersection(r["key"] for r in catalog()["entries"])
     assert [w["lane"] for w in ARMS] == list(LANES)
     for arm_data in ARMS:
         assert all(len(row) == 4 for row in [arm_data["damage"], arm_data["cooldown"], *arm_data["scales"].values()])
@@ -239,6 +303,10 @@ def tuning():
     assert set(FINISHERS) == set(FORMS) == set(LANES)
     forms = {k: dict(v, finisher=FINISHERS[k][0], finish_tip=FINISHERS[k][1]) for k, v in FORMS.items()}
     assert {p["key"] for p in PETS} == set(ASSISTS) and [p["lane"] for p in PETS] == list(LANES)
-    pets = [dict(p, assist=ASSISTS[p["key"]]) for p in PETS]
-    return {"forms": forms, "pets": pets, "rules": RULES + [dict(r, wild=True) for r in WILD],
+    assert [r["lane"] for r in GEAR] == list(LANES)
+    pets = [dict(p, assist=ASSISTS[p["key"]], gear=g["key"]) for p,g in zip(PETS,GEAR)]
+    rules = RULES + [dict(r, wild=True) for r in WILD]
+    rules += [dict(g, buddy=p["key"]) for p,g in zip(PETS,GEAR)]
+    rules += [dict(g, gadget=True) for g in GADGETS]
+    return {"forms": forms, "pets": pets, "rules": rules,
             "arms": arms, "prices": [21, 40, 76, 144]}

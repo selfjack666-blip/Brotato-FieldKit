@@ -1,7 +1,7 @@
 extends Node2D
 # Floor effects use the wave clock, never wall time or a timer surviving a room.
 # The six finishers spend the current burst. They cannot mint their own cores.
-const WINDOW = 1.2
+var WINDOW = 1.2
 const TRAIL_LIMIT = 32
 const MAX_FIELDS = 6
 const GARDEN = 246.0
@@ -27,6 +27,7 @@ var partner = ""
 
 func configure(host, mobility):
 	actor = host
+	WINDOW = 2.4 if actor.gear.has("sundial") else 1.2
 	drive = mobility
 	surge = drive.surge
 
@@ -138,6 +139,10 @@ func finish():
 	actor._count("finish_"+lane)
 	if gold:
 		surge.charge = 1
+		if actor.gear.has("doublecore"):
+			surge.charge = 2
+			drive.chronos = max(0,drive.chronos-4.0)
+			actor._count("doublecore")
 		drive.recharge(drive.RECHARGE)
 		actor._count("perfect")
 	drive.cue("finish")

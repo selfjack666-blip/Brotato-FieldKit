@@ -27,22 +27,26 @@ var blocks_left = 0
 var heavy_bite = false
 var blast_at = -1.0
 var blast_center = Vector2.ZERO
-var species_size = {"volt":67,"aegis":69,"tuber":68,"maw":72,"magnet":69,"blister":66}
+var poses = []
+var pose_index = 0
+var action_at = -5.0
+var action_length = 0.45
+var facing_left = false
+var winding = false
+var trained = false
+var snip_at = 0.0
+var second_at = -1.0
+var second_pos = Vector2.ZERO
+var second_power = 0.0
+var blades = 0
+var blade_at = 0.0
 
 
 func _enter_tree():
 	radio = get_tree().get_nodes_in_group("fieldkit_radio")[0]
-	# Share the small version across waves and instances. Never resize the
-	# full-resolution inventory icon or read it back from the GPU per wave.
-	var key = species+"_sprite"
-	if not radio.tex_cache.has(key):
-		var tex = ImageTexture.new()
-		var art = radio.objects[species].icon.get_data()
-		art.resize(species_size[species],species_size[species],Image.INTERPOLATE_LANCZOS)
-		art.generate_mipmaps()
-		tex.create_from_image(art,Texture.FLAG_FILTER | Texture.FLAG_MIPMAPS)
-		radio.tex_cache[key]=tex
-	$Animation/Sprite.texture = radio.tex_cache[key]
+	poses = radio.pet_book(species)
+	$Animation/Sprite.texture = poses[0] if not poses.empty() else radio.objects[species].icon
+	mirror_sprite_with_movement = false
 	tint = radio.hues[radio.entries[species].lane]
 	phase = radio.pets.find(species)*TAU/6.0
 	timer = 0.45 + radio.pets.find(species)*0.19
@@ -82,11 +86,62 @@ func _pet_damage(base, amounts):
 	return WeaponService.apply_damage_bonus(flat,player_index)
 
 
-func _strike(target,damage,lane):
-	if actor._alive(target):
-		actor._line(global_position+Vector2.UP*23,target.global_position+Vector2.UP*16,lane)
-		actor._damage(target,damage)
-		flash_left = 0.26
+func _mouth():
+	return sprite.global_position+Vector2(-29 if facing_left else 29,sprite.offset.y)
+
+
+func _face(at):
+	if abs(at.x-global_position.x)>3:
+		facing_left=at.x<global_position.x
+	sprite.flip_h=facing_left
+
+
+func _action(at,length=0.47):
+	_face(at)
+	action_at=actor.seconds
+	action_length=length
+	flash_left=0.18
+	winding=false
+	actor._count("pose_"+species)
+
+
+func _pose(now):
+	if poses.empty():
+		return
+	var index=int(floor(now*8.0+phase))%4
+	var age=now-action_at
+	if winding:
+		index=4+int(clamp((0.125-timer)*24.0,0,2))
+	elif rush:
+		index=5 if sprint_until-now>0.31 else 7
+	elif age<action_length:
+		index=7+int(clamp(floor(9.0*age/action_length),0,8))
+	elif species=="volt" and travel>=_capacity()*0.78:
+		index=4+int(clamp((travel/_capacity()-0.78)*10,0,2))
+	elif abs(_current_movement.x)>8:
+		facing_left=_current_movement.x<0
+	sprite.flip_h=facing_left
+	if index!=pose_index:
+		pose_index=index
+		sprite.texture=poses[index]
+
+
+func _capacity():
+	return 210.0 if trained else 420.0
+
+
+func _wind(radius):
+	var prey=actor._target(global_position,radius)
+	if prey==null:
+		return
+	_face(prey.global_position)
+	winding=true
+	timer=0.125
+
+
+func _paint(kind,origin,targets,big=false,radius=0):
+	if not targets.empty() and is_instance_valid(actor.pet_tracks):
+		actor.pet_tracks.paint(kind,origin,targets,big,radius)
 
 
 func fieldkit_assist(owner_actor,key,focus):
@@ -109,11 +164,14 @@ func fieldkit_assist(owner_actor,key,focus):
 			blocks_left = 3
 			timer = 0.0
 		"tuber":
+			var sites = []
 			for side in [-1,1]:
 				var pos = actor.drive.bounded(here+Vector2(side*164,0))
 				actor._plant(pos,"assist_seed")
 				actor.growth.back().ready = actor.seconds
-				actor._line(global_position,pos,lane)
+				sites.append(pos)
+			_action(here)
+			_paint("bloom",_mouth(),sites,true)
 		"maw":
 			heavy_bite = true
 			if not rush:
@@ -122,6 +180,7 @@ func fieldkit_assist(owner_actor,key,focus):
 			var pulled = _collect(9,1200)
 			actor.totals.events["assist_pull"] = actor.totals.events.get("assist_pull",0)+pulled
 		"blister":
+			_action(focus)
 			blast_center = focus
 			blast_at = actor.seconds+1.0
 			actor._line(global_position,focus,lane)
@@ -147,6 +206,7 @@ func _physics_process(delta: float) -> void:
 		actor._count("assist_blast")
 	if not loaded:
 		last = pos
+		trained = actor.gear.has(radio.entries[species].gear)
 		loaded = true
 	var dashed = actor.totals.events.get("dash",0) > seen_dash
 	var recalled = actor.totals.events.get("rewind",0) > seen_rewind
@@ -161,8 +221,18 @@ func _physics_process(delta: float) -> void:
 			for i in range(actor.shells.size()-1,-1,-1):
 				actor._detonate(i)
 			actor._count("blister_recall")
+			if trained:
+				timer = 0.0
 	if species=="volt":
-		travel = 420.0 if dashed else min(420.0, travel+walked)
+		travel = _capacity() if dashed else min(_capacity(), travel+walked)
+	if species=="aegis" and now>=snip_at:
+		_snip()
+	if species=="magnet" and blades>0 and now>=blade_at:
+		_blade()
+	if second_at>=0 and now>=second_at:
+		second_at=-1.0
+		_bite_area(second_pos,224,second_power)
+		actor._count("chewtoy")
 	if species=="maw" and dashed:
 		bite_extra = true
 		timer = 0.0
@@ -187,8 +257,6 @@ func _physics_process(delta: float) -> void:
 		sprite.offset.y = -24.0*sin(PI*clamp((sprint_until-now)/0.36,0.0,1.0))
 	else:
 		sprite.offset.y = -abs(sin((11 if walking else 4)*now+phase))*bounce
-	if abs(_current_movement.x)>8:
-		sprite.flip_h = _current_movement.x<0
 	sprite.rotation = (0.12 if rush else 0.055)*sin(now*9.0+phase)
 	timer -= delta
 	if not rush and timer<=0:
@@ -200,13 +268,22 @@ func _physics_process(delta: float) -> void:
 				timer = 0.06
 				_intercept()
 			"tuber":
-				_feed()
+				if winding:
+					winding=false
+					_feed()
+				else:
+					_wind(510)
 			"maw":
 				_leap()
 			"magnet":
 				_collect()
 			"blister":
-				_spit()
+				if winding:
+					winding=false
+					_spit()
+				else:
+					_wind(725)
+	_pose(now)
 	if flash_left>0:
 		flash_left = max(0.0,flash_left-delta)
 		sprite.self_modulate = Color.white.linear_interpolate(Color(1.55,1.55,1.55),flash_left*3.0)
@@ -215,23 +292,27 @@ func _physics_process(delta: float) -> void:
 
 
 func _chain(extra = false):
-	if not extra and travel<420:
+	if not extra and travel<_capacity():
 		return
 	var used = []
+	var chain = []
 	var where = global_position
 	var power = _pet_damage(5,[[Keys.stat_elemental_damage_hash,0.85]])
-	for _i in (6 if extra else 3):
+	var jumps = (6 if extra else 3)+(3 if trained else 0)
+	for _i in jumps:
 		var enemy = actor._target(where,520,used)
 		if enemy==null:
 			break
 		used.append(enemy)
 		var dest = enemy.global_position
-		actor._line(where+Vector2.UP*20,dest+Vector2.UP*15,"arc")
+		chain.append(dest+Vector2.UP*15)
 		actor._damage(enemy,power)
 		if extra:
 			actor._count("assist_zap")
 		where = dest
 	if not used.empty():
+		_action(chain[0],0.36)
+		_paint("volt",_mouth(),chain,extra)
 		if not extra:
 			timer = 0.32
 			travel = 0
@@ -257,32 +338,56 @@ func _intercept():
 	# Resolve through the enemy's hitbox so its own return-to-pool callback
 	# and any special hit behaviour still run, just as with native shields.
 	best._hitbox.hit_something(self,0)
-	timer = 1.6
+	timer = 0.55 if trained else 1.6
 	if rapid:
 		blocks_left -= 1
 		actor._count("assist_block")
 		if blocks_left>0:
 			timer = 0.10
-	actor._line(global_position,where,"rig")
-	actor._flash(where,104,tint)
-	var enemy = actor._target(where,805)
-	if enemy!=null:
-		_strike(enemy,_pet_damage(14,[[Keys.stat_engineering_hash,1.8]]),"rig")
+	var used = []
+	var points = [where]
+	_action(where,0.35)
+	for _i in (3 if trained else 1):
+		var enemy = actor._target(where,805,used)
+		if enemy==null:
+			break
+		used.append(enemy)
+		points.append(enemy.global_position+Vector2.UP*16)
+		actor._damage(enemy,_pet_damage(14,[[Keys.stat_engineering_hash,1.8]]))
+		actor._count("aegis_bolt")
+	_paint("aegis",_mouth(),points,rapid)
 	flash_left = 0.26
 	actor._count(species)
+
+
+func _snip():
+	snip_at=actor.seconds+0.18
+	var target=actor._target(global_position,161)
+	if target==null:
+		return
+	var dest=target.global_position+Vector2.UP*17
+	_action(dest,0.38)
+	_paint("jaw",_mouth(),[dest])
+	actor._damage(target,_pet_damage(7,[[Keys.stat_engineering_hash,1.0]]))
+	actor._count("aegis_snip")
+	snip_at=actor.seconds+2.0
 
 
 func _feed():
 	var enemy = actor._target(global_position,510)
 	if enemy==null:
 		return
-	_strike(enemy,_pet_damage(8,[[Keys.stat_harvesting_hash,0.5]]),"bloom")
-	if keeper.current_stats.health < keeper.max_stats.health:
-		actor._heal(2)
-	else:
+	var target=enemy.global_position+Vector2.UP*18
+	_action(target,0.49)
+	_paint("tuber",_mouth(),[target])
+	actor._damage(enemy,_pet_damage(8,[[Keys.stat_harvesting_hash,0.5]]))
+	var hurt=keeper.current_stats.health < keeper.max_stats.health
+	if hurt:
+		actor._heal(4 if trained else 2)
+	if not hurt or trained:
 		actor._plant(keeper.global_position,"tuber_seed")
 	actor._count(species)
-	timer = 6.0
+	timer = (3.0 if trained else 6.0)-0.125
 
 
 func _leap():
@@ -293,16 +398,19 @@ func _leap():
 	goal = aim
 	sprint_until = actor.seconds+0.36
 	rush = true
-	actor._line(global_position+Vector2.UP*19,aim,"guard")
+	_face(aim)
+	_paint("pounce",_mouth(),[aim])
 
 
 func _bite():
 	rush = false
 	var power = _pet_damage(10,[[Keys.stat_melee_damage_hash,1.2],[Keys.stat_armor_hash,0.8]])
-	for unit in actor.spawner.get_all_enemies().duplicate():
-		if actor._alive(unit) and global_position.distance_squared_to(unit.global_position)<149*149:
-			actor._damage(unit,power)
-	actor._flash(global_position,149,tint)
+	_action(aim,0.41)
+	_bite_area(global_position,224 if trained else 149,power)
+	if trained:
+		second_at=actor.seconds+0.30
+		second_pos=global_position
+		second_power=power
 	if heavy_bite:
 		heavy_bite = false
 		actor._burst(global_position,232.0,"guard",1.6)
@@ -313,8 +421,18 @@ func _bite():
 	timer = 2.4
 
 
+func _bite_area(pos,radius,power):
+	for unit in actor.spawner.get_all_enemies().duplicate():
+		if actor._alive(unit) and pos.distance_squared_to(unit.global_position)<radius*radius:
+			actor._damage(unit,power)
+	_paint("maw",pos,[pos+Vector2.UP*16],heavy_bite,radius)
+
+
 func _collect(limit = 3, radius = 740):
 	var picked = 0
+	var paths = []
+	if trained and limit==3:
+		limit = 6
 	var receiver = keeper
 	if RunData.get_player_effect_bool(Keys.stat_has_lootworm_hash,player_index) and is_instance_valid(actor.spawner.lootworms[player_index]):
 		receiver = actor.spawner.lootworms[player_index]
@@ -324,7 +442,7 @@ func _collect(limit = 3, radius = 740):
 		if global_position.distance_squared_to(gold.global_position)>radius*radius:
 			continue
 		aim = gold.global_position
-		actor._line(global_position+Vector2.UP*15,aim,"mark")
+		paths.append(aim)
 		gold.attracted_by = receiver
 		gold.set_physics_process(true)
 		actor._count(species)
@@ -333,15 +451,32 @@ func _collect(limit = 3, radius = 740):
 		if picked>=limit:
 			break
 	if picked>0:
+		_action(aim)
+		_paint("magnet",_mouth(),paths,picked>3)
 		flash_left = 0.26
 		sprint_until = actor.seconds+0.28
 		timer = 0.8
-		while supplies>=6:
-			supplies -= 6
+		var threshold = 3 if trained else 6
+		while supplies>=threshold:
+			supplies -= threshold
+			blades = min(3,blades+1)
 			if actor.drive!=null:
 				actor.drive.recharge(1.0)
 				actor._count("magnet_charge")
 	return picked
+
+
+func _blade():
+	blade_at=actor.seconds+0.16
+	var enemy=actor._target(global_position,856)
+	if enemy==null:
+		return
+	blades-=1
+	var target=enemy.global_position+Vector2.UP*17
+	_action(target,0.38)
+	_paint("blade",_mouth(),[target])
+	actor._damage(enemy,_pet_damage(12,[[Keys.stat_luck_hash,0.38],[Keys.stat_ranged_damage_hash,1.1]]))
+	actor._count("magnet_blade")
 
 
 func _spit():
@@ -351,12 +486,22 @@ func _spit():
 	var spot = foe.global_position
 	var other = actor._target(spot,340,[foe])
 	var second = other.global_position if other!=null else spot+Vector2(72,0)
-	actor._line(global_position,spot,"fuse")
-	actor._drop(spot,0.8,1.25,"blister_bomb")
-	actor._drop(second,1.15,1.25,"blister_bomb")
+	_action(spot,0.56)
+	var points = [spot,second]
+	if trained:
+		points.append(spot+Vector2(-95,-45))
+		points.append(spot+Vector2(95,45))
+	for i in points.size():
+		if actor.shells.size()>=actor.MAX_SHELLS:
+			break
+		var where=points[i]
+		if actor.drive!=null:
+			where=actor.drive.bounded(where)
+		actor._drop(where,[0.8,1.15,0.94,1.29][i],1.25,"blister_bomb")
+		actor.shells.back().launch = _mouth()
 	actor._count(species)
 	flash_left = 0.26
-	timer = 3.0
+	timer = 3.0-0.125
 
 
 func _draw():

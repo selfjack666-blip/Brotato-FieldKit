@@ -42,6 +42,7 @@ var effects = []
 var hud
 var drive
 var bursts
+var pet_tracks
 var form = ""
 var settled = false
 var visible_counter = false
@@ -65,7 +66,7 @@ func configure(archive, scene, player_index, loadout):
 		skill = db.arms[loadout.arsenal[0]].lane
 	if skill.empty():
 		for key in gear:
-			if key in ["anchor","tape","axle"]:
+			if key in ["anchor","tape","axle"] or db.entries[key].get("gadget",false):
 				skill = db.entries[key].lane
 				break
 	form = skill if loadout.chips.empty() else db.entries[loadout.chips.back()].lane
@@ -85,6 +86,13 @@ func configure(archive, scene, player_index, loadout):
 
 
 func _ready():
+	for species in db.pets:
+		if gear.has(species):
+			pet_tracks = db.tracks_script.new()
+			pet_tracks.name = "PetTracks"
+			pet_tracks.configure(db)
+			add_child(pet_tracks)
+			break
 	if not skill.empty():
 		drive = db.drive_script.new()
 		drive.name = "Overdrive"
@@ -117,6 +125,8 @@ func _settle():
 		db.last_wave = {"player":RunData.players_data[slot].get_instance_id(), "wave":RunData.current_wave,
 			"stats":totals.duplicate(true), "active":abilities.duplicate(), "links":pairs.duplicate(), "skill":skill}
 	settled = true
+	if is_instance_valid(pet_tracks):
+		pet_tracks.stop_all()
 	bursts.hide()
 	hide()
 	if is_instance_valid(hud):
@@ -352,6 +362,8 @@ func _detonate(i, reserved_slots = 0):
 	var bomb = shells[i]
 	shells.remove(i)
 	_burst(bomb.pos, bomb.r, "fuse", bomb.power)
+	if bomb.has("launch") and is_instance_valid(pet_tracks):
+		pet_tracks.paint("blister",bomb.launch,[bomb.pos],false,bomb.r)
 	_count("detonation")
 	if bomb.split:
 		# Child bombs never inherit the splitter, even on a forced detonation.
@@ -467,6 +479,13 @@ func use_skill():
 		return false
 	if modules.has("capacitor"):
 		_strike("capacitor", "arc", 4, 630, 1.0, true)
+	if gear.has("firecracker") and drive!=null and drive.solo:
+		var focus = drive.encore._toughest(center,920)
+		if focus!=null:
+			var point = focus.global_position
+			bursts.emit("target",point,162,db.hues.fuse,0.45)
+			for i in 6:
+				_drop(drive.bounded(point+Vector2.RIGHT.rotated(i*TAU/6.0)*82),0.38+i*0.075,1.1,"firecracker")
 	if salve_ready:
 		_heal(5)
 		_count("salve")
@@ -515,6 +534,8 @@ func _physics_process(delta):
 		return
 	seconds += delta
 	bursts.step(seconds)
+	if is_instance_valid(pet_tracks):
+		pet_tracks.step(seconds)
 	if drive!=null:
 		drive.step(delta)
 	var center = pilot.global_position
@@ -677,6 +698,24 @@ func _draw():
 		var at = bomb.pos
 		var remaining = clamp((bomb.time-seconds)/bomb.length, 0.0, 1.0)
 		var tint = db.hues.fuse
+		if bomb.has("launch") and remaining>0.5:
+			var t = 2.0*(1.0-remaining)
+			var lift = min(162.0,70+bomb.launch.distance_to(at)*0.2)
+			var a = ProgressData.settings.pet_opacity*ProgressData.settings.projectile_opacity
+			if a>0.02:
+				_ring(at,26,Color(tint,a*0.75),3)
+				for j in range(4,-1,-1):
+					var u = max(0,t-j*0.055)
+					var spot = bomb.launch.linear_interpolate(at,u)+Vector2.UP*lift*sin(PI*u)
+					if j==0:
+						draw_circle(spot,19,Color(INK,a))
+						draw_circle(spot,14,Color(tint,a))
+						draw_circle(spot+Vector2(-5,-4),6,Color(LIGHT,a))
+						draw_line(spot+Vector2.UP*15,spot+Vector2(-8,-26),Color(INK,a),5,true)
+						draw_circle(spot+Vector2(-8,-26),6,Color(bursts.GOLD,a))
+					else:
+						draw_circle(spot,13-j*2,Color(tint,a*(1.0-j*0.16)))
+			continue
 		_ring(at, bomb.r, Color(tint,0.58), 2.5)
 		draw_arc(at, bomb.r, -PI/2.0, -PI/2.0 + TAU*remaining, 50, Color(LIGHT,0.78), 3.0, true)
 		draw_circle(at, 18.0, INK)

@@ -4,6 +4,7 @@ extends "res://singletons/utils.gd"
 # snapshot per player, never feed a converted stat back to the next read.
 var fieldkit_keys = {}
 var fieldkit_wild = {}
+var fieldkit_disciplines = {}
 const FIELDKIT_MEMO = "SpudLab-FieldKit/rules"
 const FIELDKIT_WAVE = "SpudLab-FieldKit/wave"
 
@@ -34,18 +35,27 @@ func fieldkit_raw(key, index):
 func fieldkit_bag(i, preview = false):
 	var own = {}
 	var whites = 0
+	var lanes = {}
 	for item in RunData.get_player_items_ref(i):
 		if item.tier==0 and not (item is CharacterData):
 			whites += 1
 		if fieldkit_keys.has(item.my_id_hash):
 			own[fieldkit_keys[item.my_id_hash]] = true
+		if fieldkit_disciplines.has(item.my_id_hash):
+			lanes[fieldkit_disciplines[item.my_id_hash]] = true
 	if own.empty() and not preview:
 		return {"own":own}
 	var base = {}
 	for key in RunData.primary_stats_list:
 		base[key] = fieldkit_raw(key,i)
+	var weapons = RunData.get_player_weapons_ref(i)
+	var red = 0
+	if preview or own.has("giantstar"):
+		for w in weapons:
+			if w.tier==3:
+				red += 1
 	return {"own":own, "base":base, "whites":whites, "wave":max(1, RunData.current_wave),
-		"guns":RunData.get_player_weapons_ref(i).size(),
+		"guns":weapons.size(), "reds":red, "lanes":lanes.size(),
 		"pets":RunData.get_nb_pets(i) if preview or own.has("circus") else 0}
 
 
@@ -81,6 +91,10 @@ func fieldkit_resolve(kit):
 		multiplier *= 1 << int(min(5,debts))
 	if own.has("circus"):
 		multiplier *= 1 << int(clamp(kit.pets,0,6))
+	if own.has("disco"):
+		multiplier *= 1 << int(clamp(kit.lanes,0,6))
+	if own.has("giantstar"):
+		multiplier *= int(pow(3,min(6,kit.reds)))
 	if own.has("scrapyard"):
 		var n = int(min(50,kit.whites))
 		harvest += n*n
@@ -89,11 +103,15 @@ func fieldkit_resolve(kit):
 	if own.has("snakeeyes"):
 		luck = fieldkit_grow(luck,luck,9999)
 		out[Keys.stat_luck_hash] = luck
+	if own.has("anchor"):
+		armor += floor(max(0,-velocity)/2.0)
+	if own.has("reverse") and velocity<0:
+		velocity = -velocity
+		attack += floor(velocity*5)
+		out[Keys.stat_speed_hash] = velocity
 	if own.has("flywheel") and velocity > 0:
 		attack += floor(velocity*3)
 		out[Keys.stat_speed_hash] = floor(velocity*0.5)
-	if own.has("anchor"):
-		armor += floor(max(0,-velocity)/2.0)
 	if own.has("lastgun") and kit.guns==1:
 		attack += 300
 		multiplier *= 12
@@ -102,8 +120,13 @@ func fieldkit_resolve(kit):
 	if own.has("rings"):
 		health += floor(max(0,harvest)/2.0)
 		out[Keys.stat_hp_regeneration_hash] = base[Keys.stat_hp_regeneration_hash]+floor(max(0,harvest)/10.0)
+	if own.has("marrow"):
+		out[Keys.stat_hp_regeneration_hash] += floor(10*max(0,base[Keys.stat_lifesteal_hash]))
+		health += floor(2*max(0,out[Keys.stat_hp_regeneration_hash]))
 	if own.has("yeast"):
 		health = fieldkit_grow(health,1 << int(min(5,floor(kit.wave/4.0))),99999)
+	if own.has("bunker"):
+		armor += min(999,3*floor(max(0,health)/25.0))
 	if own.has("abacus"):
 		engineering = fieldkit_grow(engineering,1 << int(min(6,kit.guns)),9999)
 	if own.has("twin"):
@@ -128,6 +151,9 @@ func fieldkit_resolve(kit):
 		gun = highest
 		engineering = highest
 		element = highest
+	if own.has("insurance"):
+		crit += 2*max(0,base[Keys.stat_dodge_hash])
+		bonus += 20*max(0,base[Keys.stat_dodge_hash]-60)
 	if own.has("ticket"):
 		crit += max(0,luck)
 		bonus += 3*max(0,crit-100.0)
@@ -144,8 +170,8 @@ func fieldkit_resolve(kit):
 	bonus = (100.0+bonus)*multiplier-100.0
 	# Bound only runaway new combinations. Ordinary stats and characters
 	# without the new rules retain the game's existing behaviour.
-	if own.has("martyr") or own.has("invoice") or own.has("circus") or own.has("lastgun") or own.has("snakeeyes") or own.has("scrapyard"):
-		bonus = max(base[Keys.stat_percent_damage_hash],min(99999.0,bonus)) if bonus>99999.0 else bonus
+	if bonus>99999.0 and (multiplier>3 or own.has("martyr") or own.has("invoice") or own.has("circus") or own.has("snakeeyes") or own.has("scrapyard") or own.has("disco") or own.has("giantstar") or own.has("insurance")):
+		bonus = max(base[Keys.stat_percent_damage_hash],99999.0)
 	out[Keys.stat_max_hp_hash] = health
 	out[Keys.stat_attack_speed_hash] = attack
 	out[Keys.stat_armor_hash] = armor

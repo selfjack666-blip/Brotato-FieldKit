@@ -71,7 +71,7 @@ func _layout():
 	var extra = 0 if db.language()==0 else 32
 	var dash = _tag(span+32,174+extra,db.say("空格 冲刺","Space Dash"),56)
 	dash_label = ui.text(dash,"",107+extra,2,56,43,20,Color.white,2)
-	for i in 5:
+	for i in 7:
 		var track = ui.rect(dash,10,46,12,5,Color("#514d50"))
 		var pip = ui.rect(track,0,0,1,5,Color("#e6e4d7"))
 		pips.append([track,pip])

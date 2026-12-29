@@ -22,6 +22,7 @@ var battle_script
 var drive_script
 var weapon_script
 var fx_script
+var tracks_script
 var surge_script
 var encore_script
 var forms = {}
@@ -54,7 +55,7 @@ func install(folder):
 		_register(row)
 	ModLoaderLog.info("Radio catalog ready: " + str(objects.size()), ID)
 	load(home.plus_file("drive/armory.gd")).new().install(self)
-	for cue in ["dash","recall","chip","counter","burst","window","finish"]:
+	for cue in ["dash","recall","chip","counter","burst","window","finish","volt","aegis","tuber","maw","blade","blister"]:
 		var audio = File.new()
 		if audio.open(home.plus_file("audio/"+cue+".pcm"), File.READ)!=OK:
 			continue
@@ -70,6 +71,7 @@ func install(folder):
 	drive_script = load(home.plus_file("drive/pilot.gd"))
 	weapon_script = load(home.plus_file("drive/weapons.gd"))
 	fx_script = load(home.plus_file("drive/spectacle.gd"))
+	tracks_script = load(home.plus_file("drive/pet_tracks.gd"))
 	surge_script = load(home.plus_file("drive/surge.gd"))
 	encore_script = load(home.plus_file("drive/encore.gd"))
 	telemetry_script = load(home.plus_file("radio/telemetry.gd"))
@@ -161,6 +163,29 @@ func _image(key):
 	return texture
 
 
+func pet_book(species):
+	var id = "poses_"+species
+	if tex_cache.has(id):
+		return tex_cache[id]
+	# Keep native collision bounds and highlight shaders tied to one frame,
+	# rather than a 640 px texture. Decode and upload once per species.
+	var atlas = Image.new()
+	var file = home.plus_file("motions/"+species+".png")
+	if atlas.load(file)!=OK or atlas.get_size()!=Vector2(640,640):
+		ModLoaderLog.error("Missing animation: "+species,ID)
+		return []
+	var frames = []
+	for pose in 16:
+		var frame = atlas.get_rect(Rect2((pose%4)*160,int(pose/4)*160,160,160))
+		frame.resize(96,96,Image.INTERPOLATE_LANCZOS)
+		frame.generate_mipmaps()
+		var tex = ImageTexture.new()
+		tex.create_from_image(frame,Texture.FLAG_FILTER | Texture.FLAG_MIPMAPS)
+		frames.append(tex)
+	tex_cache[id] = frames
+	return frames
+
+
 func _effect(key, amount, text_key = ""):
 	var ef = load("res://items/global/effect.gd").new()
 	ef.key = key
@@ -214,6 +239,8 @@ func _register(row):
 	data.icon = _image(key)
 	data.effects = []
 	data._generate_hashes()
+	if is_chip:
+		Utils.fieldkit_disciplines[data.my_id_hash] = row.lane
 	words[data.name] = row.name
 	var help = ["", ""]
 	if is_hero:
@@ -229,6 +256,8 @@ func _register(row):
 			if row.has("assist"):
 				var combo = (lane_names[row.lane][j]+"完美压轴  " if j==0 else "Perfect "+lane_names[row.lane][j]+"  ")
 				help[j] += "\n[color=#ffcf55]"+combo+row.assist[j]+"[/color]"
+			if row.has("gear"):
+				help[j] += "\n[color=#94efc4]"+("装备  " if j==0 else "Gear  ")+entries[row.gear].name[j]+"[/color]"
 	if not help[0].empty():
 		words[data.name + "_INFO"] = help
 		if row.get("wild",false):

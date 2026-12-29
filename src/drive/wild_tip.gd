@@ -25,14 +25,18 @@ func get_text(player_index: int, colored: bool = true) -> String:
 	var cn = TranslationServer.get_locale().begins_with("zh")
 	var info = ""
 	match key:
-		"yeast":
+		"yeast","marrow":
 			info = ("生命 " if cn else "HP ")+delta(before,after,Keys.stat_max_hp_hash,owned)
-		"spool":
+		"spool","reverse":
 			info = ("攻速 " if cn else "Speed ")+delta(before,after,Keys.stat_attack_speed_hash,owned)+"%"
 		"abacus","busbar":
 			info = ("工程 " if cn else "Eng ")+delta(before,after,Keys.stat_engineering_hash,owned)
 		"dentures":
 			info = ("近战 " if cn else "Melee ")+delta(before,after,Keys.stat_melee_damage_hash,owned)
+		"bunker":
+			info = ("护甲 " if cn else "Armor ")+delta(before,after,Keys.stat_armor_hash,owned)
+		"insurance":
+			info = ("暴击 " if cn else "Crit ")+delta(before,after,Keys.stat_crit_chance_hash,owned)+"%"
 		"scope":
 			info = ("远程 " if cn else "Ranged ")+delta(before,after,Keys.stat_ranged_damage_hash,owned)
 		"snakeeyes":
