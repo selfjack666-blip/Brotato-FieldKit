@@ -47,6 +47,8 @@ def main():
         log = (lab.V1/"logs/pad_native.log").read_bytes().decode("utf8","replace")
         assert "CHECK OK reached wave two through controller events" in log
         assert "CHECK OK restore natural focus after request" in log and "PAD ROUTE requested=" in log
+        assert "CHECK OK A reaches the draft without View" in log and "CHECK OK B returns to the same shelf button" in log
+        assert "CHECK OK open on matching tactical item" in log
         assert "CHECK OK analog RT dashes" in log and "CHECK OK one ordinary purchase" in log
         assert validate_build(package) == digest
         events = [line for line in log.splitlines() if line.startswith(("PAD ROUTE", "RESULT "))]

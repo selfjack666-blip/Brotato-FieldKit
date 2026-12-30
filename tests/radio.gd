@@ -690,6 +690,10 @@ func test_showcase():
 	check(a.pairs.size()==15 and a._master("arc"),"six active branches and mastery")
 	a.pilot.current_stats.health = 90
 	var center = a.pilot.global_position
+	# The soil needs an uncollected fruit. Random enemy drops alone
+	# make this combined build depend on the game's loot roll.
+	var fruit=ItemService.get_element_safe(ItemService.consumables,"consumable_fruit")
+	world.spawn_consumable(fruit,center+Vector2(475,0),center)
 	for n in 12:
 		spawn_near(a, 310, PI/6*n, 4200)
 	var hurt = TakeDamageArgs.new(-1)
@@ -1193,8 +1197,16 @@ func test_native():
 		press(KEY_H)
 		yield(get_tree().create_timer(0.12),"timeout")
 		check(db.auto_cast, "H turns on auto")
-		yield(get_tree().create_timer(4.3),"timeout")
-		check(actor.totals.skills==1,"actual auto skill")
+		yield(get_tree().create_timer(2.25),"timeout")
+		check(actor.totals.skills==0 and not actor.learned("cast"),"auto respects the locked bounty past the initial cooldown")
+		for i in 28:
+			var target=spawn_near(actor,240,PI*i/14.0,1)
+			target.take_damage(80,TakeDamageArgs.new(0))
+		# Arc will not spend a cooldown without a live target.
+		spawn_near(actor,365,0.6,9900)
+		yield(get_tree().create_timer(0.56),"timeout")
+		check(actor.totals.kills>=28 and actor.learned("cast"),"native kills satisfy the cast bounty")
+		check(actor.totals.skills==1 and actor.ready_in>0,"automatic cast after real kill credit")
 		snapshot("native_play")
 	finish()
 
@@ -1278,7 +1290,7 @@ func test_repeat():
 	var actor = get_tree().current_scene.get_node_or_null("FieldKitPilot0")
 	check(actor!=null and actor.skill=="rig" and actor.abilities.bloom and not actor._master("rig"),"mix fight restores correct skill and passives")
 	check(actor.totals.events.get("rig_bloom",0)>=1 and actor.totals.events.harvest>=1, "sentry harvested a mature sprout")
-	check(actor.hud.link_label.text.find("自动温室")>=0,"link name in combat")
+	check(actor.hud.link_label.text.find("自动温室")>=0 and actor.hud.indicator.text.empty(),"live link takes priority over bounty hint")
 	snapshot("harvest")
 	finish()
 

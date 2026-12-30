@@ -223,10 +223,22 @@ func fieldkit_resolve(kit):
 		health = max(1,floor(health*0.5))
 	if own.has("ticket"):
 		armor -= 10
+	# Pre-3.4 inventories can contain three or four movement penalties.
+	# Respect the same two-slot limit for their largest slowdowns, without
+	# removing old items or changing the price of any legal new build.
+	var slows=[]
 	if own.has("yeast"):
-		out[Keys.stat_speed_hash] -= 30
+		slows.append(30)
 	if own.has("scrapyard"):
-		out[Keys.stat_speed_hash] -= 25
+		slows.append(25)
+	if own.has("bunker"):
+		slows.append(25)
+	if own.has("disco"):
+		slows.append(5*min(6,kit.lanes))
+	if not slows.empty():
+		slows.sort()
+		for _i in min(ItemService.FIELDKIT_SLOTS,slows.size()):
+			out[Keys.stat_speed_hash] -= slows.pop_back()
 	if own.has("spool"):
 		out[Keys.stat_range_hash] -= 150
 	if own.has("abacus") and attack>0:
@@ -243,14 +255,10 @@ func fieldkit_resolve(kit):
 		out[Keys.stat_dodge_hash] -= 30
 	if own.has("marrow"):
 		out[Keys.stat_lifesteal_hash] = min(0,out[Keys.stat_lifesteal_hash])
-	if own.has("bunker"):
-		out[Keys.stat_speed_hash] -= 25
 	if own.has("insurance"):
 		armor -= 8
 	if own.has("reverse"):
 		out[Keys.stat_range_hash] -= 100
-	if own.has("disco"):
-		out[Keys.stat_speed_hash] -= 5*min(6,kit.lanes)
 	out[Keys.stat_max_hp_hash] = health
 	out[Keys.stat_attack_speed_hash] = attack
 	out[Keys.stat_armor_hash] = armor

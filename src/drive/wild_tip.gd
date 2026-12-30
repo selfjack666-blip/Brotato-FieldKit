@@ -16,6 +16,8 @@ func get_text(player_index: int, colored: bool = true) -> String:
 	var cn = TranslationServer.get_locale().begins_with("zh")
 	var used=ItemService.fieldkit_count(player_index)
 	var slots=("极限 " if cn else "Risk ")+str(used)+"/"+str(ItemService.FIELDKIT_SLOTS)
+	if used>ItemService.FIELDKIT_SLOTS:
+		slots=("旧局已满" if cn else "Legacy · Full")
 	caption=caption.replace("极限 · 共两格" if cn else "High stakes · 2 slots",slots)
 	var id=Keys.generate_hash("item_fieldkit_"+key)
 	if not owned and ItemService.fieldkit_full(id,player_index):

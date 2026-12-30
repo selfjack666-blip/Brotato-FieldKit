@@ -156,10 +156,28 @@ func test_pad_native():
 	var radio=shop.get_node("FieldKitRadio")
 	var shelf=shop._get_shop_items_container(0)
 	var card=null
+	var origin=shop._get_reroll_button(0)
 	for i in 4:
 		var slot=shelf.get_shop_item_node(i)
+		if i<3 and slot.active and slot.item_data!=null and not slot._effect_button_0.visible:
+			origin=slot._button
 		if slot.active and slot.item_data!=null and (card==null or slot.value<card.value):
 			card=slot
+	if not yield(reach(shop,origin,"radio entry"),"completed"):
+		finish()
+		return
+	var wallet=RunData.get_player_gold(0)
+	yield(push(JOY_DPAD_UP),"completed")
+	check(shop.get_focus_owner()==radio.badge and not radio.open,"D-pad up selects radio on a live shelf")
+	snapshot("focus_radio")
+	yield(push(JOY_XBOX_A,0.25),"completed")
+	check(radio.open and radio.page=="pick" and radio.pending==1,"A reaches the draft without View")
+	if not radio.open:
+		finish()
+		return
+	yield(push(JOY_XBOX_B,0.24),"completed")
+	check(not radio.open and shop.get_focus_owner()==origin and RunData.get_player_gold(0)==wallet,"B returns to the same shelf button without payment")
+	var initial_offers=radio.offers.duplicate()
 	if card==null or not yield(reach(shop,card._button,"shop item"),"completed"):
 		check(false,"first live item on shelf")
 		finish()
@@ -174,11 +192,12 @@ func test_pad_native():
 		check(false,"natural shop RS opens requests")
 		finish()
 		return
-	yield(push(JOY_DPAD_UP),"completed")
-	yield(push(JOY_DPAD_UP),"completed")
-	for i in db.lane_ids.find(hero):
-		yield(push(JOY_DPAD_RIGHT),"completed")
 	var board=radio.request_sheet
+	var suggested=db.entries[board.grid[board.cursor]]
+	check(suggested.get("partner_weapon","")==weapon and ItemService.fieldkit_request()==null,"open on matching tactical item without a forced order")
+	snapshot("weapon_hint")
+	for _row in 3:
+		yield(push(JOY_DPAD_DOWN),"completed")
 	check(db.objects[board.grid[board.cursor]]==wanted,"directional pet selection")
 	yield(push(JOY_R),"completed")
 	check(db.entries[board.grid[board.cursor]].buddy==db.identities[wanted.my_id],"matching equipment shortcut")
@@ -188,10 +207,10 @@ func test_pad_native():
 	snapshot("pet_request")
 	yield(push(JOY_XBOX_B,0.25),"completed")
 	check(not radio.open and shop.get_focus_owner()==card._button and not card.locked,"restore natural focus after request")
-	check(gold==RunData.get_player_gold(0) and radio.pending==1 and radio.offers.empty(),"request preserves funds and draft")
+	check(gold==RunData.get_player_gold(0) and radio.pending==1 and radio.offers==initial_offers,"request preserves funds and draft")
 	print("PAD ROUTE requested=",wanted.my_id)
 	yield(push(10),"completed")
-	check(radio.open and radio.page=="pick","View opens the first draft")
+	check(radio.open and radio.page=="pick" and radio.offers==initial_offers,"View returns to the same draft")
 	yield(push(JOY_DPAD_RIGHT),"completed")
 	var locked=RunData.fieldkit_locked(RunData.fieldkit_skills()).size()
 	var key=radio.offers[radio.selected]
@@ -228,7 +247,7 @@ func test_pad_native():
 	yield(push(JOY_XBOX_A,3.2),"completed")
 	var next=get_tree().current_scene.get_node_or_null("FieldKitPilot0")
 	check(ItemService.fieldkit_request()==expected,"request remains consistent across waves")
-	check(visited==5 and directions>0 and next!=null and next._valid() and RunData.current_wave==2 and db.inventory(0).chips==[key],"reached wave two through controller events")
+	check(visited==6 and directions>0 and next!=null and next._valid() and RunData.current_wave==2 and db.inventory(0).chips==[key],"reached wave two through controller events")
 	if next!=null and next._valid():
 		axis(7,0.92)
 		yield(wait_input(0.12),"completed")

@@ -195,7 +195,9 @@ func _process(delta):
 	surge_label.text = tag + ("  %.1fs" % (surge.until-actor.seconds) if powered else "  " + str(surge.charge) + "/3")
 	sub.rect_position.x = 252 if db.language()==0 else 309
 	indicator.text = actor.feedback if actor.feedback_until > actor.seconds and finish_hint.text.empty() else ""
-	if indicator.text=="" and finish_hint.text=="" and not pad_guide.visible and next!="" and (x==25 or actor.seconds<5.0 or fmod(actor.seconds,15.0)<3.0):
+	# A short-lived combat notification takes priority over the next
+	# objective, which can wait for a quiet moment.
+	if actor.link_until<=actor.seconds and indicator.text=="" and finish_hint.text=="" and not pad_guide.visible and next!="" and (x==25 or actor.seconds<5.0 or fmod(actor.seconds,15.0)<3.0):
 		indicator.text=db.skill_goal(actor.progress,next)+"    "+db.say("解锁 ","for ")+db.skill_name(next)
 	indicator.rect_position.y=990 if x==25 and not finish_tag.visible else 891
 	link_label.text = ""

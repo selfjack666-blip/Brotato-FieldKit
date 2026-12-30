@@ -170,6 +170,9 @@ func record_iframe_end(clock,actor):
 func test_flight():
 	seed(4714)
 	setup("arc",6)
+	# Unrelated wave enemies can start a second i-frame before the
+	# controlled 17 HP hit. Keep both real, stationary hit targets below.
+	DebugService.no_enemies=true
 	RunData.current_wave=2
 	RunData.add_stat(Keys.stat_max_hp_hash,100,0)
 	RunData.add_item(db.objects.tape,0)

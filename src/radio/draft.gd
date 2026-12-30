@@ -36,7 +36,7 @@ var opened_at=-1000
 var opened_by=-1
 var request_icon
 var direct_request=false
-var request_index=0
+var request_index=-1
 var on_shelf=false
 var check_shelf=0.0
 var prompt_version=-1

@@ -16,6 +16,7 @@ var owned={}
 var stock={}
 var target=""
 var cursor=0
+var matches={}
 var kit
 var before
 var detail
@@ -44,7 +45,20 @@ func show_menu(owner_node,container):
 	kit.wave=max(1,RunData.get_next_wave())
 	before=Utils.fieldkit_resolve(kit)
 	var item=ItemService.fieldkit_request()
+	# Offer a useful first cursor, never place an order for the player.
+	# An explicit preference or a previous selection always wins.
 	cursor=host.request_index if item==null else grid.find(db.identities[item.my_id])
+	for weapon in RunData.get_player_weapons_ref(0):
+		var id=ItemService.fieldkit_companions.get(weapon.weapon_id_hash)
+		if id==null:
+			continue
+		var mate=ItemService.fieldkit_catalog[id]
+		var key=db.identities[mate.my_id]
+		matches[key]=true
+		if cursor<0 and not owned.has(key) and not banned(key) and RunData.get_remaining_max_nb_item(mate,0)>0:
+			cursor=grid.find(key)
+	if cursor<0:
+		cursor=0
 	draw()
 
 
@@ -80,7 +94,11 @@ func draw():
 		tab.connect("pressed",self,"select",[i*PAGE])
 		tabs.append(tab)
 	ui.text(root,db.hint("Tab","Y")+db.say("  换页","  Page"),161,316,674,43,21,ui.MUTE,2)
-	ui.text(root,db.say("极限格  ","High stakes  ")+str(ItemService.fieldkit_count(0))+"/2",161,316,429,43,23,ui.GOLD)
+	var taken=ItemService.fieldkit_count(0)
+	var counter=db.say("极限格  ","High stakes  ")+str(taken)+"/"+str(ItemService.FIELDKIT_SLOTS)
+	if taken>ItemService.FIELDKIT_SLOTS:
+		counter=db.say("极限已满 · 旧局保留 %d 件","Full · %d retained from older run")%taken
+	ui.text(root,counter,161,316,429,43,23,ui.GOLD)
 	for i in ROWS[page].size()-1:
 		var y=373+ROWS[page][i]*101
 		var h=101*(ROWS[page][i+1]-ROWS[page][i])-11
@@ -145,6 +163,8 @@ func status(key):
 		return db.say("本店有售","In stock")
 	if key==target:
 		return db.say("正在点播","Requested")
+	if matches.has(key):
+		return db.say("匹配手中武器","Weapon match")
 	return ""
 
 
@@ -208,6 +228,8 @@ func describe():
 	var note=db.say("不计诅咒，最多显示四项变化","Without curses. Up to four changes.")
 	if row.has("partner_weapon"):
 		note=row.pair_text[lang]
+		if matches.has(key) and owned.has(key):
+			note=db.say("已联动    ","Active    ")+note
 	if row.has("risk"):
 		note=db.say("代价    ","Cost    ")+row.risk[lang]
 		if reserved==2 and not owned.has(key) and can_preview:
