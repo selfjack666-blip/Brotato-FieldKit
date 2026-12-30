@@ -44,7 +44,7 @@ func direction_towards(origin,goal,avoid):
 	return pick
 
 
-func reach(scene,target,label):
+func reach(scene,target,label,count_visit=true):
 	yield(wait_input(0.08),"completed")
 	var used={}
 	var moves=0
@@ -53,7 +53,8 @@ func reach(scene,target,label):
 		if is_instance_valid(cell) and cell==target:
 			print("PAD ROUTE ",label," via ",moves," directions")
 			check(true,"natural focus on "+label)
-			visited+=1
+			if count_visit:
+				visited+=1
 			return true
 		var side=2
 		if cell!=null:
@@ -128,12 +129,19 @@ func test_pad_native():
 			axis(0,0.0)
 			axis(1,0.0)
 			var rewards=wave._upgrades_ui._player_container1
-			var button=rewards._take_button.get_focus_owner()
-			if not rewards._button_pressed and is_instance_valid(button) and button.is_visible_in_tree():
-				yield(push(JOY_XBOX_A,0.40),"completed")
-				accepted+=1
-			elif i%6==0:
-				yield(push(JOY_DPAD_RIGHT),"completed")
+			if rewards._button_pressed:
+				continue
+			# Moving at the wave boundary can leave focus in the native
+			# stats tabs. Confirm only the actual crate or upgrade button.
+			var target=rewards.get_focus_control()
+			if not is_instance_valid(target) or not target.is_visible_in_tree() or target.disabled:
+				continue
+			var label="crate" if rewards._take_button.is_visible_in_tree() else "upgrade"
+			if not yield(reach(rewards,target,label,false),"completed"):
+				finish()
+				return
+			yield(push(JOY_XBOX_A,0.40),"completed")
+			accepted+=1
 		elif a._valid():
 			if i%8==0:
 				var angle=float(i/8)*PI/2
