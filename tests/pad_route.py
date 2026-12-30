@@ -17,20 +17,27 @@ def main():
     kits = {arm["lane"]:arm["key"] for arm in ARMS}
     parser = ArgumentParser()
     parser.add_argument("--hero",choices=["all",*kits],default="arc")
-    choice = parser.parse_args().hero
-    lab.HARNESS = "lab/fieldkit34-route"
-    profiles = lab.V1 / "controller-route-340"
+    parser.add_argument("--trial", action="store_true", help="Buy and play the first two items from the RT trial shop")
+    args = parser.parse_args()
+    choice = args.hero
+    scenario = "trial" if args.trial else "route"
+    lab.HARNESS = "lab/fieldkit34-" + scenario
+    profiles = lab.V1 / f"controller-{scenario}-340"
     package = lab.stage(lab.PROJECT)
     digest = validate_build(package)
     folder = lab.PROJECT / lab.HARNESS
     scene = folder / "controller.tscn"
-    script = (ROOT / "tests/challenges/pad_route.gd").read_text(encoding="utf-8")
-    assert not any(k in script for k in ["grab_focus(", "focus_player_control(", "emit_signal(",
-                                        "RunData.add_", "Input.action_press(", "forced_shop_items"])
-    (folder / "pad_route.gd").write_text(script.replace("res://lab/", "res://"+lab.HARNESS+"/"), encoding="utf-8")
+    scripts = ["pad_route.gd"] + (["trial_route.gd"] if args.trial else [])
+    script = ""
+    for name in scripts:
+        body = (ROOT / "tests/challenges" / name).read_text(encoding="utf-8")
+        assert not any(k in body for k in ["grab_focus(", "focus_player_control(", "emit_signal(",
+                                           "RunData.add_", "Input.action_press(", "forced_shop_items"])
+        (folder / name).write_text(body.replace("res://lab/", "res://"+lab.HARNESS+"/"), encoding="utf-8")
+        script += body
     contents = scene.read_text(encoding="utf-8")
     assert contents.count("/controller.gd") == 1
-    scene.write_text(contents.replace("/controller.gd", "/pad_route.gd"), encoding="utf-8")
+    scene.write_text(contents.replace("/controller.gd", "/" + scripts[-1]), encoding="utf-8")
     print("Controller route", digest, flush=True)
     passed = {}
     failures = []
@@ -45,11 +52,15 @@ def main():
             failures.append(hero)
             continue
         log = (lab.V1/"logs/pad_native.log").read_bytes().decode("utf8","replace")
-        assert "CHECK OK reached wave two through controller events" in log
-        assert "CHECK OK restore natural focus after request" in log and "PAD ROUTE requested=" in log
-        assert "CHECK OK A reaches the draft without View" in log and "CHECK OK B returns to the same shelf button" in log
-        assert "CHECK OK open on matching tactical item" in log
-        assert "CHECK OK analog RT dashes" in log and "CHECK OK one ordinary purchase" in log
+        if args.trial:
+            assert "PAD ROUTE trial=" in log and "CHECK OK both items live" in log
+            assert log.count("CHECK OK paid exactly once for ") == 2
+        else:
+            assert "CHECK OK reached wave two through controller events" in log
+            assert "CHECK OK restore natural focus after request" in log and "PAD ROUTE requested=" in log
+            assert "CHECK OK A reaches the draft without View" in log and "CHECK OK B returns to the same shelf button" in log
+            assert "CHECK OK open on matching tactical item" in log
+            assert "CHECK OK analog RT dashes" in log and "CHECK OK one ordinary purchase" in log
         assert validate_build(package) == digest
         events = [line for line in log.splitlines() if line.startswith(("PAD ROUTE", "RESULT "))]
         for event in events:
