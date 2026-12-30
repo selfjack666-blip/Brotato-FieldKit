@@ -7,6 +7,8 @@ const LIGHT = Color("#fffce6")
 const COOLDOWN = 14.0
 const MAX_FX = 70
 const MAX_SHELLS = 32
+const SLAM_DELAY = 0.18
+const SLAM_RADIUS = 296.0
 # Godot 3 uses button 9 for clicking the right stick (not the trigger).
 var db
 var world
@@ -43,6 +45,10 @@ var effects = []
 var hud
 var drive
 var bursts
+var cast_fx
+var slam_at = -1.0
+var slam_center = Vector2.ZERO
+var slam_pad = false
 var pet_tracks
 var form = ""
 var settled = false
@@ -123,6 +129,9 @@ func _ready():
 			add_child(pet_tracks)
 			break
 	if not skill.empty():
+		cast_fx = load(db.home.plus_file("drive/skill_fx.gd")).new()
+		cast_fx.atlas = db._image("cast_parts")
+		bursts.add_child(cast_fx)
 		drive = db.drive_script.new()
 		drive.name = "Overdrive"
 		drive.configure(self)
@@ -155,6 +164,10 @@ func _settle():
 		db.last_wave = {"player":RunData.players_data[slot].get_instance_id(), "wave":RunData.current_wave,
 			"stats":totals.duplicate(true), "active":abilities.duplicate(), "links":pairs.duplicate(), "skill":skill}
 	settled = true
+	slam_at = -1.0
+	slam_pad = false
+	if is_instance_valid(cast_fx):
+		cast_fx.clear_cast()
 	if is_instance_valid(pet_tracks):
 		pet_tracks.stop_all()
 	bursts.hide()
@@ -337,7 +350,7 @@ func _target(origin, radius, ignore = [], far = false):
 	return chosen
 
 
-func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, start = null, source = ""):
+func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, start = null, source = "", path = null):
 	var origin = pilot.global_position if start == null else start
 	var targets = []
 	var power = _power(lane)*scale
@@ -350,7 +363,13 @@ func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, star
 		var from = origin + Vector2(0,-25)
 		if lane == "rig":
 			from += Vector2(-46 if i % 2 == 0 else 46, -27)
-		_line(from, destination + Vector2(0,-15), lane)
+		var point = destination + Vector2(0,-15)
+		if path != null:
+			path.append(point)
+		else:
+			if key=="rig" and cast_fx!=null and cast_fx.lane=="rig":
+				from = cast_fx.fire(i, origin, point)
+			_line(from, point, lane)
 		_damage(enemy, power, source if source!="" else key)
 		if chain:
 			origin = destination
@@ -359,20 +378,21 @@ func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, star
 	return targets.size()
 
 
-func _burst(center, radius, lane, scale, source=""):
+func _burst(center, radius, lane, scale, source="", paint=true):
 	var r2 = radius*radius
 	var power = _power(lane)*scale
 	var hits = 0
-	match lane:
-		"fuse":
-			bursts.emit("burst",center,radius,db.hues.fuse,0.4,seconds)
-		"guard":
-			bursts.emit("fault",center,radius,db.hues.guard,0.44,seconds)
-		"bloom":
-			bursts.emit("petals",center,radius,db.hues.bloom,0.48,seconds)
-		"mark":
-			bursts.emit("target",center,radius,db.hues.mark,0.3)
-	_flash(center, radius, db.hues[lane])
+	if paint:
+		match lane:
+			"fuse":
+				bursts.emit("burst",center,radius,db.hues.fuse,0.4,seconds)
+			"guard":
+				bursts.emit("fault",center,radius,db.hues.guard,0.44,seconds)
+			"bloom":
+				bursts.emit("petals",center,radius,db.hues.bloom,0.48,seconds)
+			"mark":
+				bursts.emit("target",center,radius,db.hues.mark,0.3)
+		_flash(center, radius, db.hues[lane])
 	for enemy in spawner.get_all_enemies().duplicate():
 		if _alive(enemy) and center.distance_squared_to(enemy.global_position) <= r2:
 			_damage(enemy, power, source)
@@ -413,7 +433,10 @@ func _drop(center, duration, multiplier, source, split = false):
 func _detonate(i, reserved_slots = 0):
 	var bomb = shells[i]
 	shells.remove(i)
-	_burst(bomb.pos, bomb.r, "fuse", bomb.power, bomb.get("source",""))
+	var salute = bomb.source=="finale" and cast_fx!=null and cast_fx.lane=="fuse"
+	if salute:
+		cast_fx.ignite(bomb.pos, bomb.r, seconds)
+	_burst(bomb.pos, bomb.r, "fuse", bomb.power, bomb.get("source",""), not salute)
 	if bomb.has("launch") and is_instance_valid(pet_tracks):
 		pet_tracks.paint("blister",bomb.launch,[bomb.pos],false,bomb.r)
 	_count("detonation")
@@ -493,7 +516,10 @@ func _input(event):
 			pulse="perfect" if gold else "finish"
 		KEY_Q:
 			if use_skill():
-				pulse="cast"
+				if skill=="guard":
+					slam_pad = db.pad
+				else:
+					pulse="cast"
 		KEY_H:
 			db.auto_cast = not db.auto_cast
 			_announce(db.say("自动施放", "Auto") if db.auto_cast else db.say("手动施放", "Manual"))
@@ -509,32 +535,34 @@ func use_skill():
 		return false
 	var center = pilot.global_position
 	var trigger = true
+	var path = []
 	var salve_ready = modules.has("salve") and pilot.current_stats.health*2 < pilot.max_stats.health
 	match skill:
 		"arc":
-			trigger = _strike("thunder", "arc", 9, 740, 2.25, true) > 0
+			trigger = _strike("thunder", "arc", 9, 740, 2.25, true, false, null, "", path) > 0
 		"rig":
 			heat = 5.0
 			clocks.rig = seconds
-			_flash(center, 110.0, db.hues.rig)
 		"bloom":
 			for i in range(growth.size()-1, -1, -1):
+				path.append(growth[i].pos)
 				_reap(i)
 			_heal(3)
-			_burst(center, 315.0, "bloom", 1.55)
+			_burst(center, 315.0, "bloom", 1.55, "", false)
 		"guard":
-			var count = _burst(center, 296.0, "guard", 2.55)
-			if count > 0:
-				_heal(4)
-			else:
-				trigger = false
+			# Lock the ground under the caster, not the enemies. The same
+			# physics clock drives the descent, area hit and healing.
+			trigger = _target(center, SLAM_RADIUS) != null
+			if trigger:
+				slam_center = center
+				slam_at = seconds+SLAM_DELAY
 		"mark":
 			var enemy = bounty if _alive(bounty) else _target(center, 940)
 			if enemy != null:
 				var spot = enemy.global_position
-				_line(center, spot, "mark")
+				path.append(spot)
 				_damage(enemy, _power("mark")*2.8)
-				_burst(spot, 175.0, "mark", 1.0)
+				_burst(spot, 175.0, "mark", 1.0, "", false)
 			else:
 				trigger = false
 		"fuse":
@@ -546,6 +574,7 @@ func use_skill():
 		ready_in = 0.22
 		_announce(db.say("射程内没有目标", "No target in reach"))
 		return false
+	cast_fx.begin(skill, seconds, center, path, 3 if _master("rig") else 2, SLAM_DELAY, SLAM_RADIUS)
 	if modules.has("capacitor"):
 		_strike("capacitor", "arc", 4, 630, 1.0, true)
 	if gear.has("firecracker") and drive!=null and drive.solo:
@@ -603,6 +632,16 @@ func _physics_process(delta):
 		return
 	seconds += delta
 	bursts.step(seconds)
+	if cast_fx!=null:
+		cast_fx.step(seconds)
+	if slam_at>=0 and seconds>=slam_at:
+		slam_at = -1.0
+		drive.cue("counter")
+		if slam_pad:
+			db.controls.buzz("cast")
+			slam_pad = false
+		if _burst(slam_center, SLAM_RADIUS, "guard", 2.55, "", false)>0:
+			_heal(4)
 	if is_instance_valid(pet_tracks):
 		pet_tracks.step(seconds)
 	if drive!=null:
@@ -737,7 +776,7 @@ func _draw():
 		trinkets.paint(center)
 	# Sentries flank the character. Keeping decorations away from the body
 	# makes hostile projectiles easier to see.
-	if visible_counter:
+	if visible_counter and (cast_fx==null or cast_fx.lane!="rig"):
 		var glow = db.hues.rig if heat <= 0.0 else db.hues.fuse
 		for side in ([-1, 0, 1] if _master("rig") else [-1, 1]):
 			var pos = center + Vector2(48*side, (-105 if side == 0 else -53)+sin(seconds*7)*3.0)
@@ -794,6 +833,9 @@ func _draw():
 					else:
 						draw_circle(spot,13-j*2,Color(tint,a*(1.0-j*0.16)))
 			continue
+		if bomb.source=="finale" and cast_fx!=null and cast_fx.lane=="fuse":
+			cast_fx.rocket(self, at, remaining, bomb.r)
+			continue
 		_ring(at, bomb.r, Color(tint,0.58), 2.5)
 		draw_arc(at, bomb.r, -PI/2.0, -PI/2.0 + TAU*remaining, 50, Color(LIGHT,0.78), 3.0, true)
 		draw_circle(at, 18.0, INK)
@@ -819,3 +861,5 @@ func _draw():
 			draw_polyline(fx.pts,Color(fx.c,left),8.5,true)
 			draw_polyline(fx.pts,Color(LIGHT,left),3.0,true)
 			draw_circle(fx.pos,14.0*left, Color(LIGHT,left))
+	if cast_fx!=null:
+		cast_fx.paint(self,center)

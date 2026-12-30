@@ -70,7 +70,7 @@ HEROES = [
          "stat_harvesting stat_max_hp", ["播种间隔降至 4 秒，每次收割额外回复 1", "Plant every 4s and heal 1 more per harvest"]),
     hero("guard", "擂台手", "Ringsider",
          ["近身击杀 6 个敌人后打出冲击波，回复 1 生命", "Every 6 kills within 240 units, release a shockwave and heal 1"],
-         ["重锤", "Haymaker"], ["引爆近身冲击波，命中时回复 4 生命", "Heavy shockwave. Heal 4 if it hits"],
+         ["重锤", "Haymaker"], ["巨拳在脚下砸落，0.18 秒后震击，命中回复 4 生命", "A giant fist strikes your cast position after 0.18s. Heal 4 on hit"],
          dict(melee=4, hp=5, range=-45, gun=-3), "fist knife rock spiky_shield scissors stick",
          "stat_melee_damage stat_lifesteal", ["只需击杀 4 个，冲击波半径增加 55", "Only 4 kills needed. Radius +55"]),
     hero("mark", "悬赏客", "Bounty Scout",

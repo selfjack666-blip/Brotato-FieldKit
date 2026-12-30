@@ -1,7 +1,7 @@
 {
   "name": "FieldKit",
   "namespace": "SpudLab",
-  "version_number": "3.4.0",
+  "version_number": "3.4.1",
   "description": "荒野电台 · 悬赏开播。6 名土豆，6 把四阶武器，59 件道具，6 只宠物，24 张强化卡。极限道具共用两格。局内做任务或选强化抽技能。商店按 V / 左摇杆，或选中电台确认。I / 右摇杆点播。\nWildwave Radio / Bounties. Six heroes, six weapon lines, 59 items, six pets and 24 modules. Two high-stakes slots. Earn skills in combat or with each draft. V / LS or select Radio in the shop. I / RS for requests.",
   "website_url": "",
   "dependencies": [],

@@ -18,6 +18,7 @@ var pet_key = ""
 var resumed
 var buttons = []
 var demo_mode
+var rehearsal = false
 var mode_button
 var lab = false
 var partner = 1
@@ -99,7 +100,7 @@ func draw_menu():
 		draw_pairs()
 		return
 	ui.text(root,"荒野电台",335,105,350,76,53)
-	ui.text(root,"悬赏开播    3.4",620,112,239,68,25,ui.MINT)
+	ui.text(root,"技能试玩    3.4.1" if rehearsal else "悬赏开播    3.4",620,112,239,68,25,ui.MINT)
 	button_label(root,db.hint("F1","View")+"  手柄设置",864,108,257,70,ui.MUTE).connect("pressed",self,"pad_open")
 	mode_button = button_label(root,db.hint("T","LT")+"    合频试验",1137,108,261,70,ui.GOLD)
 	mode_button.connect("pressed", self, "toggle_lab")
@@ -156,12 +157,16 @@ func draw_menu():
 	var nav="1–6 选人    A、D 换武器    空格 冲刺    E 回溯"
 	if db.pad:
 		nav="左摇杆 / 十字键 选人    "+db.controls.binding("dash")+" 冲刺    "+db.controls.binding("rewind")+" 回溯"
+	if rehearsal:
+		nav = "1–6 选人    回车开始    Q 施放主动技" if not db.pad else "方向键选人    A 开始    "+db.bind_hint("cast","Q")+" 施放主动技"
 	ui.text(root,nav,191,838,643,37,23,ui.PAPER)
 	pet_key = db.pets[hero_idx]
 	var first=db.entries[practice_stock()[0]]
 	var hint="试道具    "+first.name[lang]+" ＋ "+db.entries[practice_stock()[1]].name[lang]
 	if db.arm_ids.has(chosen.weapon_id):
 		hint=first.name[lang]+"    "+first.pair_text[lang].get_slice(" · ",1)
+	if rehearsal:
+		hint = row.active[lang]+"已解锁，开场 2 秒后就绪"
 	ui.text(root,hint,191,879,643,37,23,ui.GOLD)
 	fresh = button_label(root,db.hint("","A")+"  从第 1 波开始",831,843,260,70,ui.MINT)
 	fresh.connect("pressed",self,"depart",[false])
@@ -293,7 +298,7 @@ func _input(event):
 	elif code == KEY_G:
 		depart(false,true,true)
 	elif code == KEY_ENTER or code == KEY_KP_ENTER:
-		depart(true)
+		depart(not rehearsal)
 	else:
 		return
 	get_tree().set_input_as_handled()
@@ -315,6 +320,8 @@ func depart(quick,with_pet = false,with_gear = false):
 	RunData.add_character(db.objects[hero_key], 0)
 	RunData.add_weapon(chosen, 0, true)
 	RunData.add_starting_items_and_weapons()
+	if rehearsal:
+		RunData.fieldkit_advance(RunData.fieldkit_skills(true),"cast",RunData.FIELDKIT_GOALS.cast)
 	if with_pet and not quick and not lab:
 		for key in (samples() if with_gear else [pet_key]):
 			RunData.add_item(db.objects[key],0)

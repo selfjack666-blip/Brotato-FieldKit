@@ -395,13 +395,26 @@ func test_arena():
 		var before = a.totals.damage
 		var spell = a.use_skill()
 		check(spell and a.totals.skills == 1, role + " active")
+		var anim = a.cast_fx
+		check(anim.lane==role and anim.atlas.get_size()==Vector2(768,768) and anim.get_parent()==a.bursts, role+" floor effect and atlas ready")
+		if role=="arc":
+			check(anim.points.size()>0 and anim.points.size()<=9,"thunder follows real hits")
+		if role=="mark":
+			check(anim.points.size()==1 and anim.points[0] is Vector2,"snapshot bounty impact without retaining target")
 		if role == "rig":
 			a.pilot.global_position += Vector2(48,0)
 		yield(get_tree().create_timer(0.085),"timeout")
 		snapshot(role+"_skill")
+		if role=="rig":
+			check(anim.guns.size()==2 and anim.guns[0].shot>=0,"twin barrels with live recoil")
+		if role=="guard":
+			yield(get_tree().create_timer(0.18),"timeout")
+			snapshot("guard_impact")
 		if role == "fuse":
 			yield(get_tree().create_timer(0.68),"timeout")
 			snapshot("finale")
+			yield(get_tree().create_timer(0.11),"timeout")
+			check(anim.fireworks.size()==6,"six actual finale blasts")
 		yield(get_tree().create_timer(0.4),"timeout")
 		print("ARENA ",role, " passive damage ",before," total ",a.totals)
 		check(a.totals.events.get(role,0) > 0, role+" passive")
@@ -423,15 +436,39 @@ func test_arena():
 	finish()
 
 
-func show_briefing(interactive):
+func show_briefing(interactive, rehearsal=false):
 	var launch = load("res://lab/briefing.gd").new()
 	launch.configure(db,interactive)
+	if rehearsal:
+		launch.rehearsal = true
+		launch.hero_idx = db.lane_ids.find("guard")
 	add_child(launch)
 	return launch
 
 
 func test_radio():
 	show_briefing(true)
+
+
+func test_rehearsal():
+	show_briefing(true,true)
+
+
+func test_check_casts():
+	var launch = show_briefing(false,true)
+	yield(get_tree().create_timer(0.5),"timeout")
+	check(launch.rehearsal and launch.hero_key=="guard","launch on Ringsider")
+	snapshot("rehearsal")
+	press(KEY_ENTER)
+	yield(get_tree().create_timer(2.8),"timeout")
+	var a = get_tree().current_scene.get_node("FieldKitPilot0")
+	check(a.skill=="guard" and a.learned("cast") and not a.learned("rewind") and not a.learned("finish"),"only Q starts trained")
+	spawn_near(a,220,0,4000)
+	press(KEY_Q)
+	yield(get_tree().create_timer(0.28),"timeout")
+	check(a.totals.skills==1 and a.cast_fx.lane=="guard" and a.slam_at<0,"Earning Q in the rehearsal still uses normal combat")
+	snapshot("rehearsal_impact")
+	finish()
 
 
 func test_check_radio():
@@ -1310,6 +1347,66 @@ func test_repeat():
 	finish()
 
 
+func test_slam():
+	setup("guard")
+	trained_fixture()
+	DebugService.no_enemies = true
+	RunData.remove_weapon(RunData.get_player_weapons_ref(0)[0],0)
+	var bridge = Node.new()
+	get_tree().root.add_child(bridge)
+	get_tree().current_scene = bridge
+	get_tree().change_scene(MenuData.game_scene)
+	yield(get_tree().create_timer(0.5),"timeout")
+	var a = get_tree().current_scene.get_node("FieldKitPilot0")
+	var fx = a.cast_fx
+	var start = a.pilot.global_position
+	a.ready_in = 0
+	a.pilot.current_stats.health = 4
+	check(not a.use_skill() and a.ready_in==0.22 and fx.lane.empty() and a.slam_at<0,"empty area retries without an animation")
+	var near = spawn_near(a,165,PI,900)
+	var edge = spawn_near(a,296,0,900)
+	var outside = spawn_near(a,337,0,900)
+	for foe in [near,edge,outside]:
+		foe._can_move = false
+	edge.global_position = start + Vector2(296,0)
+	a.ready_in = 0
+	var amount = int(round(a._power("guard")*2.55))
+	check(a.use_skill() and not a.use_skill() and fx.lane=="guard" and a.totals.skills==1,"single cast despite repeated input")
+	check(fx.origin==start and fx.impact_time==a.SLAM_DELAY and a.hit_count==0,"no pre-impact damage")
+	yield(get_tree().create_timer(0.066),"timeout")
+	get_tree().paused = true
+	var t = fx.age
+	yield(get_tree().create_timer(0.22,true),"timeout")
+	check(t>0 and t<a.SLAM_DELAY and fx.age==t and a.hit_count==0 and a.pilot.current_stats.health==4,"pause freezes fist and damage together")
+	get_tree().paused = false
+	# Moving away cannot drag the impact along. A newly arrived enemy is hit.
+	a.pilot.global_position = start+Vector2(0,390)
+	var arrive = spawn_near(a,430,PI,900)
+	arrive.global_position = start + Vector2(0,-170)
+	arrive._can_move = false
+	yield(get_tree().create_timer(0.155),"timeout")
+	check(a.slam_at<0 and fx.origin==start and a.hit_count==3 and a.totals.damage==amount*3,"three hits at the original position, including exact edge")
+	check(near.current_stats.health==900-amount and edge.current_stats.health==900-amount and arrive.current_stats.health==900-amount and outside.current_stats.health==900,"new arrivals hit, distant enemies safe")
+	check(a.pilot.current_stats.health==8 and a.totals.healing==4,"heal once for the whole area")
+	yield(get_tree().create_timer(0.82),"timeout")
+	check(fx.lane.empty() and fx.points.empty() and a.hit_count==3,"no damage from dust, no lingering artwork")
+	a.pilot.global_position = start
+	near.global_position = start+Vector2.LEFT*156
+	a.ready_in = 0
+	check(a.use_skill(),"second descent")
+	for foe in [near,edge,outside,arrive]:
+		foe.global_position = start + Vector2(500,0)
+	yield(get_tree().create_timer(0.25),"timeout")
+	check(a.hit_count==3 and a.totals.healing==4 and a.slam_at<0,"no damage or healing if all targets leave")
+	near.global_position = start+Vector2.LEFT*156
+	a.ready_in = 0
+	check(a.use_skill() and a.slam_at>0,"pending hit before end of wave")
+	a._settle()
+	yield(get_tree().create_timer(0.25),"timeout")
+	check(a.slam_at<0 and fx.lane.empty() and not fx.is_visible_in_tree() and a.hit_count==3,"wave end cancels the pending hit and artwork")
+	finish()
+
+
 func test_edges():
 	setup("guard")
 	for key in ["salve","tips","salvo"]:
@@ -1348,11 +1445,15 @@ func test_edges():
 	a.pilot.current_stats.health = int(a.pilot.max_stats.health/2.0)-1
 	var hp = a.pilot.current_stats.health
 	a.ready_in = 0
-	check(a.use_skill() and a.totals.events.get("salve",0)==1 and a.pilot.current_stats.health==hp+9,"low hp checked before haymaker healing")
+	check(a.use_skill() and a.totals.events.get("salve",0)==1 and a.pilot.current_stats.health==hp+5,"salve triggers at cast before the fist lands")
+	yield(get_tree().create_timer(0.225),"timeout")
+	check(a.pilot.current_stats.health==hp+9 and a.slam_at<0,"low hp checked before haymaker healing")
 	a.ready_in = 0
 	a.pilot.current_stats.health = int(ceil(a.pilot.max_stats.health/2.0))
 	hp = a.pilot.current_stats.health
-	check(a.use_skill() and a.totals.events.get("salve",0)==1 and a.pilot.current_stats.health==hp+4,"salve stays idle at half or higher")
+	check(a.use_skill() and a.pilot.current_stats.health==hp,"no early healing at half hp")
+	yield(get_tree().create_timer(0.225),"timeout")
+	check(a.totals.events.get("salve",0)==1 and a.pilot.current_stats.health==hp+4,"salve stays idle at half or higher")
 	check(a._alive(survivor),"both skills found a durable target")
 	a._settle()
 	check(db.last_wave.stats.materials==a.totals.materials and db.last_wave.stats.damage==a.totals.damage and db.last_wave.stats.events.salve==1 and db.last_wave.links==["guard_mark"], "immutable report content")

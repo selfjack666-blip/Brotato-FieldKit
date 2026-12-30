@@ -28,7 +28,11 @@ def build():
     drive = tuning()
     expected[f"{prefix}/tuning.json"] = json.dumps(drive, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     members += [src / "drive" / f"{stem}.gd" for stem in
-                ("stat_rules", "wild_tip", "shop_weights", "shop_limits", "bounties", "trinkets", "armory", "pilot", "weapons", "companion", "pet_tracks", "spectacle", "surge", "encore")]
+                ("stat_rules", "wild_tip", "shop_weights", "shop_limits", "bounties", "trinkets", "armory", "pilot", "weapons", "companion", "pet_tracks", "spectacle", "skill_fx", "surge", "encore")]
+    parts = (ROOT / "art/radio/cast_parts.png").read_bytes()
+    if parts[16:24] != (768).to_bytes(4, "big") + (768).to_bytes(4, "big"):
+        raise ValueError("Expected a 4 × 4 atlas of cast animation parts")
+    expected[f"{prefix}/art/cast_parts.png"] = parts
     for cue in LENGTHS:
         expected[f"{prefix}/audio/{cue}.pcm"] = samples(cue)
     for pet in drive["pets"]:

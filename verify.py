@@ -12,7 +12,7 @@ from lab import AUTOMATED, PROJECT, REQUESTS, ROOT, V1, profile_for, run, stage
 # Cases that share a profile are consecutive, with the writer always first.
 QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
          "market", "v1seed", "legacy", "route", "buddy", "check_radio", "handoff",
-         "repeat", "field", "arena", "showcase", "visual", "edges", "control", "loaded",
+         "repeat", "field", "arena", "showcase", "visual", "edges", "slam", "check_casts", "control", "loaded",
          "listener", "listen_again", "forge", "odds", "drive_shop", "flight", "arsenal",
          "red", "overclock", "pad", "pets", "kennel", "pets_again", "v2seed", "v2resume",
          "v3seed", "v3resume", "v30seed", "v30resume", "encore", "finishers", "circuit",
@@ -28,8 +28,10 @@ def validate_build(package):
         prefix = "mods-unpacked/SpudLab-FieldKit/"
         assert all(n.startswith(prefix) and ".." not in n for n in names)
         assert len(set(names)) == len(names)
-        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=125, tres=5, gd=23, json=3, pcm=13, tscn=6)
+        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=126, tres=5, gd=24, json=3, pcm=13, tscn=6)
         assert not any(p in n for n in names for p in ("tests/", "lab/", "user://", ".import/"))
+        assert archive.read(prefix+"art/cast_parts.png")[16:24] == (768).to_bytes(4,"big")+(768).to_bytes(4,"big")
+        assert prefix+"drive/skill_fx.gd" in names
         data = json.loads(archive.read(prefix+"catalog.json"))
         assert len(data["links"]) == 15 and len(data["entries"]) == 42
         manifest = json.loads(archive.read(prefix+"manifest.json"))
