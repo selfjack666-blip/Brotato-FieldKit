@@ -18,8 +18,8 @@ def main():
     parser = ArgumentParser()
     parser.add_argument("--hero",choices=["all",*kits],default="arc")
     choice = parser.parse_args().hero
-    lab.HARNESS = "lab/fieldkit32-route"
-    profiles = lab.V1 / "controller-route"
+    lab.HARNESS = "lab/fieldkit33-route"
+    profiles = lab.V1 / "controller-route-330"
     package = lab.stage(lab.PROJECT)
     digest = validate_build(package)
     folder = lab.PROJECT / lab.HARNESS
@@ -46,6 +46,7 @@ def main():
             continue
         log = (lab.V1/"logs/pad_native.log").read_bytes().decode("utf8","replace")
         assert "CHECK OK reached wave two through controller events" in log
+        assert "CHECK OK restore natural focus after request" in log and "PAD ROUTE requested=" in log
         assert "CHECK OK analog RT dashes" in log and "CHECK OK one ordinary purchase" in log
         assert validate_build(package) == digest
         events = [line for line in log.splitlines() if line.startswith(("PAD ROUTE", "RESULT "))]

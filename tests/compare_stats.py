@@ -13,13 +13,18 @@ from content import STATS
 from verify import validate_build
 
 
-def vectors(rules):
+def vectors(rules, book):
     rng = Random(3192432)
     stats = [s[0] for s in STATS.values()]
     keys = [r["key"] for r in rules]
     samples = [[], keys] + [[key] for key in keys]
     for _ in range(480):
         samples.append(rng.sample(keys, rng.choice([2, 3, 4, 6, 8, 12, 20, 30, 38])))
+    # Exercise the same set semantics as the guide, including pets that
+    # feed Circus and white equipment that counts towards Scrap King.
+    for key in book["grid"]:
+        partner = book["pairs"][key]
+        samples.extend(([key], [key, partner], list(dict.fromkeys([key, partner, "circus", "scrapyard"]))))
     cases = []
     for pick in samples:
         base = {k:rng.randint(-36,97) for k in stats}
@@ -34,13 +39,15 @@ def vectors(rules):
 
 
 def main():
-    lab.V1 = lab.V1 / "numbers-320"
-    lab.HARNESS = "lab/fieldkit32-numbers"
+    lab.V1 = lab.V1 / "numbers-330"
+    lab.HARNESS = "lab/fieldkit33-numbers"
     package = lab.stage(lab.PROJECT)
     digest = validate_build(package)
     with ZipFile(package) as archive:
-        rules = json.loads(archive.read("mods-unpacked/SpudLab-FieldKit/tuning.json"))["rules"]
-    samples = vectors(rules)
+        tuning = json.loads(archive.read("mods-unpacked/SpudLab-FieldKit/tuning.json"))
+    rules = tuning["rules"]
+    entries = rules + [dict(p, kind="pet") for p in tuning["pets"]]
+    samples = vectors(rules, tuning["requests"])
     folder = lab.PROJECT / lab.HARNESS
     source = (ROOT/"tests/challenges/compare_stats.gd").read_text(encoding="utf8")
     (folder/"compare_stats.gd").write_text(source.replace("res://lab/","res://"+lab.HARNESS+"/"),encoding="utf8")
@@ -58,12 +65,12 @@ const rows=Object.fromEntries(db.entries.map(r=>[r.key,r]))
 """ + source + """
 process.stdout.write(JSON.stringify(db.cases.map(s=>calculate(s.before,new Set(s.items),s.context))))
 """
-    guide = json.loads(subprocess.check_output(["node","-e",code],input=json.dumps(dict(entries=rules,cases=samples)).encode(),
+    guide = json.loads(subprocess.check_output(["node","-e",code],input=json.dumps(dict(entries=entries,cases=samples)).encode(),
                                                creationflags=subprocess.CREATE_NO_WINDOW, timeout=20))
     assert len(actual)==len(guide)==len(samples) and validate_build(package)==digest
     for i, (a,b) in enumerate(zip(actual,guide)):
         assert len(a)==16 and a==b,(samples[i],{key:(a[key],b.get(key)) for key in a if a[key]!=b.get(key)})
-    print(f"PASS {len(samples)} builds x 16 stats = {16*len(samples)} matches")
+    print(f"PASS {len(samples)} builds x 16 stats = {16*len(samples)} matches, package {digest}")
 
 
 if __name__=="__main__":

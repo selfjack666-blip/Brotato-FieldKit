@@ -160,6 +160,30 @@ func test_pad_native():
 		return
 	var gold=RunData.get_player_gold(0)
 	var price=card.value
+	var item_id=card.item_data.my_id_hash
+	var wanted=db.objects[db.pets[db.lane_ids.find(hero)]]
+	var inventory=RunData.get_player_items_ref(0).size()
+	yield(push(9),"completed")
+	if radio.request_sheet==null:
+		check(false,"natural shop RS opens requests")
+		finish()
+		return
+	yield(push(JOY_DPAD_UP),"completed")
+	yield(push(JOY_DPAD_UP),"completed")
+	for i in db.lane_ids.find(hero):
+		yield(push(JOY_DPAD_RIGHT),"completed")
+	var board=radio.request_sheet
+	check(db.objects[board.grid[board.cursor]]==wanted,"directional pet selection")
+	yield(push(JOY_R),"completed")
+	check(db.entries[board.grid[board.cursor]].buddy==db.identities[wanted.my_id],"matching equipment shortcut")
+	yield(push(JOY_L),"completed")
+	yield(push(JOY_XBOX_A,0.28),"completed")
+	check(ItemService.fieldkit_request()==wanted and RunData.get_player_items_ref(0).size()==inventory,"request follows pet without granting it")
+	snapshot("pet_request")
+	yield(push(JOY_XBOX_B,0.25),"completed")
+	check(not radio.open and shop.get_focus_owner()==card._button and not card.locked,"restore natural focus after request")
+	check(gold==RunData.get_player_gold(0) and radio.pending==1 and radio.offers.empty(),"request preserves funds and draft")
+	print("PAD ROUTE requested=",wanted.my_id)
 	yield(push(10),"completed")
 	check(radio.open and radio.page=="pick","View opens the first draft")
 	yield(push(JOY_DPAD_RIGHT),"completed")
@@ -175,6 +199,8 @@ func test_pad_native():
 	check(price<=gold and price>=0,"affordable item from real shop rolls")
 	yield(push(JOY_XBOX_A,0.47),"completed")
 	check(RunData.get_player_gold(0)==gold-price,"one ordinary purchase")
+	var expected=null if item_id==wanted.my_id_hash else wanted
+	check(ItemService.fieldkit_request()==expected,"only a matching purchase clears the order")
 	print("PAD ROUTE paid=",price)
 	yield(push(10),"completed")
 	yield(push(JOY_XBOX_Y),"completed")
@@ -193,6 +219,7 @@ func test_pad_native():
 		return
 	yield(push(JOY_XBOX_A,3.2),"completed")
 	var next=get_tree().current_scene.get_node_or_null("FieldKitPilot0")
+	check(ItemService.fieldkit_request()==expected,"request remains consistent across waves")
 	check(visited==5 and directions>0 and next!=null and next._valid() and RunData.current_wave==2 and db.inventory(0).chips==[key],"reached wave two through controller events")
 	if next!=null and next._valid():
 		axis(7,0.92)

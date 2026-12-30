@@ -9,6 +9,7 @@ func test_wild():
 		return
 	var vectors=parse_json(f.get_as_text())
 	f.close()
+	setup("vanilla")
 	var answers=[]
 	for probe in vectors:
 		var kit=probe.context.duplicate()
@@ -18,12 +19,7 @@ func test_wild():
 			var hash_key=Keys.generate_hash("stat_"+stat)
 			kit.base[hash_key]=int(probe.before[stat])
 		for k in probe.items:
-			kit.own[k]=true
-			var item=db.entries[k]
-			if item.tier==0:
-				kit.whites+=1
-			for stat in item.stats:
-				kit.base[Keys.generate_hash(stat)]+=int(item.stats[stat])
+			kit=Utils.fieldkit_with_item(kit,db.entries[k],0)
 		var result=Utils.fieldkit_resolve(kit)
 		var panel={}
 		for stat in probe.before:
