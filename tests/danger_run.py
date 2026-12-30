@@ -9,7 +9,7 @@ from verify import validate_build
 
 
 def main():
-    lab.HARNESS = "lab/fieldkit-challenge"
+    lab.HARNESS = "lab/fieldkit33-challenge"
     lab.V1 = lab.V1 / "challenge"
     package = lab.stage(lab.PROJECT)
     digest = validate_build(package)

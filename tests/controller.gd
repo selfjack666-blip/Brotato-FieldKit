@@ -92,6 +92,7 @@ func test_pad_menu():
 
 func test_pad_shop():
 	setup("rig",6)
+	ProgressData.settings.holding_button=true
 	var c=db.controls
 	c.apply(c.DEFAULTS)
 	check(c.values==c.DEFAULTS,"defaults in isolated test")
@@ -105,8 +106,14 @@ func test_pad_shop():
 	var home=shop._get_reroll_button(0)
 	Utils.focus_player_control(home,0)
 	yield(wait_input(),"completed")
+	hold(JOY_XBOX_Y,true)
+	yield(wait_input(0.13),"completed")
+	check(home._is_loading and shop._reroll_count[0]==old,"hold to refresh started in native shop")
 	gamepad(8)
-	yield(wait_input(),"completed")
+	yield(wait_input(0.06),"completed")
+	hold(JOY_XBOX_Y,false)
+	yield(wait_input(0.65),"completed")
+	check(not home._is_loading and shop._reroll_count[0]==old and RunData.get_player_gold(0)==wallet,"opening radio cancels a pending paid refresh")
 	check(radio.open and not shop.is_processing_input(),"left click opens radio without View")
 	axis(0,0.74)
 	axis(0,0.46)
@@ -150,6 +157,11 @@ func test_pad_shop():
 	gamepad(JOY_XBOX_A)
 	yield(wait_input(0.24),"completed")
 	check(db.inventory(0).chips==[key] and not radio.open,"one confirm selected exactly one card")
+	hold(JOY_XBOX_Y,true)
+	yield(wait_input(0.80),"completed")
+	hold(JOY_XBOX_Y,false)
+	yield(wait_input(0.23),"completed")
+	check(shop._reroll_count[0]==old+1,"native long press rerolls once after leaving the radio")
 	finish()
 
 
@@ -178,6 +190,9 @@ func test_pad_load():
 	yield(wait_input(0.15),"completed")
 	check(a.totals.skills==1 and a.hud.labels[0].text.begins_with("R1"),"bumper casts active on trigger layout")
 	prime_form(a,"rig")
+	var expires=a.drive.surge.until
+	a.drive.surge.collect("core")
+	check(a.drive.surge.active() and a.drive.surge.until==expires and a.drive.surge.charge==0,"already active overdrive rejects a second charge")
 	a.drive.surge.until=a.seconds+1.02
 	gamepad(10)
 	yield(wait_input(0.19),"completed")

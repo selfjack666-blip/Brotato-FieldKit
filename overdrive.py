@@ -1,5 +1,5 @@
 """Levelled weapon blueprints and one-copy rule changes for the native shop."""
-from content import LANES, STATS, caption, catalog
+from content import LANES, STATS, PERCENT, caption, catalog
 
 
 def rule(key, lane, zh, en, tier, price, stats, text, english):
@@ -293,6 +293,29 @@ AWAKEN = {
 }
 
 
+def request_book(pets, rules):
+    # Keep the grid and its shortcuts identical in game and in the offline guide.
+    pairs = {
+        "flywheel": "reverse", "oath": "invoice", "rings": "marrow", "twin": "abacus",
+        "mirror": "scope", "ticket": "snakeeyes", "anchor": "reverse", "axle": "insurance",
+        "fold": "scope", "idle": "invoice", "tape": "backtrack", "glass": "martyr",
+        "yeast": "martyr", "scrapyard": "rings", "spool": "lastgun", "abacus": "busbar",
+        "dentures": "bunker", "circus": "volt", "scope": "fold", "snakeeyes": "ticket",
+        "lastgun": "spool", "invoice": "oath", "busbar": "abacus", "martyr": "yeast",
+        "marrow": "rings", "bunker": "dentures", "giantstar": "disco", "insurance": "axle",
+        "reverse": "anchor", "disco": "giantstar", "rollers": "backtrack", "backtrack": "tape",
+        "sundial": "doublecore", "doublecore": "sundial", "firecracker": "seedpouch", "seedpouch": "rollers",
+    }
+    for pet in pets:
+        pairs[pet["key"]] = pet["gear"]
+        pairs[pet["gear"]] = pet["key"]
+    grid = [r["key"] for r in WILD + RULES + GADGETS + pets + GEAR]
+    assert len(grid) == len(pairs) == 48 and set(grid) == set(pairs) == {r["key"] for r in pets + rules}
+    assert all(k != v and v in pairs for k, v in pairs.items())
+    labels = [["stat_" + v[0], v[1:], "%" if k in PERCENT else ""] for k, v in STATS.items()]
+    return dict(grid=grid, pairs=pairs, stats=labels)
+
+
 def tuning():
     keys = {r["key"] for r in ARMS + RULES + WILD + GEAR + GADGETS + PETS}
     assert len(keys) == 54 and not keys.intersection(r["key"] for r in catalog()["entries"])
@@ -308,5 +331,5 @@ def tuning():
     rules = RULES + [dict(r, wild=True) for r in WILD]
     rules += [dict(g, buddy=p["key"]) for p,g in zip(PETS,GEAR)]
     rules += [dict(g, gadget=True) for g in GADGETS]
-    return {"forms": forms, "pets": pets, "rules": rules,
+    return {"forms": forms, "pets": pets, "rules": rules, "requests": request_book(pets, rules),
             "arms": arms, "prices": [21, 40, 76, 144]}

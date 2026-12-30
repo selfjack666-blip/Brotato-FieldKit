@@ -7,7 +7,7 @@ import json
 from hashlib import sha256
 from zipfile import ZipFile
 
-from lab import AUTOMATED, PROJECT, ROOT, V1, profile_for, run, stage
+from lab import AUTOMATED, PROJECT, REQUESTS, ROOT, V1, profile_for, run, stage
 
 # Cases that share a profile are consecutive, with the writer always first.
 QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
@@ -18,7 +18,7 @@ QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
          "v3seed", "v3resume", "v30seed", "v30resume", "encore", "finishers", "circuit",
          "tune", "tune_again", "assists", "v31seed", "v31resume", "wild", "wild_shop", "wild_reload", "gadgets",
          "choreography", "bonds", "glass_cannon", "practice",
-         "pad_menu", "pad_shop", "pad_load", "pad_flight", "pad_pair", "pad_native", "pad_trade")
+         "pad_menu", "pad_shop", "pad_load", "pad_flight", "pad_pair", "pad_native", "pad_trade") + REQUESTS
 CAMPAIGNS = ("tour", "drive_tour", "stress")
 
 
@@ -28,7 +28,7 @@ def validate_build(package):
         prefix = "mods-unpacked/SpudLab-FieldKit/"
         assert all(n.startswith(prefix) and ".." not in n for n in names)
         assert len(set(names)) == len(names)
-        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=125, tres=5, gd=19, json=3, pcm=13, tscn=6)
+        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=125, tres=5, gd=20, json=3, pcm=13, tscn=6)
         assert not any(p in n for n in names for p in ("tests/", "lab/", "user://", ".import/"))
         data = json.loads(archive.read(prefix+"catalog.json"))
         assert len(data["links"]) == 15 and len(data["entries"]) == 42
@@ -40,6 +40,11 @@ def validate_build(package):
             for key in ("finisher", "finish_tip"):
                 assert len(form[key]) == 2 and all(form[key])
         assert len(tuning["rules"]) == 42 and len(tuning["arms"]) == len(tuning["pets"]) == 6
+        book = tuning["requests"]
+        assert len(book["grid"]) == 48 and len(book["stats"]) == 16
+        assert set(book["grid"]) == set(book["pairs"]) == {r["key"] for r in tuning["rules"]+tuning["pets"] if r["limit"] == 1}
+        assert all(k != v and v in book["grid"] for k,v in book["pairs"].items())
+        assert book["grid"][-6:] == [book["pairs"][key] for key in book["grid"][-12:-6]]
         assert len([r for r in tuning["rules"] if r.get("wild") and r["limit"] == 1]) == 18
         assert len([r for r in tuning["rules"] if r.get("gadget") and r["limit"] == 1]) == 6
         assert {r["buddy"]:r["key"] for r in tuning["rules"] if "buddy" in r} == {p["key"]:p["gear"] for p in tuning["pets"]}
@@ -68,7 +73,7 @@ def test_fingerprint(cases):
     key = sha256(json.dumps(cases).encode())
     sources = [ROOT/"verify.py", ROOT/"lab.py", *sorted((ROOT/"tests").glob("*.gd")),
                *sorted((ROOT/"tests").glob("*.tscn")), PROJECT/"project.godot"]
-    for version, mode in (("1.0.0","v1seed"),("2.0.0","v2seed"),("3.0.0","v30seed"),("3.1.0","v31seed")):
+    for version, mode in (("1.0.0","v1seed"),("2.0.0","v2seed"),("3.0.0","v30seed"),("3.1.0","v31seed"),("3.2.0","v32seed")):
         if mode in cases:
             sources.append(ROOT / "dist" / f"SpudLab-FieldKit-{version}.zip")
     for source in sources:
@@ -138,8 +143,13 @@ def main():
     checkpoint()
     if args.parallel:
         assert set(map(profile_for,QUICK)).isdisjoint(map(profile_for,CAMPAIGNS))
+        # A profile is the unit of scheduling. Keep each writer and its
+        # readers together, even after the long campaigns have finished.
+        profiles = {}
+        for mode in QUICK:
+            profiles.setdefault(profile_for(mode), []).append(mode)
         with ThreadPoolExecutor(max_workers=2) as pool:
-            list(pool.map(execute, (QUICK,CAMPAIGNS)))
+            list(pool.map(execute, (CAMPAIGNS, *profiles.values())))
     else:
         execute(cases)
     if sha256(package.read_bytes()).hexdigest()!=digest or test_fingerprint(cases)!=fingerprint:

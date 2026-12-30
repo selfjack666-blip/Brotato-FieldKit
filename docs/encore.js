@@ -6,7 +6,7 @@ const trainer=(()=>{
   arc:'绕着怪群跑一大圈，回到闪电标记或穿过自己留下的电线。闭环后，圈内和电线附近的敌人都会受到三次电击，每次伤害再乘 1.5。来不及绕圈就沿直线放电。',
   rig:'把精英引到开阔地再收招。三座炮台围着你展开，每座最多连射三发。架好就可以走，别让追兵跑出火力范围。',
   bloom:'在准备坚守的位置放花园。每隔 0.9 秒震一次，共四次，每次在圈内能恢复 2 点生命。躲开冲锋，赶在下一次开花前回来。',
-  guard:'迎着一片弹幕收招。震地时拦下附近至多六发敌弹并反击，随后有 1.2 秒免伤。被包围时可以提前按，不必硬等金圈。',
+  guard:'铁壁超频开始时免伤 1.5 秒。等这段保护快用完再收招，就能再获得 1.2 秒免伤，同时震地并反击附近至多六发敌弹。两段重叠时保留较晚的结束时间。',
   mark:'靠近精英再出手。每枪重新寻找范围内当前生命最高的目标。三枪中任意一枪完成击杀，就额外赚 5 材料，每次压轴只结算一次。',
   fuse:'靠近血量最高的敌人，等它停下来再收招。六枚炸弹向中心依次引爆。找不到目标时，爆心就落在自己脚下。'
  }
@@ -14,8 +14,9 @@ const trainer=(()=>{
  let padId=null,heldMask=0,axis=0,padFrame=0,alternate=false
  function label(text=action){
   action=text
-  $('fire').textContent=(padId===null?'R':alternate?'RS / LB':'RS / RT')+'　'+action
-  $('practice-input').textContent=padId===null?'键盘 R，或连上手柄后按下右摇杆':'左右切换流派　·　X 沙漏　·　A 双黄蛋　·　Y 切换布局'
+  const key=controller.key
+  $('fire').textContent=(padId===null?'R':key('RS')+' / '+key(alternate?'LB':'RT'))+'　'+action
+  $('practice-input').textContent=padId===null?'键盘 R，或连上手柄后按下右摇杆':'左右换流派　·　'+key('X')+' 沙漏　·　'+key('A')+' 双黄蛋　·　'+key('Y')+' 布局'
  }
  function judge(ms){
   const left=Math.max(0,duration-Math.max(0,ms))
@@ -98,12 +99,13 @@ const trainer=(()=>{
   reset()
  }
  $('egg').onclick=()=>{egg=!egg;reset()}
- $('pad-layout').onclick=()=>{
-  alternate=!alternate
+ function setLayout(value){
+  alternate=value
   $('pad-layout').setAttribute('aria-pressed',String(alternate))
   $('pad-layout').textContent=alternate?'扳机冲刺':'肩键冲刺'
   reset()
  }
+ $('pad-layout').onclick=()=>setLayout(!alternate)
  function readPad(pad,now=performance.now()){
   if(!pad||pad.mapping!=='standard'||page!=='encore'){
    if(padId!==null){padId=null;label()}
@@ -152,5 +154,5 @@ const trainer=(()=>{
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&page==='encore'){readPad(null);if(start!==null)reset()}
  })
- return {enter,leave,judge,press,readPad}
+ return {enter,leave,judge,press,readPad,setLayout,layout:()=>alternate}
 })()

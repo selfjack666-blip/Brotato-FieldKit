@@ -226,6 +226,8 @@ func test_wild_shop():
 	check(at("percent_damage")==14400,"merchant applies ticket to dice")
 	var before = at("percent_damage")
 	snapshot("wild_receipt")
+	if mode=="wild_shop":
+		check(ItemService.fieldkit_select(db.objects.martyr.my_id_hash),"save with a pending shop request")
 	shop.on_paused()
 	yield(get_tree().create_timer(0.45),"timeout")
 	check(ProgressData.saved_run_state.has_run_state and at("percent_damage")==before,"save is stat neutral")
@@ -240,6 +242,8 @@ func test_wild_reload():
 	RunData.continue_current_run_in_shop()
 	var shop = add_scene(RunData.get_shop_scene_path())
 	yield(get_tree().create_timer(0.82),"timeout")
+	if mode=="wild_reload":
+		check(ItemService.fieldkit_request()==null,"requests do not change native save files")
 	check(at("luck")==4900 and at("percent_damage")==14400 and at("max_hp")==832,"restored all four rules")
 	var dice = RunData.get_player_item(db.objects.snakeeyes.my_id_hash,0)
 	check("灌铅骰子" in dice.get_name_text() and "4900" in dice.get_effects_text(0),"restored dynamic item text")

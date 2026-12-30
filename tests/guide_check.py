@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from guide import generate
 
-QA = ROOT.parent / "Brotato-Modding/local/fieldkit/guide"
+QA = ROOT.parent / "Brotato-Modding/local/fieldkit/guide-330"
 QA.mkdir(exist_ok=True, parents=True)
 browser = next(f for f in (
     Path(os.getenv("ProgramFiles", "")) / "Google/Chrome/Application/chrome.exe",
@@ -218,6 +218,81 @@ function exercise(){
   insist($('fire').textContent.includes('开始'),'offscreen controls')
   select('help')
   fit()
+  select('pad')
+  insist(count('#pad-face button')===16,'standard layout')
+  const testPad={connected:true,index:1,mapping:'standard',axes:[.35,.4,0,-.6],
+                 buttons:Array.from({length:16},()=>({pressed:false,value:0}))}
+  for(const [family,names] of [['0',['A','X','RT']],['1',['X','□','R2']],['2',['B','Y','ZR']]]){
+   focus('pad-family',family)
+   insist(['A','X','RT'].every((id,i)=>controller.key(id)===names[i]),'button style '+family)
+   for(const layout of [0,1]){
+    focus('pad-mode',layout)
+    for(let mode=0;mode<5;mode++){
+     focus('pad-scene',mode)
+     for(const b of document.querySelectorAll('#pad-keys button')){
+      b.click()
+      insist(b.classList.contains('selected')&&$('pad-tip').textContent.length>5&&!$('pad-tip').textContent.includes('{'),'action description')
+     }
+     if(mode===0){
+      tap('#pad-face [data-pad="RT"]')
+      insist($('pad-key').textContent.includes(layout?'冲刺':'压轴'),'RT binding')
+     }
+     fit()
+    }
+   }
+  }
+  focus('pad-scene',0)
+  testPad.buttons[7].value=.96
+  controller.update(testPad)
+  insist($('pad-analog').textContent.includes('60%')&&$('pull-right').textContent.includes('96%'),'controller meters')
+  insist(count('#pad .live')===2&&$('pad-key').textContent.includes('ZR'),'trigger lights')
+  testPad.buttons[7].value=.4
+  controller.update(testPad)
+  insist(count('#pad .live')===2,'trigger release hysteresis')
+  controller.update(null)
+  insist(!count('#pad .live')&&$('pull-right').textContent.endsWith('0%'),'controller release')
+  select('encore')
+  trainer.readPad(testPad)
+  insist($('fire').textContent.includes('RS / L')&&$('practice-input').textContent.includes('Y 沙漏'),'layout and labels carry into practice')
+  trainer.readPad(null)
+  select('pad')
+  focus('pad-family',0)
+  focus('pad-mode',0)
+  focus('pad-scene',1)
+  tap('#pad-face [data-pad="RS"]')
+  insist($('pad-key').textContent.includes('点播'),'RS in native shop')
+  select('good')
+  tap('[data-request="snakeeyes"]')
+  insist(page==='requests'&&count('#request-grid button')===48,'48 requests from catalog')
+  const forecast=stat=>[...document.querySelectorAll('#request-values [data-stat="'+stat+'"] td')].slice(1).map(t=>t.textContent).join('/')
+  insist(forecast('luck')==='43/2500/4900'&&forecast('percent_damage')==='0%/0%/14400%','demo figures match the engine')
+  const arrow=key=>document.dispatchEvent(new KeyboardEvent('keydown',{key}))
+  arrow('e')
+  insist($('request-item').textContent.includes(name('ticket')),'jump to combo')
+  arrow('q')
+  arrow('ArrowUp')
+  insist($('request-item').textContent.includes(name('scrapyard')),'return and navigate by row')
+  for(const k of db.requests.grid){
+   focus('request-grid',k)
+   const other=db.requests.pairs[k]
+   insist($('request-item').textContent.includes(name(k)) && $('request-pair').textContent.includes(name(other)),'request detail '+k)
+   insist(count('#request-grid .matched')===1&&document.querySelector('#request-grid .matched').dataset.key===other,'match '+k)
+   fit()
+  }
+  focus('request-grid','snakeeyes')
+  tap('#request-apply')
+  insist(page==='calc'&&picked.size===2&&$('out-percent_damage').textContent==='14400%','carry demo into calculator')
+  select('requests')
+  insist(count('#request-values [data-stat]')===0,'do not apply a unique twice')
+  select('pet')
+  tap('[data-request="volt"]')
+  tap('#request-apply')
+  insist(picked.size===4&&picked.has('volt')&&picked.has('thunderbill')&&$('in-luck').value==='43','preserve custom input and add pet gear')
+  select('requests')
+  focus('request-grid','circus')
+  const petPreview=forecast('percent_damage').split('/').at(-1)
+  tap('#request-apply')
+  insist($('out-percent_damage').textContent===petPreview&&picked.size===5,'pet affects circus once')
   select('pair')
   document.body.dataset.test='PASS'
  }catch(e){document.body.dataset.test='FAIL '+e.message}
@@ -259,15 +334,20 @@ frame.write_text("""<!doctype html><style>body{margin:0;background:#080c12}ifram
 chrome(tested.as_uri(), 1440, 1040, "checks", True)
 chrome(frame.as_uri(), 560, 1850, "mobile", True)
 chrome(doc.as_uri(), 1440, 1040, "desktop")
+chrome(doc.as_uri()+"#requests", 1360, 960, "requests")
+request_phone = QA/"requests_phone.html"
+request_phone.write_text(frame.read_text(encoding="utf-8").replace("exercise.html",doc.as_uri()+"#requests"),encoding="utf-8")
+chrome(request_phone.as_uri(), 560, 1850, "requests_phone")
 chrome(doc.as_uri()+"#good", 1360, 1024, "goods")
 chrome(doc.as_uri()+"#calc", 1360, 1120, "calc")
 chrome(doc.as_uri()+"#arm", 1360, 1050, "arms")
 chrome(doc.as_uri()+"#pet", 1360, 980, "pets")
 chrome(doc.as_uri()+"#encore", 1360, 980, "encore")
 chrome(doc.as_uri()+"#help", 1360, 980, "pad_help")
+chrome(doc.as_uri()+"#pad", 1360, 960, "pad_map")
 
 # The optional recordings are intentionally local only.
-viewer = ROOT/"local/playtest-320/index.html"
+viewer = ROOT/"local/playtest-330/index.html"
 if viewer.exists():
     player = viewer.read_text(encoding="utf-8")
     assert not re.search(r"https?://",player)
@@ -278,6 +358,8 @@ if viewer.exists():
       assert(roster.length===6 && list.children.length===6,'all chapters')
       assert(document.documentElement.scrollWidth<=innerWidth,'horizontal overflow')
       assert(!v.error && !!v.canPlayType('video/mp4'),'local video')
+      assert(mode==='orders' && active===0 && !v.error,'shop first')
+      $('attack').click()
       for(let i=0;i<6;i++){
        list.children[i].click()
        v.pause()
@@ -298,6 +380,17 @@ if viewer.exists():
       assert(mode==='reel' && v.src.endsWith('reel.mp4') && active===4,'return to chapter')
       $('attack').click()
       assert(mode==='attacks' && v.src.endsWith('attacks.mp4') && active===0,'switch back to pets')
+      $('shop').click()
+      assert(mode==='orders' && v.src.endsWith('orders.mp4') && list.children.length===6,'shop introduction')
+      for(let i=0;i<orders.length;i++){
+       list.children[i].click()
+       v.pause()
+       assert(Math.abs(v.currentTime-orders[i].time)<.12&&$('tip').textContent===orders[i].tip,'order step '+i)
+       assert(document.documentElement.scrollWidth<=innerWidth,'order width '+i)
+      }
+      $('first').click()
+      list.children[2].click()
+      assert(mode==='orders'&&active===2,'return to purchase step')
       v.pause()
       document.body.dataset.test='PASS'
      }catch(err){document.body.dataset.test='FAIL '+err.message}
@@ -313,3 +406,4 @@ if viewer.exists():
     phone.write_text(frame.read_text(encoding="utf-8").replace("exercise.html","preview.html"),encoding="utf-8")
     chrome(phone.as_uri(), 560, 1850, "preview_mobile", True)
     chrome(viewer.as_uri(), 1360, 958, "preview")
+    chrome(viewer.as_uri()+"#attacks", 1360, 958, "pet_preview")

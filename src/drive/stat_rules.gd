@@ -64,6 +64,26 @@ func fieldkit_grow(x, factor, ceiling):
 	return max(x, min(ceiling, floor(x*factor))) if x>0 else x
 
 
+# Compare a single ordinary item against a detached snapshot. Both the
+# native tooltip and the request page use exactly the same conversion order.
+func fieldkit_with_item(kit, row, player_index):
+	var next=kit.duplicate(true)
+	if row.get("pet",false):
+		next.pets+=1
+	else:
+		next.own[row.key]=true
+	if row.tier==0:
+		next.whites+=1
+	for stat in row.stats:
+		var hash_key=Keys.generate_hash(stat)
+		next.base[hash_key]+=row.stats[stat]*RunData.get_stat_gain(hash_key,player_index)
+	return next
+
+
+func fieldkit_preview(kit, row, player_index):
+	return fieldkit_resolve(fieldkit_with_item(kit,row,player_index))
+
+
 func fieldkit_resolve(kit):
 	var own = kit.own
 	var base = kit.base

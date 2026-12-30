@@ -79,6 +79,12 @@ class SuiteCheckpoint(TestCase):
         self.run_profile("new runner")
         self.assertCountEqual(self.order, report["cases"])
 
+    def test_parallel_profile_order(self):
+        report = self.run_profile()
+        for name in {verify.profile_for(case) for case in report["cases"]}:
+            expected = [case for case in report["cases"] if verify.profile_for(case)==name]
+            self.assertEqual([case for case in self.order if verify.profile_for(case)==name], expected)
+
     def test_stage_refuses_a_retail_project(self):
         config = self.path / "project.godot"
         for text in ('config/custom_user_dir_name="Other"',

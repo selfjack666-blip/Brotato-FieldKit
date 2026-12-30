@@ -15,6 +15,8 @@ var auto_cast = false
 var pad = false
 var controls
 var pad_menu
+var request_menu
+var requests
 var tables=[]
 var prompts=0
 const VIEW_BUTTON = 10
@@ -45,6 +47,7 @@ func install(folder):
 	controls=load(home.plus_file("radio/controls.gd")).new()
 	controls.restore()
 	pad_menu=load(home.plus_file("radio/pad_panel.gd"))
+	request_menu=load(home.plus_file("radio/request_panel.gd"))
 	var file = File.new()
 	if file.open(home.plus_file("catalog.json"), File.READ) != OK:
 		ModLoaderLog.error("Missing Field Kit catalog", ID)

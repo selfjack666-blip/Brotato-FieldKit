@@ -14,14 +14,7 @@ func get_text(player_index: int, colored: bool = true) -> String:
 	var key = row.key
 	var owned = kit.own.has(key)
 	var before = Utils.fieldkit_resolve(kit)
-	if not owned:
-		kit.own[key] = true
-		if row.tier==0:
-			kit.whites += 1
-		for stat in row.stats:
-			var hash_key = Keys.generate_hash(stat)
-			kit.base[hash_key] += row.stats[stat]*RunData.get_stat_gain(hash_key,player_index)
-	var after = Utils.fieldkit_resolve(kit) if not owned else before
+	var after = Utils.fieldkit_preview(kit,row,player_index) if not owned else before
 	var cn = TranslationServer.get_locale().begins_with("zh")
 	var info = ""
 	match key:
