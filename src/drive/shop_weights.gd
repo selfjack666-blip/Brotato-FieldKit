@@ -10,12 +10,58 @@ var fieldkit_wanted = {}
 var fieldkit_customer = -1
 var fieldkit_loadout = {}
 var fieldkit_seen = 0
+var fieldkit_catalog = {}
+var fieldkit_target = null
+const FIELDKIT_REQUEST = "SpudLab-FieldKit/request"
+const FIELDKIT_EXTRA_DRAWS = 12
+
+
+# The player object lives for the current run only. No synthetic items,
+# inventory effects or save fields are needed for this preference.
+func fieldkit_select(item_hash):
+	if RunData.is_coop_run or RunData.players_data.size()!=1:
+		return false
+	var player=RunData.players_data[0]
+	if item_hash==null:
+		if player.has_meta(FIELDKIT_REQUEST):
+			player.remove_meta(FIELDKIT_REQUEST)
+		return true
+	if not fieldkit_catalog.has(item_hash) or item_hash in player.banned_items:
+		return false
+	if RunData.get_remaining_max_nb_item(fieldkit_catalog[item_hash],0)<=0:
+		return false
+	player.set_meta(FIELDKIT_REQUEST,item_hash)
+	return true
+
+
+func fieldkit_request():
+	if RunData.is_coop_run or RunData.players_data.size()!=1:
+		return null
+	var player=RunData.players_data[0]
+	if not player.has_meta(FIELDKIT_REQUEST):
+		return null
+	var id=player.get_meta(FIELDKIT_REQUEST)
+	var item=fieldkit_catalog.get(id)
+	if item==null or id in player.banned_items or RunData.get_remaining_max_nb_item(item,0)<=0:
+		player.remove_meta(FIELDKIT_REQUEST)
+		return null
+	return item
+
+
+func fieldkit_in_slots(item,slots):
+	for slot in slots:
+		if not slot.empty() and slot[0]!=null and slot[0].my_id_hash==item.my_id_hash:
+			return true
+	return false
 
 
 func get_player_shop_items(wave: int, player_index: int, args: ItemServiceGetShopItemsArgs) -> Array:
 	if not fieldkit_weighted or fieldkit_shelf.empty():
 		return .get_player_shop_items(wave, player_index, args)
 	fieldkit_customer = player_index
+	fieldkit_target = fieldkit_request() if player_index==0 else null
+	if fieldkit_target!=null and (fieldkit_in_slots(fieldkit_target,args.prev_items) or fieldkit_in_slots(fieldkit_target,args.locked_items)):
+		fieldkit_target = null
 	fieldkit_loadout.clear()
 	fieldkit_wanted.clear()
 	var held = {}
@@ -31,6 +77,7 @@ func get_player_shop_items(wave: int, player_index: int, args: ItemServiceGetSho
 			fieldkit_loadout[weapon.weapon_id_hash] = true
 	var offers = .get_player_shop_items(wave, player_index, args)
 	fieldkit_customer = -1
+	fieldkit_target = null
 	return offers
 
 
@@ -55,12 +102,24 @@ func _get_rand_item_for_wave(wave: int, player_index: int, type: int, args: GetR
 				pick = extra
 		# Look for a pet's matching piece (or vice versa) within the rolled
 		# tier. Never force an offer or touch the player's locked items.
-		if fieldkit_seen==0 and not fieldkit_wanted.empty() and not fieldkit_wanted.has(pick.my_id_hash):
+		if fieldkit_seen==0 and not fieldkit_wanted.empty() and not fieldkit_wanted.has(pick.my_id_hash) and (fieldkit_target==null or fieldkit_target.my_id_hash!=pick.my_id_hash):
 			for _match in 5:
 				var candidate = ._get_rand_item_for_wave(wave,player_index,type,args)
 				if fieldkit_wanted.has(candidate.my_id_hash):
 					pick = candidate
 					break
+		# One matching-tier item slot per shelf. Only accept the target
+		# if the native picker itself returns it. Keep the original roll on
+		# a miss, and leave pricing, curse and mutation to the final call.
+		if fieldkit_target!=null and pick.tier==fieldkit_target.tier:
+			var target=fieldkit_target
+			fieldkit_target=null
+			if pick.my_id_hash!=target.my_id_hash and not fieldkit_in_slots(target,args.excluded_items):
+				for _draw in FIELDKIT_EXTRA_DRAWS:
+					var candidate=._get_rand_item_for_wave(wave,player_index,type,args)
+					if candidate.my_id_hash==target.my_id_hash and candidate.tier==pick.tier:
+						pick=candidate
+						break
 		if fieldkit_shelf.has(pick.my_id_hash) or fieldkit_pets.has(pick.my_id_hash):
 			fieldkit_seen += 1
 	elif type == TierData.WEAPONS:

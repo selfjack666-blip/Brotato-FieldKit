@@ -10,6 +10,7 @@ func install(db):
 	var book = parse_json(file.get_as_text())
 	file.close()
 	db.forms = book.forms
+	db.requests = book.requests
 	# Native load restores each effect by ID. Register the read-only tip
 	# before a saved shop is deserialized, as for any other item effect.
 	var tip_script = load(db.home.plus_file("drive/wild_tip.gd"))
@@ -20,6 +21,7 @@ func install(db):
 		var item = db.objects[rule.key]
 		Utils.fieldkit_keys[item.my_id_hash] = rule.key
 		ItemService.fieldkit_shelf[item.my_id_hash] = true
+		ItemService.fieldkit_catalog[item.my_id_hash] = item
 		db.rules.append(rule.key)
 	for row in book.pets:
 		db._register(row)
@@ -34,6 +36,7 @@ func install(db):
 		item.effects = [pet]
 		db.pets.append(row.key)
 		ItemService.fieldkit_pets[item.my_id_hash] = true
+		ItemService.fieldkit_catalog[item.my_id_hash] = item
 		var equipment = db.objects[row.gear]
 		ItemService.fieldkit_bonds[item.my_id_hash] = equipment.my_id_hash
 		ItemService.fieldkit_bonds[equipment.my_id_hash] = item.my_id_hash

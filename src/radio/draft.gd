@@ -30,6 +30,13 @@ var report_from = "book"
 var report_offset = 0
 var tune_button
 var pad_sheet
+var request_sheet
+var request_button
+var request_icon
+var direct_request=false
+var request_index=0
+var on_shelf=false
+var check_shelf=0.0
 var prompt_version=-1
 
 
@@ -52,10 +59,14 @@ func _ready():
 		if slot.size() > 0 and slot[0] != null:
 			shelf += slot[0].my_id
 	roll_seed = (shelf + RunData.get_player_character(0).my_id + str(RunData.current_wave)).hash()
-	badge = ui.button(self, "", 418, 34, 223, 58, ui.PAPER, false, 26)
-	badge.add_stylebox_override("normal",ui.style(Color(0,0,0,0.78),Color.transparent,0,8))
-	badge.add_stylebox_override("hover",ui.style(Color("#edeae3"),Color.black,2,8))
+	badge = ui.button(self, "", 340, 34, 223, 58, ui.PAPER, false, 26)
+	request_button=ui.button(self,"",575,34,186,58,ui.GOLD,false,23)
+	request_icon=ui.pic(request_button,null,9,7,44)
+	for tab in [badge,request_button]:
+		tab.add_stylebox_override("normal",ui.style(Color(0,0,0,0.78),Color.transparent,0,8))
+		tab.add_stylebox_override("hover",ui.style(Color("#edeae3"),Color.black,2,8))
 	badge.connect("pressed", self, "toggle")
+	request_button.connect("pressed",self,"show_page",["request"])
 	refresh()
 	if not bag.role.empty():
 		book_lane = db.lane_ids.find(bag.role)
@@ -73,7 +84,14 @@ func refresh():
 	else:
 		badge.text = db.hint("V","View") + db.say("  强化  ", "  Radio  ") + str(bag.chips.size())
 	badge.add_color_override("font_color",ui.MINT if pending>0 and (not bag.role.empty() or not bag.chips.empty()) else ui.PAPER)
+	var target=ItemService.fieldkit_request()
+	on_shelf=target!=null and ItemService.fieldkit_in_slots(target,shop.get_player_shop_items(0))
+	request_icon.texture=target.icon if target!=null else null
+	request_button.text=("       " if target!=null else "")+db.hint("I","RS")+"  "
+	request_button.text+=db.say("到货","Ready") if on_shelf else db.say("点播","Request")
+	request_button.add_color_override("font_color",ui.MINT if on_shelf else ui.GOLD)
 	badge.visible = not open
+	request_button.visible=badge.visible
 
 
 func _process(delta):
@@ -85,12 +103,21 @@ func _process(delta):
 			redraw()
 	if open and pad_sheet!=null:
 		pad_sheet.tick(delta)
+	elif open and request_sheet!=null:
+		request_sheet.tick(delta)
 	elif open and db.pad:
 		var move=db.controls.repeat_nav(delta)
 		if move!=0:
 			step(move)
 	if not open and is_instance_valid(shop):
 		badge.visible = shop.get_node("Content").visible and not shop._block_background.visible and not get_tree().paused
+		request_button.visible=badge.visible
+		check_shelf-=delta
+		if badge.visible and check_shelf<=0:
+			check_shelf=0.15
+			var target=ItemService.fieldkit_request()
+			if (request_icon.texture!=null)!=(target!=null) or on_shelf!=(target!=null and ItemService.fieldkit_in_slots(target,shop.get_player_shop_items(0))):
+				refresh()
 	if is_instance_valid(receipt):
 		receipt.visible = not open and badge.visible
 		receipt_time -= delta
@@ -140,6 +167,11 @@ func show_page(target):
 	refresh()
 	consumed = false
 	lang = db.language()
+	if target=="request":
+		direct_request=true
+		open_requests()
+		screen.show()
+		return
 	page = "book" if target == "pick" and pending <= 0 else target
 	if page == "pick" and choice_number != bag.chips.size():
 		choice_number = bag.chips.size()
@@ -154,6 +186,10 @@ func show_page(target):
 func close():
 	open = false
 	pad_sheet=null
+	if request_sheet!=null:
+		request_index=request_sheet.cursor
+	request_sheet=null
+	direct_request=false
 	db.controls.reset_nav()
 	screen.hide()
 	refresh()
@@ -351,6 +387,22 @@ func pad_closed():
 	redraw()
 
 
+func open_requests():
+	request_sheet=db.request_menu.new()
+	request_sheet.show_menu(self,screen)
+
+
+func request_closed():
+	if direct_request:
+		close()
+		return
+	request_index=request_sheet.cursor
+	request_sheet=null
+	db.controls.reset_nav()
+	refresh()
+	redraw()
+
+
 func _input(event):
 	if get_tree().paused:
 		return
@@ -363,6 +415,11 @@ func _input(event):
 		if open:
 			redraw()
 	var controller=event is InputEventJoypadMotion or event is InputEventJoypadButton or event is InputEventAction
+	if open and request_sheet!=null:
+		request_sheet.input(event)
+		if controller or event is InputEventKey:
+			get_tree().set_input_as_handled()
+		return
 	if open and pad_sheet!=null:
 		pad_sheet.input(event)
 		if controller or event is InputEventKey:
@@ -386,6 +443,11 @@ func _input(event):
 		return
 	if code == KEY_V or (not open and joy in [db.VIEW_BUTTON,8]):
 		toggle()
+	elif code==KEY_I or joy==9:
+		if open:
+			open_requests()
+		else:
+			show_page("request")
 	elif open and (code==KEY_F1 or joy==JOY_XBOX_Y):
 		pad_open()
 	elif (code == KEY_B or (open and joy==JOY_L)) and not report.empty():
@@ -431,6 +493,9 @@ func set_lane(idx):
 
 
 func redraw():
+	if request_sheet!=null:
+		request_sheet.draw()
+		return
 	if pad_sheet!=null:
 		pad_sheet.draw()
 		return
@@ -441,15 +506,17 @@ func redraw():
 	var heading = db.say("荒野电台", "WILDWAVE")
 	ui.text(screen, heading, 338, 91, 303, 58, 40)
 	var options=db.hint("F1","Y")+db.say("    手柄设置","    Controller")
-	ui.button(screen,options,338,151,226,40,ui.MUTE,false,21).connect("pressed",self,"pad_open")
+	ui.button(screen,options,338,151,190,40,ui.MUTE,false,21).connect("pressed",self,"pad_open")
+	var ask=db.hint("I","RS")+db.say("   点播","   Request")
+	ui.button(screen,ask,554,113,177,62,ui.GOLD,ItemService.fieldkit_request()!=null,24).connect("pressed",self,"open_requests")
 	var desc = db.say("第 %d 波    /    电台强化  %02d", "WAVE %d    /    SIGNAL %02d")
 	if report.empty():
 		ui.text(screen, desc % [RunData.current_wave, bag.chips.size() + (1 if pending > 0 else 0)],
-			675, 106, 327, 74, 25, ui.MUTE)
+			745, 106, 254, 74, 21, ui.MUTE,1)
 	else:
 		var heading_b = db.say("B   第 %d 波战报", "B   Wave %d report") % report.wave if page != "report" else db.say("B   返回电台","B   Back")
 		heading_b = db.hint("B","LB")+heading_b.substr(1)
-		ui.button(screen,heading_b,657,113,331,62,ui.MINT,page=="report").connect("pressed",self,"toggle_report")
+		ui.button(screen,heading_b,753,113,238,62,ui.MINT,page=="report",22).connect("pressed",self,"toggle_report")
 	var book = page != "pick"
 	var link_text = db.say("C   合频图谱", "C   Links") if page != "links" else db.say("C   流派手册", "C   Guide")
 	link_text = db.hint("C","RB")+link_text.substr(1)

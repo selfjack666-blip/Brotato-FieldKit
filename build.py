@@ -20,7 +20,7 @@ def build():
     members = [src / "manifest.json", src / "mod_main.gd"]
     data = catalog()
     members += [src / "radio" / f"{stem}.gd" for stem in
-                ("archive", "battle", "panel", "draft", "telemetry", "controls", "pad_panel")]
+                ("archive", "battle", "panel", "draft", "telemetry", "controls", "pad_panel", "request_panel")]
     for stem in ("wrench", "nursery", "ember", "mitt", "prism"):
         members.extend([src / (stem + ".tres"), ROOT / "art" / (stem + ".png")])
     prefix = f"mods-unpacked/{ident}"

@@ -1,8 +1,8 @@
 {
   "name": "FieldKit",
   "namespace": "SpudLab",
-  "version_number": "3.2.0",
-  "description": "荒野电台 · 失控进化。6 名土豆，6 把四阶武器，59 件道具，6 只宠物，24 张强化卡，15 种合频。空格冲刺，E 回溯，Q 施放，H 自动，R 压轴。商店按 V 或手柄 View 打开电台，再按 F1 或 Y 设置手柄。\nWildwave Radio / Runaway Evolution. 6 heroes, 6 weapon lines, 59 items, 6 pets and 24 modules. Space to dash, E to rewind, Q to cast, H for auto, R to finish. In the shop, V or View opens the radio. Press F1 or Y there for controller settings.",
+  "version_number": "3.3.0",
+  "description": "荒野电台 · 道具点播。6 名土豆，6 把四阶武器，59 件道具，6 只宠物，24 张强化卡，15 种合频。商店按 I 或按下右摇杆点播，V 或 View 打开电台，F1 或 Y 设置手柄。空格冲刺，E 回溯，Q 施放，H 自动，R 压轴。\nWildwave Radio / On Request. 6 heroes, 6 weapon lines, 59 items, 6 pets and 24 modules. In the shop, I or RS opens requests. V or View opens the radio. F1 or Y for controls. Space to dash, E to rewind, Q to cast, H for auto, R to finish.",
   "website_url": "",
   "dependencies": [],
   "extra": {
