@@ -19,12 +19,13 @@ footer{margin:12px 0 0;border-top:1px solid #404043;padding:13px 0 25px}footer p
 kbd{background:#2e2e30;border-radius:5px;padding:1px 8px;border-bottom:2px solid #565657;font:inherit;color:#ffda7b}#play{color:#151515;background:var(--accent);border:0;font-weight:700}
 @media(max-width:980px){#clips{grid-template-columns:1fr;gap:8px;margin-top:15px}aside{grid-template-columns:repeat(3,1fr)}.side{gap:5px}.side time{display:none}header{flex-wrap:wrap}.side img{width:40px;height:40px}article{margin-bottom:6px}}
 @media(max-width:690px){aside{grid-template-columns:1fr 1fr;gap:6px}.side{padding:7px 4px}.side b{font-size:15px}.side small{font-size:12px}button,a{font-size:14px;padding:7px 10px}h2{font-size:19px}article img{display:none}nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;text-align:center}h1{font-size:23px}header{padding:15px 0}.title{font-size:12px}article p{font-size:14px}.side img{width:33px;height:33px}}
+@media(max-width:690px){nav a{grid-column:1/-1}}
 </style>
 <body style="--accent:#b5de82">
-<header><div><h1>荒野电台</h1><div class="title">失控进化 3.2　/　实机回放</div></div>
-<nav><button id="attack" aria-pressed="true">宠物攻击</button><button id="demo" aria-pressed="false">六种合击</button><button id="first" aria-pressed="false">首波实录</button><a href="../../荒野电台图鉴.html#calc">属性试算 ↗</a></nav></header>
+<header><div><h1>荒野电台</h1><div class="title">道具点播 3.3　/　实机回放</div></div>
+<nav><button id="shop" aria-pressed="true">点播实录</button><button id="attack" aria-pressed="false">宠物攻击</button><button id="demo" aria-pressed="false">六种合击</button><button id="first" aria-pressed="false">首波实录</button><a href="../../荒野电台图鉴.html#requests">搭配试算 ↗</a></nav></header>
 <main><div id="clips"><div>
-<video id="screen" src="attacks.mp4" poster="attacks-arc.png" controls playsinline muted preload="metadata" aria-label="六只宠物带专属装备攻击"></video>
+<video id="screen" src="orders.mp4" poster="orders-open.png" controls playsinline muted preload="metadata" aria-label="商店道具点播演示"></video>
 <article><img id="hero" alt=""><div><h2 id="skill"></h2><p id="tip"></p></div></article>
 </div><div><div class="top"><strong id="jump">跳到指定宠物</strong><button id="play">播放</button></div><aside aria-label="选择回放片段"></aside></div>
 </div>
@@ -32,45 +33,63 @@ kbd{background:#2e2e30;border-radius:5px;padding:1px 8px;border-bottom:2px solid
 <p>独立试玩用 <kbd>G</kbd> 或手柄 <kbd>Y</kbd> 带整套装备开局。<kbd>F</kbd> 或 <kbd>X</kbd> 只带宠物。金圈亮起后按 <kbd>R</kbd>、<kbd>RT</kbd> 或按下右摇杆压轴。</p></footer></main>
 <script>
 const roster=/*MOVES*/null
+const orders=/*ORDERS*/null
 const $=id=>document.getElementById(id)
 const v=$('screen')
 const list=document.querySelector('aside')
-let active=-2, mode='attacks', chapters='attacks'
+let active=-2, mode='orders', chapters='orders'
 function drawList(){
+ if(chapters==='orders'){
+  $('jump').textContent='点播操作'
+  list.innerHTML=orders.map((r,i)=>'<button class="side" data-id="'+i+'" style="--accent:#b5de82"><img src="'+r.art+'" alt=""><div><b>'+r.title+'</b><small>'+r.button+'</small></div><time>'+r.time.toFixed(1)+'s</time></button>').join('')
+  return
+ }
  const pets=chapters==='attacks'
  $('jump').textContent=pets?'跳到指定宠物':'跳到指定合击'
  list.innerHTML=roster.map((r,i)=>'<button class="side" data-id="'+i+'" style="--accent:'+r.color+'"><img src="'+r.petArt+'" alt=""><div><b>'+(pets?r.pet:r.move)+'</b><small>'+(pets?r.gear:r.hero+' × '+r.pet)+'</small></div><time>'+(pets?r.at:r.time).toFixed(1)+'s</time></button>').join('')
 }
 function refresh(){
+ const shop=mode==='orders'
  const first=mode==='opening', pets=mode==='attacks'
- const index=first?-1:roster.reduce((idx,r,i)=>v.currentTime+0.001>=(pets?r.at:r.time)?i:idx,0)
+ const index=first?-1:(shop?orders:roster).reduce((idx,r,i)=>v.currentTime+0.001>=(pets?r.at:r.time)?i:idx,0)
  if(index===active)return
  active=index
- const r=roster[Math.max(index,0)]
- document.body.style.setProperty('--accent',r.color)
- $('hero').src=pets?r.gearArt:r.heroArt
- $('skill').textContent=first?'第一波　·　引雷员带雷喉鸦':pets?r.pet+'　＋　'+r.gear:r.hero+'　/　'+r.move
- $('tip').textContent=first?'沿着怪群外围跑一圈，回到闪电起点或穿过自己的电线。看见角色周围亮起金色双环，就可以收招。':pets?r.effect+'。':r.tip+'。'+r.pet+'合击　'+r.assist+'。'
- $('note').textContent=first?'开局实录 · 自动操作独立试玩菜单及移动和按键。无额外材料、预设敌人或直接充能。':pets?'半速近景 · 在独立测试关卡摆好目标，移除了玩家武器，控制了充能和出手时机。左下角实时放大宠物动作，伤害由模组结算。':'靶场演示 · 使用预设的第 6 波敌人、额外生命、配套装备和满能量，所有技能都由实际游戏结算。'
+ if(shop){
+  const step=orders[index]
+  document.body.style.setProperty('--accent','#b5de82')
+  $('hero').src=step.art
+  $('skill').textContent=step.title+'　·　'+step.button
+  $('tip').textContent=step.tip
+  $('note').textContent='点播实录 · 第三波测试商店，预设生命、材料、随机种子和操作焦点。用模拟手柄操作，所有商品都由游戏抽取。'
+ }else{
+  const r=roster[Math.max(index,0)]
+  document.body.style.setProperty('--accent',r.color)
+  $('hero').src=pets?r.gearArt:r.heroArt
+  $('skill').textContent=first?'第一波　·　引雷员带雷喉鸦':pets?r.pet+'　＋　'+r.gear:r.hero+'　/　'+r.move
+  $('tip').textContent=first?'沿着怪群外围跑一圈，回到闪电起点或穿过自己的电线。看见角色周围亮起金色双环，就可以收招。':pets?r.effect+'。':r.tip+'。'+r.pet+'合击　'+r.assist+'。'
+  $('note').textContent=first?'开局实录 · 自动操作独立试玩菜单及移动和按键。无额外材料、预设敌人或直接充能。':pets?'半速近景 · 在独立测试关卡摆好目标，移除了玩家武器，控制了充能和出手时机。左下角实时放大宠物动作，伤害由模组结算。':'靶场演示 · 使用预设的第 6 波敌人、额外生命、配套装备和满能量，所有技能都由实际游戏结算。'
+ }
+ $('shop').setAttribute('aria-pressed',String(shop))
  $('demo').setAttribute('aria-pressed',String(mode==='reel'))
  $('attack').setAttribute('aria-pressed',String(pets))
  $('first').setAttribute('aria-pressed',String(first))
  Array.from(list.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
 }
 function play(){v.play().catch(()=>{$('play').textContent='播放'})}
-function select(i,kind=chapters){
+function select(i,kind=chapters,autoplay=true){
  if(mode!==kind){
   mode=kind
   if(mode!=='opening'){chapters=kind;drawList()}
   active=-2
-  v.poster=mode+(mode==='opening'?'-ready.png':'-arc.png')
+  v.poster=mode+(mode==='opening'?'-ready.png':mode==='orders'?'-open.png':'-arc.png')
   v.src=mode+'.mp4'
-  v.setAttribute('aria-label',mode==='opening'?'第一波带宠物开局':mode==='attacks'?'六只宠物带专属装备攻击':'六组宠物合击实机演示')
+  v.setAttribute('aria-label',mode==='opening'?'第一波带宠物开局':mode==='attacks'?'六只宠物带专属装备攻击':mode==='orders'?'商店道具点播演示':'六组宠物合击实机演示')
  }
- v.currentTime=mode==='opening'?0:mode==='attacks'?roster[i].at:roster[i].time
+ v.currentTime=mode==='opening'?0:mode==='orders'?orders[i].time:mode==='attacks'?roster[i].at:roster[i].time
  refresh()
- play()
+ if(autoplay)play()
 }
+$('shop').onclick=()=>select(0,'orders')
 $('first').onclick=()=>select(-1,'opening')
 $('demo').onclick=()=>select(0,'reel')
 $('attack').onclick=()=>select(0,'attacks')
@@ -80,7 +99,8 @@ v.ontimeupdate=refresh
 v.onseeked=refresh
 v.onpause=()=>$('play').textContent='播放'
 v.onplaying=()=>$('play').textContent='暂停'
-v.onerror=()=>$('note').textContent='请将本页和三段录制好的 MP4 放在同一个文件夹里。'
+v.onerror=()=>$('note').textContent='请将本页和四段录制好的 MP4 放在同一个文件夹里。'
 drawList()
+if(location.hash==='#attacks')select(0,'attacks',false)
 refresh()
 </script></body></html>
