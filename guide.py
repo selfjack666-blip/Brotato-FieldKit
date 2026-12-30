@@ -57,6 +57,7 @@ def generate():
                                     tier=values["tier"], legacy=True))
     drive = tuning()
     data["forms"] = drive["forms"]
+    data["requests"] = drive["requests"]
     data["statNames"] = {"stat_" + stat: label for stat, label, _ in STATS.values()}
     data["percents"] = ["stat_" + STATS[k][0] for k in sorted(PERCENT)]
     data["entries"].extend(drive["rules"])
@@ -88,6 +89,8 @@ def generate():
     html = template.replace("/*CATALOG*/null", data_json)
     assert html.count("/*CALCULATOR*/") == 1
     html = html.replace("/*CALCULATOR*/", (ROOT / "docs/calculator.js").read_text(encoding="utf-8"))
+    assert html.count("/*REQUESTS*/") == 1
+    html = html.replace("/*REQUESTS*/", (ROOT / "docs/requests.js").read_text(encoding="utf-8"))
     assert html.count("/*ENCORE*/") == 1
     html = html.replace("/*ENCORE*/", (ROOT / "docs/encore.js").read_text(encoding="utf-8"))
     assert html.count("/*CONTROLLER*/") == 1

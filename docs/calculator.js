@@ -30,6 +30,7 @@ function calculate(baseline,selected,context={}){
  const count=Object.fromEntries(conditions.map(([k,,d,lo,hi])=>[k,Math.max(lo,Math.min(hi,Math.trunc(context[k]??d)))]))
  for(const key of selected){
   if(rows[key].tier===0)count.whites++
+  if(rows[key].kind==='pet')count.pets++
   for(const [stat,value] of Object.entries(rows[key].stats))n[stat.slice(5)]+=value
  }
  const rawDamage=n.percent_damage
@@ -125,6 +126,7 @@ function displayTotals(){
  const summary=[['伤害倍率','×'+(1+stats.percent_damage/100).toFixed(2)],['最大生命',stats.max_hp],['冲刺次数',capacity]]
  $('total').innerHTML=summary.map(([label,value])=>'<div><small>'+label+'</small><b>'+value+'</b></div>').join('')
  const notes=[]
+ if([...picked].some(k=>rows[k].kind==='pet'))notes.push('点播带入的宠物已自动计数，宠物只数请填购买前的数量')
  if(picked.has('martyr'))notes.push('仅剩 1 点生命')
  if(picked.has('lastgun')&&context.guns!==1)notes.push('独狼弹膛未生效，需要恰好 1 把武器')
  if(picked.has('disco')&&context.lanes>5&&context.wave<21)notes.push('正常获得第六系强化需要无尽模式')

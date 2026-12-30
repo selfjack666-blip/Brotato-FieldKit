@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>荒野电台 · 失控进化图鉴 3.2</title>
+<title>荒野电台 · 道具点播图鉴 3.3</title>
 <style>
 :root{--ink:#0b1120;--card:#121d30;--edge:#30405c;--paper:#fff9ea;--mute:#afbed3;--mint:#74ecd5;--gold:#ffd681;--tone:#ffc051}
 *{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.6 system-ui,"Microsoft YaHei UI",sans-serif}
@@ -167,12 +167,44 @@ main section[id]{scroll-margin-top:240px}
 @media(min-width:821px) and (max-width:1240px){.tabs button{padding-inline:7px}.logo small{display:none}}
 @media(max-width:1010px){.pad-wrap{grid-template-columns:1fr}#pad-face{max-width:600px}#pad .choices{width:100%}#pad .modes{gap:7px}}
 @media(max-width:600px){#pad .choices button{font-size:14px;padding:7px 6px}#pad .box{padding:14px}#pad-face{margin-top:18px}#pad-keys button{padding:8px 5px;font-size:13px;gap:5px}#pad-keys b{min-width:34px;padding:2px}#pad-foot{grid-template-columns:1fr}#pad-foot a{text-align:center}}
+.orders{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.23fr);gap:18px;align-items:start}
+#request-grid{display:grid;grid-template-columns:50px repeat(6,minmax(0,1fr));gap:7px;align-items:stretch;border-radius:16px;padding:14px;background:#19191a}
+#request-grid span{display:flex;align-items:center;justify-content:center;background:var(--card);color:var(--mute);border-radius:7px;font-size:14px}
+#request-grid button{border-radius:9px;padding:0;position:relative;aspect-ratio:1.1;display:grid;place-items:center;min-width:0}
+#request-grid button:after{content:"";width:40%;height:3px;background:var(--grade);border-radius:4px;position:absolute;bottom:6%}
+#request-grid img{position:absolute;top:3%;width:80%;height:85%;object-fit:contain}
+#request-grid [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--mint)}
+#request-grid .matched:before{content:"";width:15%;aspect-ratio:1;background:var(--gold);border-radius:50%;position:absolute;top:6%;right:6%;box-shadow:0 0 0 2px var(--ink);z-index:1}
+#requests .desc{max-width:760px}
+#request-read{display:grid;gap:13px}
+.request-info{display:flex;gap:15px;align-items:center}
+.request-info img{width:77px;height:77px;flex:none;object-fit:contain}
+.request-info h2{font-size:26px;line-height:1.35}
+#request-pair{display:grid;grid-template-columns:auto minmax(0,1fr) auto;padding:11px 14px;text-align:left;width:100%;gap:11px;background:#1b1a1b}
+#request-pair img{width:57px;height:57px}
+#request-pair strong{color:var(--gold)}
+#request-pair small{display:block;font-size:14px;margin-top:4px}
+#request-forecast{border-collapse:collapse;width:100%;font-size:16px;font-variant-numeric:tabular-nums}
+#request-forecast :is(td,th){text-align:right;padding:6px 9px}
+#request-forecast :is(td,th):first-child{text-align:left}
+#request-forecast th{color:var(--mute);font-weight:500;font-size:14px}
+#request-forecast tbody tr:nth-child(odd){background:#1b1a1b}
+#request-back{font-size:14px;padding:5px 9px}
+#request-apply{font-weight:700;background:var(--mint);color:var(--ink)}
+.request-foot{margin:16px 0;color:var(--mute);font-size:15px;line-height:1.9}
+#request-context{font-size:14px}
+#requests .line{flex-wrap:wrap}
+#request-source button{--accent:var(--mint);padding:6px 10px;font-size:14px}
+#request-back:disabled{color:var(--mute);opacity:.7;cursor:default}
+@media(min-width:961px){.tabs button{padding-inline:clamp(6px,1vw,14px)}}
+@media(max-width:940px){.orders{grid-template-columns:1fr;gap:8px}#request-grid{max-width:560px;margin:auto}.request-foot{margin:10px 0}.orders .box{padding:14px}}
+@media(max-width:660px){.tabs{width:100%;grid-template-columns:repeat(5,minmax(0,1fr))}.tabs button{font-size:14px;padding:7px 1px}#request-grid{grid-template-columns:34px repeat(6,minmax(0,1fr));padding:6px;gap:4px}#request-grid span{font-size:12px}#request-grid button{aspect-ratio:1;border-radius:6px}#request-grid button:after{height:2px}#request-grid [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--mint)}.request-info img{width:59px;height:59px}.request-info h2{font-size:21px}#request-forecast{font-size:14px}#request-forecast :is(td,th){padding:6px 2px}#request-pair{gap:5px;padding:9px}#request-pair img{width:42px;height:42px}#request-pair small{font-size:13px}.request-foot{font-size:14px}#requests .head{gap:6px}#request-apply{font-size:15px}}
 </style>
 </head>
 <body>
-<header><div class="bar wrap"><div class="logo"><svg viewBox="0 0 64 42" aria-hidden="true"><path d="M3 19v4m7-10v16m7-21v26m7-31v36m7-26v16m7-12v8m7-15v22m7-24v26m7-18v10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><strong>荒野电台</strong><small>失控进化  /  3.2</small></div>
+<header><div class="bar wrap"><div class="logo"><svg viewBox="0 0 64 42" aria-hidden="true"><path d="M3 19v4m7-10v16m7-21v26m7-31v36m7-26v16m7-12v8m7-15v22m7-24v26m7-18v10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><strong>荒野电台</strong><small>道具点播  /  3.3</small></div>
 <nav class="tabs" aria-label="选择图鉴页面">
-<button data-page="pair">出战搭配</button><button data-page="encore">压轴练习</button><button data-page="arm">武器</button><button data-page="pet">宠物</button><button data-page="good">道具</button><button data-page="chip">强化</button><button data-page="calc">属性试算</button><button data-page="pad">手柄</button><button data-page="help">操作</button>
+<button data-page="pair">出战搭配</button><button data-page="requests">点播</button><button data-page="encore">压轴练习</button><button data-page="arm">武器</button><button data-page="pet">宠物</button><button data-page="good">道具</button><button data-page="chip">强化</button><button data-page="calc">属性试算</button><button data-page="pad">手柄</button><button data-page="help">操作</button>
 </nav></div></header>
 <main class="wrap">
 <section id="pair">
@@ -183,6 +215,22 @@ main section[id]{scroll-margin-top:240px}
 <p class="desc">点选最多两种副系，点亮的再点一次可以取消。清空副系可看主系专精。</p><div class="choices" id="partners"></div>
 <div aria-live="polite"><div id="effects"></div><div id="plan"></div></div></article></div>
 <details id="chart"><summary>查看全部 15 种合频</summary><div id="all"></div></details>
+</section>
+<section id="requests" hidden>
+<div class="line head"><h1>道具点播</h1><p class="desc">在商店按 <kbd>I</kbd> 或按下右摇杆，选一件想买的道具。这里的格子和游戏里一一对应。</p></div>
+<div class="orders">
+<div><div id="request-grid" class="box" role="group" aria-label="48 件可点播的道具和宠物"></div>
+<div class="request-foot">用方向键或点图标浏览。金点标出推荐搭档，按 <kbd>E</kbd> 跳转，按 <kbd>Q</kbd> 回看。这里仅供试算，不会设置游戏内的点播。</div></div>
+<article id="request-read" class="box">
+<div class="line"><div class="request-info" id="request-item"></div><button id="request-back">Q　回看</button></div>
+<p id="request-desc"></p>
+<button class="request-info" id="request-pair"></button>
+<div class="line sep"><h3 id="request-wave"></h3><div class="choices" id="request-source" aria-label="试算数据来源"><button data-key="demo">示例面板</button><button data-key="custom">我的试算</button></div></div>
+<table id="request-forecast"><thead><tr><th>属性</th><th>原有</th><th>这件</th><th>再加搭档</th></tr></thead><tbody id="request-values" aria-live="polite"></tbody></table>
+<small id="request-context"></small>
+<button id="request-apply">用这组搭配试算 ↗</button>
+</article></div>
+<article class="request-foot"><h3 class="gold">怎样在游戏里点播？</h3>选好后按 <kbd>Enter</kbd> 或手柄确认键。每次只点一件，商店在之后的同品质货位优先找它。刷新和购买照常付费。买到目标会自动清空，读档后请重新点播。按 <kbd>R</kbd> 或手柄 X 可手动清空。</article>
 </section>
 <section id="encore" hidden>
 <div class="line head"><h1>压轴练习</h1><p class="desc">选一个流派，试试什么时候收招</p></div>
@@ -281,6 +329,7 @@ main section[id]{scroll-margin-top:240px}
 <p>在选人页用 <kbd>1–6</kbd> 换角色，<kbd>A</kbd>、<kbd>D</kbd> 换起始武器。在合频试验按 <kbd>F</kbd> 切换 6 组双卡。重复选择自己的流派可直接体验专精。</p>
 <p>商店试玩和合频试验都从首个商店开始，额外给 300 材料。合频试验预先用掉第 1、4 波的两次机会，下一次在第 8 波。选择「从第 1 波开始」可完整体验正常成长。独立试玩的不同入口共用一个存档，开新局会替换这个档的未完成局。</p></article>
 <article class="box"><h2>进商店选卡</h2>
+<p>想凑特定搭配，按 <kbd>I</kbd> 或按下右摇杆打开点播。按 <kbd>E</kbd> / RB 跳到推荐搭档。按 <kbd>Enter</kbd> / A 确认。目标出现后顶栏会提示到货。买到前可随时改选。</p>
 <p>第 1、4、8、12、16 波结束后各有一次三选一。第 21 波起每 5 波再选一次，直到拿完 24 张。每张仅此一份。</p>
 <p><kbd>V</kbd> 打开或暂存机会，<kbd>R</kbd> 免费刷新，<kbd>1–3</kbd> 接收。每次选卡在当前商店最多刷新一轮，剩余牌不够完整更换时停用。关闭再打开保留本轮候选，进入下家商店可重新抽。</p>
 <p><kbd>Tab</kbd> 切换流派手册，<kbd>C</kbd> 看合频图谱，<kbd>Esc</kbd> 返回。原版角色按 V 加入，首张卡决定 Q 技能，同系两张才获得被动。选到新武器或带位移机制的道具，也可以直接使用对应的技能。</p></article>
@@ -293,7 +342,7 @@ main section[id]{scroll-margin-top:240px}
 <p>打完一波后在商店按 <kbd>B</kbd> 查看直接伤害、有效治疗、额外材料、主动技和合击次数。数值不含普通武器和原版属性带来的间接收益。</p>
 <p>战报只在刚结束该波的商店可用。角色、强化和装备随本局存档，重新进入时会恢复。独立试玩存档和正常开局互相分开。</p></article>
 </div></section>
-<footer>荒野电台 3.2.0　·　目标版本《土豆兄弟》1.2.0.8　·　图鉴可离线使用，不读写游戏存档。</footer>
+<footer>荒野电台 3.3.0　·　目标版本《土豆兄弟》1.2.0.8　·　图鉴可离线使用，不读写游戏存档。</footer>
 </main>
 <script>
 'use strict'
@@ -313,7 +362,7 @@ let hero='arc', extra=['bloom','fuse'], page='pair', lane='all', tier=0
 const groupTitles={all:'全部',wild:'数值成长',buddy:'宠物装备',gadget:'技能装备',classic:'经典独特'}
 const groupOf=row=>row.wild?'wild':row.buddy?'buddy':row.gadget?'gadget':row.drive?'classic':'normal'
 const isFresh=row=>Boolean(row.wild||row.buddy||row.gadget)
-const kinds={all:'所有道具',fresh:'本版新增',wild:'数值成长',buddy:'宠物装备',gadget:'技能装备',classic:'经典独特',normal:'常规道具'}
+const kinds={all:'所有道具',fresh:'失控进化',wild:'数值成长',buddy:'宠物装备',gadget:'技能装备',classic:'经典独特',normal:'常规道具'}
 let goodsKind='all'
 const pairs=Object.keys(db.links)
 function drawLink(k){
@@ -382,7 +431,7 @@ function filterItems(){
  $('kind').hidden=page!=='good'
  if(page==='good')$('kind').innerHTML=Object.entries(kinds).map(([k,t])=>btn(k,t+' '+pool.filter(row=>k==='all'||(k==='fresh'?isFresh(row):groupOf(row)===k)).length,goodsKind===k)).join('')
  const info={
-  good:['商店道具','新增 30 件独特道具。点击单件试算可调整购买条件，再叠加其他道具。'],
+  good:['商店道具','42 件独特道具可点播。选「搭配」看位置和组合收益，选「单件试算」自定义面板。'],
   arm:['武器','同名同阶可合成。切换品质，比较基础伤害、属性加成和觉醒效果。'],
   pet:['宠物','每种限购一只。点击播放攻击查看动作。宠物和专属装备拥有其一时，另一件更容易刷出。'],
   chip:['电台强化','同系两张解锁被动或主系专精。默认跟随最新一张卡切换超频形态，可在流派手册按 T 固定。']
@@ -398,21 +447,24 @@ function filterItems(){
   const icon=page==='pet'?'<span class="pet-frame" aria-hidden="true" style="background-image:url('+row.frames+')"></span>':img(row.key)
   const gear=rows[row.gear]
   const ico=page==='pet'?'<div class="partner"><span class="gold">'+form.finisher[0]+' · 完美合击</span><br>'+row.assist[0]+'<div class="gear">'+img(row.gear)+name(row.gear)+'<button data-attack="'+row.key+'" aria-label="播放'+name(row.key)+'攻击">播放攻击</button></div>'+gear.detail[0]+'</div>':tags(row)
-  const tryIt=row.drive?'<div class="line"><small class="gold">'+kinds[groupOf(row)]+'</small><button class="calc-link" data-sample="'+row.key+'">单件试算 ↗</button></div>':''
+  const pairing=db.requests.pairs[row.key]?'<button class="calc-link" data-request="'+row.key+'" aria-label="点播搭配 '+name(row.key)+'">搭配 ↗</button>':''
+  const tryIt=row.drive?'<div class="line"><small class="gold">'+kinds[groupOf(row)]+'</small>'+pairing+'<button class="calc-link" data-sample="'+row.key+'">单件试算 ↗</button></div>':pairing
   return '<article class="tile'+(row.drive?' rulecard':'')+'"><div class="line">'+icon+'<div><h2>'+row.name[0]+'</h2><small>'+badge(row.lane,names[row.lane])+'　'+title+'</small></div></div>'+(row.detail[0]?'<p>'+row.detail[0]+'</p>':'')+ico+tryIt+'</article>'
  }).join('')||'<p class="desc">没有符合条件的条目，换个关键词或选择全部流派。</p>'
 }
 byKey('levels',k=>{tier=Number(k);filterItems();document.querySelector('#levels [data-key="'+k+'"]').focus({preventScroll:true})})
 function navigate(id){
- if(!['pair','chip','good','help','calc','arm','pet','encore','pad'].includes(id))id='pair'
+ if(!['pair','chip','good','help','calc','arm','pet','encore','pad','requests'].includes(id))id='pair'
  if(page==='encore')trainer.leave()
  if(page==='pad')controller.leave()
  page=id
  document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===page))
+ $('requests').hidden=id!=='requests'
+ if(id==='requests')requests.show()
  $('pair').hidden=id!=='pair'
  $('help').hidden=id!=='help'
  $('calc').hidden=id!=='calc'
- $('library').hidden=['pair','calc','help','encore','pad'].includes(id)
+ $('library').hidden=['pair','calc','help','encore','pad','requests'].includes(id)
  $('pad').hidden=id!=='pad'
  $('encore').hidden=id!=='encore'
  if(id==='pad')controller.enter()
@@ -437,7 +489,9 @@ byKey('lanes',k=>{lane=k;filterItems();document.querySelector('#lanes [data-key=
 byKey('kind',k=>{goodsKind=k;filterItems();document.querySelector('#kind [data-key="'+k+'"]').focus({preventScroll:true})})
 $('items').addEventListener('click',e=>{
  const b=e.target.closest('button')
- if(b?.dataset.attack){
+ if(b?.dataset.request){
+  requests.open(b.dataset.request)
+ }else if(b?.dataset.attack){
   const s=b.closest('.tile').querySelector('.pet-frame')
   s.classList.remove('attack')
   void s.offsetWidth
@@ -461,6 +515,7 @@ document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',(
 }))
 window.addEventListener('hashchange',()=>{if(page!==location.hash.slice(1))navigate(location.hash.slice(1))})
 /*CALCULATOR*/
+/*REQUESTS*/
 /*ENCORE*/
 /*CONTROLLER*/
 $('all').innerHTML=pairs.map(drawLink).join('')
