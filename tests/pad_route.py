@@ -18,8 +18,8 @@ def main():
     parser = ArgumentParser()
     parser.add_argument("--hero",choices=["all",*kits],default="arc")
     choice = parser.parse_args().hero
-    lab.HARNESS = "lab/fieldkit33-route"
-    profiles = lab.V1 / "controller-route-330"
+    lab.HARNESS = "lab/fieldkit34-route"
+    profiles = lab.V1 / "controller-route-340"
     package = lab.stage(lab.PROJECT)
     digest = validate_build(package)
     folder = lab.PROJECT / lab.HARNESS

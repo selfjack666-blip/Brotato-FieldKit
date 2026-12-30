@@ -154,7 +154,9 @@ func test_odds():
 	finish()
 
 
-func begin_arena():
+func begin_arena(trained=true):
+	if trained:
+		trained_fixture()
 	var bridge = Node.new()
 	get_tree().root.add_child(bridge)
 	get_tree().current_scene = bridge

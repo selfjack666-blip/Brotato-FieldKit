@@ -44,6 +44,14 @@ func setup(key, weapon = 0):
 	RunData.add_starting_items_and_weapons()
 
 
+# Existing combat checks exercise *earned* skills. Fulfil the four goals
+# in those fixtures only. New-run and controller routes start from zero.
+func trained_fixture():
+	var progress=RunData.fieldkit_skills(true)
+	for key in RunData.FIELDKIT_GOALS:
+		RunData.fieldkit_advance(progress,key,RunData.FIELDKIT_GOALS[key])
+
+
 func _ready():
 	pause_mode = Node.PAUSE_MODE_PROCESS
 	yield(get_tree(), "idle_frame")
@@ -216,6 +224,7 @@ func test_rejoin():
 
 func test_field():
 	setup("arc")
+	trained_fixture()
 	RunData.add_gold(280,0)
 	var shop = add_scene(RunData.get_shop_scene_path())
 	yield(get_tree().create_timer(0.45), "timeout")
@@ -334,6 +343,7 @@ func test_arena():
 		roles = [target]
 	for role in roles:
 		setup(role, 0)
+		trained_fixture()
 		RunData.current_wave = 3
 		seed(20261228)
 		print("ARENA loading ",role)
@@ -668,6 +678,7 @@ func test_showcase():
 	for stat in stat_totals:
 		check(RunData.get_player_effect(Keys.generate_hash(stat),0)==stat_totals[stat], "stacked " + stat)
 	RunData.current_wave = 6
+	trained_fixture()
 	var bridge = Node.new()
 	get_tree().root.add_child(bridge)
 	get_tree().current_scene = bridge
@@ -1279,6 +1290,7 @@ func test_edges():
 	var bridge = Node.new()
 	get_tree().root.add_child(bridge)
 	get_tree().current_scene = bridge
+	trained_fixture()
 	get_tree().change_scene(MenuData.game_scene)
 	yield(get_tree().create_timer(0.4),"timeout")
 	var level = get_tree().current_scene

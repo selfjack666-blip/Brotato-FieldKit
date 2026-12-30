@@ -125,7 +125,7 @@ func _lock_loop():
 
 
 func finish():
-	if not actor._valid() or not drive.solo or not surge.active():
+	if not actor._valid() or not drive.solo or not actor.learned("finish") or not surge.active():
 		return false
 	var pace = multiplier()
 	var gold = in_window()

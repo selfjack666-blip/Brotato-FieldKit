@@ -29,7 +29,7 @@ def main():
     expected = dict(wave=state["current_wave"], danger=state["current_difficulty"], zone=state["current_zone"],
                     gold=player["gold"], items=signatures(player["items"]), weapons=signatures(player["weapons"]),
                     stock=signatures(slot[0] for slot in state["shop_items"][0] if slot and slot[0]))
-    lab.HARNESS = "lab/fieldkit33-copy"
+    lab.HARNESS = "lab/fieldkit34-copy"
     package = lab.stage(lab.PROJECT)
     digest = validate_build(package)
     folder = lab.PROJECT / lab.HARNESS

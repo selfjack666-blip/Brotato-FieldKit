@@ -449,3 +449,130 @@ func test_radio_entry():
 	yield(wait_input(0.13),"completed")
 	check(RunData.get_player_gold(0)==gold and shop._reroll_count[0]==0 and db.inventory(0).chips.empty(),"no unintended purchase, draw or refresh")
 	finish()
+
+
+func test_skills():
+	setup("rig",6)
+	DebugService.no_enemies=true
+	begin_arena(false)
+	yield(wait_input(2.7),"completed")
+	var a=get_tree().current_scene.get_node("FieldKitPilot0")
+	var d=a.drive
+	db.auto_cast=true
+	yield(wait_input(0.15),"completed")
+	check(a._valid() and RunData.fieldkit_locked(a.progress).size()==4 and a.totals.skills==0,"new run has no free abilities, including auto")
+	check(not d.dash(Vector2.RIGHT) and not a.use_skill() and not d.rewind() and d.charges==2,"locked actions spend nothing")
+	press(KEY_SPACE)
+	yield(wait_input(0.15),"completed")
+	check("移动" in a.feedback and not a.hud.labels[1].get_parent().visible,"locked action explains the goal without an empty tray")
+	snapshot("locked")
+	db.auto_cast=false
+	get_tree().paused=true
+	var before=a.progress.duplicate()
+	yield(wait_input(0.21),"completed")
+	check(a.progress.hash()==before.hash(),"paused time not banked")
+	get_tree().paused=false
+	Input.action_press("button_move_right")
+	for i in 55:
+		yield(wait_input(0.1),"completed")
+		if a.learned("dash"):
+			break
+	Input.action_release("button_move_right")
+	print("SKILLS movement=",a.progress)
+	check(a.learned("dash") and d.dash(Vector2.LEFT),"real movement earns a usable dash")
+	yield(wait_input(0.4),"completed")
+	snapshot("one_skill")
+	for i in 28:
+		var foe=spawn_near(a,200,PI*i/14.0,1)
+		foe.take_damage(80,TakeDamageArgs.new(0))
+	yield(wait_input(0.38),"completed")
+	check(a.totals.kills>=28 and a.learned("cast") and a.use_skill(),"native kill credit unlocks the role ability")
+	check(not a.learned("rewind") and not d.rewind(),"history alone does not grant rewind")
+	a.earn("rewind",89.75-a.progress.rewind)
+	yield(wait_input(0.43),"completed")
+	check(a.learned("rewind") and d.rewind(),"survival crosses the threshold with real physics ticks")
+	var s=d.surge
+	for i in 3:
+		s.until=a.seconds-1.0
+		s.charge=2
+		s.collect("test_core")
+		if i==0:
+			check(s.active() and not d.encore.finish(),"overdrive stays available before finisher")
+	check(a.learned("finish") and d.encore.finish(),"third overdrive earns the finisher")
+	check(RunData.fieldkit_draw_skill(456)=="" and RunData.fieldkit_locked(a.progress).empty(),"no repeated skill rewards")
+	yield(wait_input(0.3),"completed")
+	snapshot("learned")
+	finish()
+
+
+func test_lottery():
+	setup("vanilla")
+	check(not RunData.get_state().has(RunData.FIELDKIT_RECORD),"untouched native save contains no progress payload")
+	setup("arc",6)
+	ProgressData.settings.holding_button=false
+	var progress=RunData.fieldkit_skills(true)
+	RunData.fieldkit_advance(progress,"dash",800)
+	RunData.fieldkit_advance(progress,"rewind",22.5)
+	var shop=add_scene(RunData.get_shop_scene_path())
+	yield(wait_input(0.83),"completed")
+	var radio=shop.get_node("FieldKitRadio")
+	var gold=RunData.get_player_gold(0)
+	gamepad(8)
+	yield(wait_input(0.18),"completed")
+	snapshot("pick")
+	var first=radio.offers.duplicate()
+	gamepad(JOY_DPAD_UP)
+	yield(wait_input(0.2),"completed")
+	check(radio.more and radio.menu_buttons.size()>=3,"up opens secondary options")
+	snapshot("more")
+	gamepad(JOY_DPAD_DOWN)
+	yield(wait_input(0.18),"completed")
+	check(radio.more_index==1,"controller navigates more")
+	gamepad(JOY_XBOX_A)
+	yield(wait_input(0.15),"completed")
+	check(radio.page=="links" and not radio.more,"open link guide through simplified menu")
+	gamepad(JOY_DPAD_UP)
+	yield(wait_input(),"completed")
+	gamepad(JOY_XBOX_A)
+	yield(wait_input(0.18),"completed")
+	check(radio.page=="pick" and not radio.more and radio.offers==first,"return to identical draft from guide")
+	gamepad(JOY_DPAD_UP)
+	yield(wait_input(),"completed")
+	gamepad(JOY_XBOX_B)
+	yield(wait_input(0.18),"completed")
+	check(radio.open and not radio.more and radio.offers==first,"return keeps three cards")
+	gamepad(JOY_XBOX_X)
+	yield(wait_input(0.2),"completed")
+	check(RunData.fieldkit_locked(progress).size()==3,"a reroll cannot farm skills")
+	gamepad(JOY_XBOX_A)
+	yield(wait_input(0.6),"completed")
+	check(not radio.open and radio.pending==0 and db.inventory(0).chips.size()==1,"one input picks one card")
+	check(RunData.fieldkit_locked(progress).size()==2 and progress.dash==800 and RunData.get_player_gold(0)==gold,"one free new skill only")
+	snapshot("draw")
+	var saved=ProgressData.saved_run_state
+	check(saved.has(RunData.FIELDKIT_RECORD) and saved[RunData.FIELDKIT_RECORD].hash()==progress.hash(),"skill and card saved together")
+	if saved.has(RunData.FIELDKIT_RECORD):
+		var state=saved[RunData.FIELDKIT_RECORD].duplicate()
+		RunData.fieldkit_draw_skill(1)
+		check(state.hash()==saved[RunData.FIELDKIT_RECORD].hash(),"later rewards cannot mutate snapshot")
+	finish()
+
+
+func test_lottery_reload():
+	var saved=ProgressData.saved_run_state
+	check(saved.has(RunData.FIELDKIT_RECORD),"progress survives process restart")
+	if not saved.has(RunData.FIELDKIT_RECORD):
+		finish()
+		return
+	RunData.continue_current_run_in_shop()
+	var p=RunData.fieldkit_skills()
+	check(RunData.fieldkit_locked(p).size()==2 and p.dash==800 and p.rewind>=22.5,"restore earned and random abilities, including partial time")
+	for key in RunData.FIELDKIT_GOALS:
+		check(p[key]==saved[RunData.FIELDKIT_RECORD][key],"restore "+key)
+	var start=RunData.get_state()
+	RunData.fieldkit_draw_skill(4308)
+	RunData.resume_from_state(start)
+	check(RunData.fieldkit_locked(RunData.fieldkit_skills()).size()==2,"retry cannot keep unbanked progress")
+	setup("arc",6)
+	check(RunData.fieldkit_locked(RunData.fieldkit_skills(true)).size()==4,"new run starts fresh")
+	finish()

@@ -19,6 +19,7 @@ func _init() -> void:
 	ModLoaderMod.install_script_extension(drive.plus_file("stat_rules.gd"))
 	ModLoaderMod.install_script_extension(drive.plus_file("shop_weights.gd"))
 	ModLoaderMod.install_script_extension(drive.plus_file("shop_limits.gd"))
+	ModLoaderMod.install_script_extension(drive.plus_file("bounties.gd"))
 	for path in ["items/global/effect.gd", "items/global/item_data.gd",
 			"effects/burning_data.gd", "effects/items/burn_chance_effect.gd"]:
 		load("res://" + path)

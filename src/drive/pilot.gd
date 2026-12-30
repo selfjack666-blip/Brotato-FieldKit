@@ -116,7 +116,7 @@ func recharge(delta):
 
 
 func dash(wanted = Vector2.ZERO):
-	if not solo or not actor._valid() or dashing or charges < 1 or actor.seconds - last_dash < 0.24:
+	if not solo or not actor.learned("dash") or not actor._valid() or dashing or charges < 1 or actor.seconds - last_dash < 0.24:
 		return false
 	if player._animation_player.current_animation == player.animation_landing:
 		return false
@@ -197,7 +197,7 @@ func can_heal():
 
 
 func rewind():
-	if not solo or not actor._valid() or dashing or chronos>0.0 or history.empty():
+	if not solo or not actor.learned("rewind") or not actor._valid() or dashing or chronos>0.0 or history.empty():
 		return false
 	var damage_taken = lost_health()
 	var now = player.global_position

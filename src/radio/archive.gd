@@ -314,12 +314,32 @@ func _translate():
 		tables.append(table)
 
 
+const ACTION_NAMES={"dash":["冲刺","Dash"],"cast":["主动技","Active"],"rewind":["回溯","Rewind"],"finish":["压轴","Finisher"]}
+
+
+func skill_name(key):
+	return ACTION_NAMES[key][language()]
+
+
+func skill_goal(progress,key):
+	var n=int(progress.get(key,0.0))
+	var goal=int(RunData.FIELDKIT_GOALS[key])
+	match key:
+		"dash":
+			return say("移动","Move")+"  "+str(int(n*100.0/goal))+"%"
+		"cast":
+			return say("击杀","Kills")+"  "+str(n)+"/"+str(goal)
+		"rewind":
+			return say("存活","Survive")+"  "+str(n)+"/"+str(goal)+say(" 秒","s")
+	return say("触发超频","Overdrives")+"  "+str(n)+"/"+str(goal)
+
+
 func _hero_tip(row,j):
 	var skill=bind_hint("cast","Q")
 	var dash=bind_hint("dash","空格" if j==0 else "Space")
 	var rewind=bind_hint("rewind","E")
 	var body=row.skill[j]+"\n[color=#"+hues[row.key].to_html(false)+"]"+skill+"  "+row.active[j]+"[/color]  "+row.command[j]
-	var text="%s 冲刺免伤    %s 回溯    3 金芯开启超频" if j==0 else "%s: dash    %s: rewind    3 cores: overdrive"
+	var text="移动解锁 %s 冲刺，存活解锁 %s 回溯。选强化送随机技能" if j==0 else "Move for %s Dash, survive for %s Rewind. Drafts unlock a skill"
 	return body+"\n[color=#ffcf55]"+(text % [dash,rewind])+"[/color]"
 
 

@@ -105,9 +105,15 @@ func test_pad_native():
 		finish()
 		return
 	check(RunData.current_wave==1 and RunData.current_difficulty==0 and a.gear.empty(),"unassisted wave one")
+	check(not a.learned("dash"),"fresh run must earn mobility")
 	axis(0,0.9)
+	for i in 65:
+		if a.learned("dash"):
+			break
+		yield(wait_input(0.09),"completed")
+	axis(0,-0.9)
 	yield(push(JOY_R if db.controls.values[0]==0 else 7),"completed")
-	check(a.totals.events.get("dash",0)==1,"one dash using current bindings")
+	check(a.learned("dash") and a.totals.events.get("dash",0)==1,"earn and use one dash with the original stick and binding")
 	axis(0,0.0)
 	yield(push(JOY_XBOX_Y),"completed")
 	check(db.auto_cast,"enable auto cast with Y")
@@ -133,7 +139,7 @@ func test_pad_native():
 				var angle=float(i/8)*PI/2
 				axis(0,cos(angle))
 				axis(1,sin(angle))
-			if not cast and a.drive.surge.active() and a.drive.encore.in_window():
+			if not cast and a.learned("finish") and a.drive.surge.active() and a.drive.encore.in_window():
 				yield(push(7),"completed")
 				cast=a.totals.events.get("perfect",0)>0
 	Engine.time_scale=1.0
@@ -187,9 +193,11 @@ func test_pad_native():
 	yield(push(10),"completed")
 	check(radio.open and radio.page=="pick","View opens the first draft")
 	yield(push(JOY_DPAD_RIGHT),"completed")
+	var locked=RunData.fieldkit_locked(RunData.fieldkit_skills()).size()
 	var key=radio.offers[radio.selected]
 	yield(push(JOY_XBOX_A,0.45),"completed")
 	check(db.inventory(0).chips==[key] and not radio.open,"one chip selected")
+	check(RunData.fieldkit_locked(RunData.fieldkit_skills()).size()==max(0,locked-1),"pick grants exactly one missing skill")
 	check(gold==RunData.get_player_gold(0) and shop.get_focus_owner()==card._button,"focus and funds survive radio")
 	snapshot("after_draft")
 	yield(push(JOY_XBOX_X),"completed")

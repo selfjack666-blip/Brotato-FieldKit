@@ -40,6 +40,10 @@ var request_index=0
 var on_shelf=false
 var check_shelf=0.0
 var prompt_version=-1
+var more=false
+var more_index=0
+var menu_rows=[]
+var menu_buttons=[]
 
 
 func configure(archive, scene):
@@ -191,6 +195,7 @@ func show_page(target):
 
 func close():
 	open = false
+	more=false
 	pad_sheet=null
 	if request_sheet!=null:
 		request_index=request_sheet.cursor
@@ -292,6 +297,17 @@ func choose(i):
 		return
 	consumed = true
 	var summary = preview(key, true)
+	# A free draw is attached to the existing pick. A local RNG leaves
+	# native prices and the next shelf untouched. Save before celebrating.
+	var draw=RunData.fieldkit_draw_skill(roll_seed+latest.chips.size()*103)
+	if not draw.empty():
+		var name_text=db.skill_name(draw)
+		if draw=="cast":
+			var lane=latest.role
+			if lane.empty():
+				lane=db.entries[latest.chips[0] if not latest.chips.empty() else key].lane
+			name_text=db.entries[lane].active[lang]
+		summary=db.say("抽中技能    ","Skill drawn    ")+name_text
 	# Skip purchase effects, duplication and mutation. Grant exactly one module.
 	RunData.add_item(db.module_for_pick(key, latest.chips.size()+1, latest.pinned), 0)
 	shop._get_gear_container(0).set_items_data(RunData.get_player_items(0))
@@ -350,7 +366,7 @@ func preview(key, confirmed = false):
 			return db.say("合频    ", "Link    ") + PoolStringArray(titles).join("  +  ")
 		return db.say("解锁被动    ", "Passive    ") + db.lane_names[lane][lang]
 	if bag.role.empty() and bag.chips.empty():
-		return db.say("获得主动技    ", "Skill    ") + db.hint("Q","X")+"  "+db.entries[lane].active[lang]
+		return db.say("加入电台    ", "Join radio    ") + db.lane_names[lane][lang]
 	if here == 0:
 		if lane == bag.role:
 			return db.say("再选一张本系卡可获得专精    ", "One more for mastery    ") + db.lane_names[lane][lang]
@@ -365,14 +381,16 @@ func _select(i):
 		return
 	selected = i
 	if is_instance_valid(pick_hint):
-		var form = db.forms[db.entries[offers[i]].lane]
-		var moves = form.detail[lang] + "    /    " + form.finish_tip[lang]
+		var lane=db.entries[offers[i]].lane
+		var form = db.forms[lane]
 		var follow = preview(offers[i])
+		if bag.pinned.empty() or bag.pinned==lane:
+			follow=db.say("超频  ","Burst  ")+form.name[lang]+"   ·   "+form.detail[lang]
 		var size = 25
-		while size>18 and max(ui.font(size).get_string_size(moves).x, ui.font(size).get_string_size(follow).x)>pick_hint.rect_size.x-8:
+		while size>18 and ui.font(size).get_string_size(follow).x>pick_hint.rect_size.x-8:
 			size -= 1
 		pick_hint.add_font_override("font",ui.font(size))
-		pick_hint.text = moves + "\n" + follow
+		pick_hint.text = follow
 		pick_hint.add_color_override("font_color",db.hues[db.entries[offers[i]].lane])
 	for j in cards.size():
 		var accent = db.hues[db.entries[offers[j]].lane]
@@ -477,6 +495,11 @@ func _input(event):
 		if controller or event is InputEventKey:
 			get_tree().set_input_as_handled()
 		return
+	if open and more:
+		more_input(event)
+		if controller or event is InputEventKey:
+			get_tree().set_input_as_handled()
+		return
 	if open and controller:
 		var direction=db.controls.navigate(event)
 		if direction!=0:
@@ -500,6 +523,8 @@ func _input(event):
 			open_requests()
 		else:
 			show_page("request")
+	elif open and (code in [KEY_UP,KEY_M] or joy==JOY_DPAD_UP):
+		toggle_more()
 	elif open and (code==KEY_F1 or joy==JOY_XBOX_Y):
 		pad_open()
 	elif (code == KEY_B or (open and joy==JOY_L)) and not report.empty():
@@ -530,6 +555,10 @@ func _input(event):
 
 
 func step(direction):
+	if more:
+		if not menu_buttons.empty():
+			menu_select(posmod(more_index+int(sign(direction)),menu_buttons.size()))
+		return
 	if page == "report" and report.links.size() > 5:
 		report_offset = posmod(report_offset+direction, int(ceil(report.links.size()/5.0)))
 		redraw()
@@ -555,29 +584,17 @@ func redraw():
 	cards = []
 	switches = []
 	ui.backdrop(screen)
-	var heading = db.say("荒野电台", "WILDWAVE")
-	ui.text(screen, heading, 338, 91, 303, 58, 40)
-	var options=db.hint("F1","Y")+db.say("    手柄设置","    Controller")
-	ui.button(screen,options,338,151,190,40,ui.MUTE,false,21).connect("pressed",self,"pad_open")
+	if more:
+		draw_more()
+		return
+	var heading = db.say("电台强化","Radio draft") if page=="pick" else db.say("荒野电台","Wildwave")
+	ui.text(screen,heading,338,104,400,80,40)
+	ui.text(screen,db.say("第 %d 波","Wave %d")%RunData.current_wave,676,105,304,80,25,ui.MUTE)
 	var ask=db.hint("I","RS")+db.say("   点播","   Request")
-	ui.button(screen,ask,554,113,177,62,ui.GOLD,ItemService.fieldkit_request()!=null,24).connect("pressed",self,"open_requests")
-	var desc = db.say("第 %d 波    /    电台强化  %02d", "WAVE %d    /    SIGNAL %02d")
-	if report.empty():
-		ui.text(screen, desc % [RunData.current_wave, bag.chips.size() + (1 if pending > 0 else 0)],
-			745, 106, 254, 74, 21, ui.MUTE,1)
-	else:
-		var heading_b = db.say("B   第 %d 波战报", "B   Wave %d report") % report.wave if page != "report" else db.say("B   返回电台","B   Back")
-		heading_b = db.hint("B","LB")+heading_b.substr(1)
-		ui.button(screen,heading_b,753,113,238,62,ui.MINT,page=="report",22).connect("pressed",self,"toggle_report")
-	var book = page != "pick"
-	var link_text = db.say("C   合频图谱", "C   Links") if page != "links" else db.say("C   流派手册", "C   Guide")
-	link_text = db.hint("C","RB")+link_text.substr(1)
-	ui.button(screen,link_text, 1013,113,215,62,ui.GOLD).connect("pressed",self,"show_page",["links" if page != "links" else "book"])
-	if not book or pending > 0:
-		var to = db.say("Tab   返回选卡", "Tab   Draft") if book else db.say("Tab   流派手册", "Tab   Guide")
-		to = db.hint("Tab","View")+to.substr(3)
-		var flip = ui.button(screen, to, 1250, 113, 245, 62, ui.MINT)
-		flip.connect("pressed", self, "show_page", ["pick" if book else "book"])
+	ui.button(screen,ask,1000,112,218,64,ui.GOLD,ItemService.fieldkit_request()!=null,24).connect("pressed",self,"open_requests")
+	var options=db.hint("M","↑")+db.say("    更多","    More")
+	ui.button(screen,options,1244,112,216,64,ui.PAPER,false,24).connect("pressed",self,"toggle_more")
+	var book=page!="pick"
 	var cancel = ui.button(screen, db.hint("Esc","B")+db.say("   返回", "   Close"), 1512, 113, 217, 62, ui.PAPER)
 	cancel.connect("pressed", self, "close")
 	if page == "report":
@@ -590,10 +607,92 @@ func redraw():
 		draw_pick()
 
 
+func toggle_more():
+	more=not more
+	more_index=0
+	db.controls.reset_nav()
+	redraw()
+
+
+func menu_select(index):
+	more_index=index
+	for i in menu_buttons.size():
+		var button=menu_buttons[i]
+		var active=i==index
+		button.add_stylebox_override("normal",ui.style(ui.MINT if active else ui.INK,ui.MINT if active else ui.LIFT,2,9))
+		button.add_color_override("font_color",ui.INK if active else ui.PAPER)
+
+
+func menu_go(index):
+	if index<0 or index>=menu_rows.size():
+		return
+	var target=menu_rows[index][0]
+	more=false
+	db.controls.reset_nav()
+	if target=="pad":
+		pad_open()
+	elif target=="report":
+		toggle_report()
+	else:
+		show_page(target)
+
+
+func more_input(event):
+	var direction=db.controls.navigate(event,true)
+	if direction!=0:
+		step(direction)
+		return
+	var key=event.scancode if event is InputEventKey and event.pressed and not event.echo else -1
+	var joy=event.button_index if event is InputEventJoypadButton and event.pressed else -1
+	if key in [KEY_UP,KEY_W,KEY_LEFT] or joy==JOY_DPAD_UP:
+		step(-1)
+	elif key in [KEY_DOWN,KEY_S,KEY_RIGHT] or joy==JOY_DPAD_DOWN:
+		step(1)
+	elif key in [KEY_SPACE,KEY_ENTER] or joy==JOY_XBOX_A:
+		menu_go(more_index)
+	elif key in [KEY_M,KEY_ESCAPE] or joy in [JOY_XBOX_B,8]:
+		toggle_more()
+
+
+func draw_more():
+	ui.text(screen,db.say("更多","More"),338,104,520,80,40)
+	ui.button(screen,db.hint("Esc","B")+db.say("    返回","    Back"),1512,112,217,64,ui.PAPER).connect("pressed",self,"toggle_more")
+	menu_buttons=[]
+	menu_rows=[]
+	if page!="pick" and pending>0:
+		menu_rows.append(["pick",db.say("返回选卡","Draft")])
+	menu_rows.append(["book",db.say("流派手册","Guide")])
+	menu_rows.append(["links",db.say("合频图谱","Links")])
+	if not report.empty():
+		menu_rows.append(["report",db.say("本波战报","Wave report")])
+	menu_rows.append(["pad",db.say("手柄设置","Controller")])
+	for i in menu_rows.size():
+		var button=ui.button(screen,menu_rows[i][1],187,269+124*i,522,100,ui.MINT,false,31)
+		button.connect("mouse_entered",self,"menu_select",[i])
+		button.connect("pressed",self,"menu_go",[i])
+		menu_buttons.append(button)
+	menu_select(int(clamp(more_index,0,menu_rows.size()-1)))
+	var progress=RunData.fieldkit_skills()
+	ui.box(screen,770,266,943,601,ui.INK,Color.transparent,0,10)
+	ui.text(screen,db.say("本局技能","Skills this run"),829,291,754,74,36)
+	var row=0
+	for key in RunData.FIELDKIT_GOALS:
+		var y=400+90*row
+		var done=progress.get(key,0.0)>=RunData.FIELDKIT_GOALS[key]
+		ui.text(screen,db.skill_name(key),829,y,329,67,29,ui.PAPER)
+		ui.text(screen,db.say("已解锁","Unlocked") if done else db.skill_goal(progress,key),1130,y,517,67,27,ui.MINT if done else ui.GOLD,2)
+		row+=1
+	ui.text(screen,db.say("完成目标或选择强化，技能本局一直有效。","Meet the goal or draft a module. Skills last this run."),829,770,835,70,24,ui.MUTE)
+	ui.text(screen,db.hint(db.say("上下选择    回车确认","Arrows    Enter"),db.say("方向键选择    ","Move    ")+db.controls.label("A")+db.say(" 确认"," Confirm")),188,899,1150,85,25,ui.MUTE)
+
+
 func draw_pick():
-	var heading = db.say("最新一张强化决定超频形态和压轴技", "Your latest pick sets Overdrive and its finisher")
-	if not bag.pinned.empty():
-		heading = db.say("已固定 %s，选卡不会替换超频形态", "Pinned %s. Picks keep your Overdrive") % db.forms[bag.pinned].name[lang]
+	var heading=db.say("选择一张强化","Choose a module")
+	var left=RunData.fieldkit_locked(RunData.fieldkit_skills())
+	if not left.empty():
+		heading=db.say("选择强化，随机解锁一项技能","Choose a module and draw a new skill")
+	elif not bag.pinned.empty():
+		heading=db.say("已固定  ","Pinned  ")+db.forms[bag.pinned].name[lang]
 	ui.text(screen, heading, 189, 216, 1020, 63, 34)
 	var swap = ui.button(screen, db.hint("R","X")+db.say("    免费刷新   ", "   Reroll   ") + ("0 / 1" if shuffled else "1 / 1"),
 		1395, 218, 332, 60, ui.GOLD)
@@ -604,7 +703,7 @@ func draw_pick():
 		draw_card(i, start_x + i*522)
 	pick_hint = ui.text(screen, "", 190, 900, 955, 87, 26, ui.MUTE, 0, true)
 	_select(selected)
-	var pad_pick=db.say("左摇杆 / 十字键    %s 确认    %s 稍后选","Stick / D-pad    %s Confirm    %s Later") % [db.controls.label("A"),db.controls.label("B")]
+	var pad_pick=db.say("左右切换    %s 确认    %s 稍后选","Left / Right    %s Confirm    %s Later") % [db.controls.label("A"),db.controls.label("B")]
 	ui.text(screen,db.hint(db.say("左右切换     回车确认     V 稍后选", "Arrows   Enter   V to defer"),pad_pick),1150,906,575,78,24,ui.MINT,2)
 
 
@@ -618,19 +717,19 @@ func draw_card(i, x):
 	cards.append(card)
 	ui.box(card, 27, 25, 136, 48, c.darkened(0.67), Color.transparent, 0, 12)
 	ui.text(card, db.lane_names[lane][lang], 27, 25, 136, 48, 23, c, 1)
-	var label = [db.say("首张", "New"), db.say("配对", "Pair"), db.say("已激活", "Active")][min(2,here)]
+	var label = ["", db.say("配对", "Pair"), db.say("已激活", "Active")][min(2,here)]
 	if lane == bag.role:
 		label = db.say("主系", "Home") if here < 1 else db.say("专精", "Mastery")
 	ui.text(card, label + "  " + str(min(2, here + 1)) + " / 2", 227, 22, 239, 54, 24, c, 2)
 	ui.pic(card, db.objects[key].icon, 185, 68, 130)
 	ui.text(card, row.name[lang], 12, 191, 476, 57, 38 if lang == 0 else 34, ui.PAPER, 1)
-	var form = db.forms[lane]
-	var caption = form.name[lang]+"   ›   "+form.finisher[lang]
-	if not bag.pinned.empty() and bag.pinned!=lane:
-		caption = db.say("可切换至  ", "Unlock  ")+caption
-	ui.text(card, caption, 12, 242, 476, 42, 23 if lang==0 else 21, c, 1)
-	ui.rect(card, 55, 286, 390, 2, Color("#54504d"))
-	ui.text(card, row.detail[lang], 37, 296, 426, 93, 25, ui.PAPER, 1, true)
+	ui.rect(card, 55, 273, 390, 2, Color("#54504d"))
+	var description=row.detail[lang]
+	var size=25
+	if lang==0 and description.length()<=21:
+		while size>21 and ui.font(size).get_string_size(description).x>450:
+			size-=1
+	ui.text(card,description,20,290,460,97,size,ui.PAPER,1,true)
 	var labels = row.labels[lang]
 	var start = 390 if not row.detail[lang].empty() else 327
 	for j in labels.size():

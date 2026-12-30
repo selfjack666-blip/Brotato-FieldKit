@@ -53,6 +53,22 @@ var hit_count = 0
 var pad_guide_until=0.0
 
 
+var progress={}
+
+
+func learned(key):
+	return progress.empty() or progress[key]>=RunData.FIELDKIT_GOALS[key]
+
+
+func earn(key,amount):
+	if RunData.fieldkit_advance(progress,key,amount):
+		var hotkey=db.bind_hint(key,{"dash":db.say("空格","Space"),"cast":"Q","rewind":"E","finish":"R"}[key])
+		_announce(db.say("解锁  ","Unlocked  ")+hotkey+"  "+db.skill_name(key))
+		feedback_until=seconds+2.3
+		drive.cue("chip")
+		_flash(pilot.global_position,90,bursts.GOLD)
+
+
 func configure(archive, scene, player_index, loadout):
 	db = archive
 	world = scene
@@ -99,6 +115,7 @@ func _ready():
 		drive.configure(self)
 		add_child(drive)
 	if not skill.empty() and not RunData.is_coop_run:
+		progress=RunData.fieldkit_skills(true)
 		hud = db.telemetry_script.new()
 		hud.configure(self)
 		add_child(hud)
@@ -148,6 +165,8 @@ func _master(key):
 
 
 func _count(key):
+	if key=="surge":
+		earn("finish",1)
 	totals.events[key] = totals.events.get(key, 0) + 1
 	if key in pairs and seconds >= link_until - 0.15:
 		link_flash = key
@@ -180,6 +199,8 @@ func _killed(enemy, args):
 	if not _valid() or args.cleaning_up or not args.enemy_killed_by_player or args.killed_by_player_index != slot:
 		return
 	totals.kills += 1
+	if not progress.empty():
+		earn("cast",1)
 	var where = enemy.global_position
 	if drive!=null and drive.solo:
 		drive.surge.drop(where)
@@ -416,6 +437,11 @@ func _input(event):
 		return
 	elif event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		key=db.controls.battle_key(event)
+	var action={KEY_SPACE:"dash",KEY_E:"rewind",KEY_Q:"cast",KEY_R:"finish"}.get(key,"")
+	if action!="" and not learned(action):
+		_announce(db.skill_name(action)+"    "+db.skill_goal(progress,action))
+		get_tree().set_input_as_handled()
+		return
 	var pulse=""
 	match key:
 		KEY_SPACE:
@@ -448,7 +474,7 @@ func _input(event):
 
 
 func use_skill():
-	if not _valid() or skill.empty() or ready_in > 0:
+	if not _valid() or skill.empty() or ready_in > 0 or not learned("cast"):
 		return false
 	var center = pilot.global_position
 	var trigger = true
@@ -557,6 +583,11 @@ func _physics_process(delta):
 	# Ignore discontinuous teleports and reuse accumulated distance in the
 	# absence of targets. Sampling unscaled screen pixels would break co-op.
 	moved = min(moved, 1100.0*delta + (drive.dash_dist if drive!=null else 0.0))
+	if not progress.empty():
+		if not learned("dash") and moved>0.3:
+			earn("dash",min(moved,820*delta))
+		if not learned("rewind"):
+			earn("rewind",delta)
 	heat = max(0.0, heat - delta)
 	var recharge = 2.0 if modules.has("winch") and held >= 0.3 else 1.0
 	ready_in = max(0.0, ready_in - delta*recharge)

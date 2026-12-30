@@ -125,6 +125,22 @@ func _process(delta):
 		var guide=db.say("%s 冲刺      %s 回溯      %s 主动技      %s 切换自动      %s 压轴","%s Dash      %s Rewind      %s Skill      %s Auto      %s Finish")
 		pad_guide.text=guide % [db.controls.binding("dash"),db.controls.binding("rewind"),db.controls.binding("cast",null,true),db.controls.binding("auto"),db.controls.binding("finish",null,true)]
 	pad_guide.visible=db.pad and actor.pad_guide_until>actor.seconds
+	# Pack only earned actions against the left margin. A single hint
+	# below replaces a row of disabled skills and several progress bars.
+	var x=25
+	var next=""
+	for i in 3:
+		var action=["cast","dash","rewind"][i]
+		var plate=labels[i].get_parent()
+		plate.visible=actor.learned(action)
+		if plate.visible:
+			plate.rect_position.x=x
+			x+=int(plate.rect_size.x)+7
+		elif next=="" or action=="dash":
+			next=action
+	finish_tag.rect_position.x=x
+	if next=="" and not actor.learned("finish"):
+		next="finish"
 	var width = ((154.0 if db.language()==0 else 186.0)-(drive.capacity-1)*5.0)/drive.capacity
 	for i in pips.size():
 		var track = pips[i][0]
@@ -143,9 +159,9 @@ func _process(delta):
 	bar.rect_size.x = (180.0 if db.language()==0 else 244.0)*clamp(1.0-actor.ready_in/actor.COOLDOWN, 0, 1)
 	var surge = drive.surge
 	var powered = surge.active()
-	finish_tag.visible = powered
+	finish_tag.visible = powered and actor.learned("finish")
 	finish_hint.text = ""
-	if powered:
+	if finish_tag.visible:
 		var encore = drive.encore
 		var gold = encore.in_window()
 		var key = db.bind_hint("finish","R",true)
@@ -171,32 +187,20 @@ func _process(delta):
 		elif encore.looped:
 			finish_hint.text = key+db.say("  电网已闭合，圈内伤害 +50%","  Circuit closed, +50% damage across the loop")
 		elif surge.lane=="arc" and not actor.totals.events.has("circuit"):
-			finish_hint.text = key+db.say("  沿路放电，绕回闪电或交叉走线可电击整圈","  Shock your trail. Cross the wire or return to the bolt for a loop")
+			finish_hint.text = key+db.say("  绕一圈放电","  Close the circuit")
 		elif RunData.current_wave<=2 and actor.totals.events.get("finish",0)==0:
-			finish_hint.text = key+db.say("  提前压轴伤害高，等金圈亮起返还金芯和冲刺","  Finish early for power or wait for gold to refuel")
+			finish_hint.text = key+db.say("  金圈亮时压轴可返还充能","  Finish at gold to refuel")
 	surge_label.add_color_override("font_color",surge.tint if powered else ui.GOLD)
 	var tag = db.say("超频 ","Burst ") + surge.title
 	surge_label.text = tag + ("  %.1fs" % (surge.until-actor.seconds) if powered else "  " + str(surge.charge) + "/3")
 	sub.rect_position.x = 252 if db.language()==0 else 309
 	indicator.text = actor.feedback if actor.feedback_until > actor.seconds and finish_hint.text.empty() else ""
-	if actor.seconds<6 and RunData.current_wave<=2 and not actor.totals.events.has("surge") and indicator.text=="":
-		indicator.text = db.say("捡金芯或冲穿敌人，集满 3 颗超频", "Grab 3 cores or dash through foes to power up")
+	if indicator.text=="" and finish_hint.text=="" and not pad_guide.visible and next!="" and (x==25 or actor.seconds<5.0 or fmod(actor.seconds,15.0)<3.0):
+		indicator.text=db.skill_goal(actor.progress,next)+"    "+db.say("解锁 ","for ")+db.skill_name(next)
+	indicator.rect_position.y=990 if x==25 and not finish_tag.visible else 891
 	link_label.text = ""
 	if actor.link_until > actor.seconds:
 		link_label.text = db.say("合频  ", "Link  ") + db.links[actor.link_flash][db.language()]
-	var state = db.bind_hint("auto","H") + (db.say(" 自动", " Auto") if db.auto_cast else db.say(" 手动", " Manual"))
-	var detail = ""
-	match actor.skill:
-		"arc":
-			detail = db.say("蓄电 ", "Charge ") + str(min(100,int(100*actor.distances.get("arc",0.0)/(270 if actor._master("arc") else 360)))) + "%"
-		"rig":
-			detail = db.say("架炮中", "Turret") if actor.visible_counter else db.say("站定架炮", "Hold still")
-		"bloom":
-			detail = db.say("幼苗 ", "Sprouts ") + str(actor.growth.size())
-		"guard":
-			detail = db.say("连击 ", "Kills ") + str(actor.punch_meter) + ("/4" if actor._master("guard") else "/6")
-		"mark":
-			detail = db.say("赏金 ", "Bounty ") + str(actor.totals.materials)
-		"fuse":
-			detail = db.say("引信 ", "Fuses ") + str(actor.shells.size())
-	sub.text = (state + "    " + detail) if actor.seconds<4.0 or actor.visible_counter or db.auto_cast else detail if actor.skill in ["bloom","guard","mark","fuse"] else ""
+	sub.text=db.bind_hint("auto","H")+db.say(" 自动"," Auto") if db.auto_cast and actor.learned("cast") else ""
+	if link_label.text!="" and (indicator.text!="" or finish_hint.text!=""):
+		link_label.text=""

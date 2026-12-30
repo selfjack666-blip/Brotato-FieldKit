@@ -354,8 +354,17 @@ func test_pad_native():
 	check(a!=null and a.role=="arc" and a._valid(),"three native controller confirmations start a run")
 	if a!=null:
 		gamepad(JOY_R)
+		yield(wait_input(0.16),"completed")
+		check(not a.learned("dash") and a.totals.events.get("dash",0)==0,"fresh controller run begins untrained")
+		axis(0,0.95)
+		for i in 55:
+			yield(wait_input(0.1),"completed")
+			if a.learned("dash"):
+				break
+		axis(0,0.0)
+		gamepad(JOY_R)
 		yield(wait_input(0.22),"completed")
-		check(a.totals.events.get("dash",0)==1,"first banked dash after character selection")
+		check(a.totals.events.get("dash",0)==1,"first dash earned by moving with the stick")
 		hold(11,true)
 		yield(wait_input(),"completed")
 		hold(11,false)

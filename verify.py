@@ -28,7 +28,7 @@ def validate_build(package):
         prefix = "mods-unpacked/SpudLab-FieldKit/"
         assert all(n.startswith(prefix) and ".." not in n for n in names)
         assert len(set(names)) == len(names)
-        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=125, tres=5, gd=21, json=3, pcm=13, tscn=6)
+        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=125, tres=5, gd=22, json=3, pcm=13, tscn=6)
         assert not any(p in n for n in names for p in ("tests/", "lab/", "user://", ".import/"))
         data = json.loads(archive.read(prefix+"catalog.json"))
         assert len(data["links"]) == 15 and len(data["entries"]) == 42
