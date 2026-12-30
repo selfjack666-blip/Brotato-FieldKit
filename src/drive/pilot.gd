@@ -4,9 +4,12 @@ extends Node2D
 const RECHARGE = 3.2
 const TRAVEL_TIME = 0.16
 const MEMORY = 2.4
+const REPLAY_TIME = 0.43
 const GRID = Color("#45ecff")
 const TEAL = Color("#69ffcd")
 const DEEP = Color("#101626")
+const PEARL = Color("#e2fff5")
+const LIME = Color("#acff89")
 var actor
 var player
 var arsenal
@@ -33,6 +36,7 @@ var victims = {}
 var last_dash = -1.0
 var dash_dist = 0.0
 var afterglow = []
+var replay_end = 0.0
 var portrait
 
 
@@ -203,10 +207,15 @@ func rewind():
 	var now = player.global_position
 	var then = bounded(history[0].pos)
 	var before = player.current_stats.health
-	afterglow.clear()
-	for i in range(0,history.size(),4):
-		afterglow.append({"pos":history[i].pos, "end":actor.seconds+0.43})
-	afterglow.append({"pos":now, "end":actor.seconds+0.43})
+	# Space the replay by distance. Standing still at either end must not
+	# eat most of the animation and turn a long dash into a single frame.
+	afterglow = [{"pos":then, "dist":0.0}]
+	for i in range(2,history.size()+2,2):
+		var point = history[i].pos if i<history.size() else now
+		var gap = afterglow.back().pos.distance_to(point)
+		if gap>4:
+			afterglow.append({"pos":point, "dist":afterglow.back().dist+gap})
+	replay_end = actor.seconds+REPLAY_TIME
 	actor.bursts.emit("clock",now,280 if actor.gear.has("tape") else 146,TEAL,0.54)
 	protect(0.62)
 	player.global_position = then
@@ -218,7 +227,6 @@ func rewind():
 	actor._count("rewind")
 	actor._flash(now,130,TEAL)
 	actor._flash(then,104,TEAL)
-	actor._line(now,then,"bloom")
 	if actor.gear.has("backtrack"):
 		recharge(capacity*RECHARGE)
 		for spot in [now,then]:
@@ -256,12 +264,70 @@ func step(delta):
 			_move_dash()
 		while not trail.empty() and trail[0].end < now:
 			trail.pop_front()
-		if not afterglow.empty() and afterglow[0].end <= now:
+		if not afterglow.empty() and replay_end <= now:
 			afterglow.clear()
 		surge.step(delta)
 		encore.step()
 		update()
 	arsenal.step()
+
+
+func _back_arrow(at, axis, alpha):
+	var edge = axis.tangent()*12
+	var mark = PoolVector2Array([at+edge,at+axis*13,at-edge])
+	draw_polyline(mark,Color(DEEP,alpha),11,true)
+	draw_polyline(mark,Color(TEAL,alpha),5,true)
+
+
+func _clock(at, radius, spin, alpha):
+	var edge = -PI*0.57
+	draw_arc(at,radius,edge,edge+TAU-0.72,32,Color(DEEP,alpha),10,true)
+	draw_arc(at,radius,edge,edge+TAU-0.72,32,Color(TEAL,alpha),5,true)
+	_back_arrow(at+Vector2.RIGHT.rotated(edge)*radius,Vector2.UP.rotated(edge),alpha)
+	var hands = PoolVector2Array([at+Vector2.RIGHT.rotated(0.42+spin*0.21)*radius*0.47,
+		at,at+Vector2.UP.rotated(spin)*radius*0.70])
+	draw_polyline(hands,Color(DEEP,alpha),10,true)
+	draw_polyline(hands,Color(PEARL,alpha),5,true)
+
+
+func _return_point(now):
+	var at = bounded(history[0].pos)
+	var restore = lost_health()>0 and can_heal()
+	var near_player = at.distance_squared_to(player.global_position)<96*96
+	if not near_player:
+		_clock(at,34 if restore else 30,-now*1.6,1.0 if restore else 0.74)
+	if restore:
+		# Never put a clock face over the player for an in-place heal.
+		var badge = player.global_position+Vector2.DOWN*44 if near_player else at+Vector2(26,-25)
+		var arm = 10.0+1.7*sin(now*8)
+		draw_circle(badge,arm+5,DEEP)
+		for axis in [Vector2.RIGHT,Vector2.UP]:
+			draw_line(badge-axis*arm,badge+axis*arm,LIME,7,true)
+
+
+func _replay(now):
+	var life = clamp((replay_end-now)/REPLAY_TIME,0.0,1.0)
+	var alpha = min(1.0,life*4.0)*ProgressData.settings.projectile_opacity
+	if alpha<0.025 or afterglow.back().dist<48:
+		return
+	var distance = afterglow.back().dist*life
+	var path = PoolVector2Array([afterglow[0].pos])
+	for i in range(1,afterglow.size()):
+		var prev = afterglow[i-1]
+		var next = afterglow[i]
+		if next.dist<distance:
+			path.append(next.pos)
+			continue
+		var axis = next.pos.direction_to(prev.pos)
+		var head = next.pos+axis*(next.dist-distance)
+		path.append(head)
+		draw_polyline(path,Color(DEEP,0.62*alpha),9,true)
+		draw_polyline(path,Color(TEAL,0.88*alpha),4,true)
+		_back_arrow(head-axis*39,axis,alpha)
+		_back_arrow(head-axis*60,axis,alpha*0.72)
+		if head.distance_squared_to(player.global_position)>78*78:
+			_clock(head,24,-TAU*(1.0-life),alpha)
+		break
 
 
 func _draw():
@@ -284,23 +350,7 @@ func _draw():
 			draw_arc(center,62,arc,arc+1.21,18,DEEP,8.0,true)
 			draw_arc(center,62,arc,arc+1.21,18,color,4.5,true)
 		draw_circle(center,59,Color(color,0.12))
-	if chronos<=0 and not history.empty() and history[0].pos.distance_squared_to(player.global_position)>130*130:
-		var at = history[0].pos
-		var tint = Color(TEAL,0.85 if lost_health()>0 else 0.48)
-		draw_arc(at,22,0,TAU,28,tint,2.5,true)
-		draw_line(at,at+Vector2(0,-13),tint,3,true)
-		draw_line(at,at+Vector2(9,3),tint,3,true)
-		for off in [-10,0]:
-			draw_polyline(PoolVector2Array([at+Vector2(off+4,-31),at+Vector2(off-2,-27),at+Vector2(off+4,-23)]),tint,2.5,true)
+	if chronos<=0 and not history.empty() and actor.learned("rewind"):
+		_return_point(now)
 	if afterglow.size()>1:
-		var life = clamp((afterglow[0].end-now)/0.43,0.0,1.0)
-		var index = life*(afterglow.size()-1)
-		for i in range(1,int(ceil(index))+1):
-			var here = afterglow[i-1].pos
-			var to = here.linear_interpolate(afterglow[i].pos,min(1.0,index-i+1))
-			draw_line(here,to,Color(TEAL,life*0.6),6.0,true)
-		for j in range(3):
-			var cursor = min(afterglow.size()-1,index+1.55*j)
-			var i = int(floor(cursor))
-			var pos = afterglow[i].pos.linear_interpolate(afterglow[min(i+1,afterglow.size()-1)].pos,cursor-i)
-			draw_texture_rect(portrait,Rect2(pos+Vector2(-42,-63),Vector2(84,84)),false,Color(0.43,1.0,0.8,(0.55-0.15*j)*life))
+		_replay(now)
