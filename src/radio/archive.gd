@@ -270,6 +270,8 @@ func _register(row):
 				help[j] = "[color=#" + hues[row.lane].to_html(false) + "]" + lane_names[row.lane][j] + (" · 电台强化" if j == 0 else " · Radio") + "[/color]"
 			if not row.detail[j].empty():
 				help[j] += ("\n" if is_chip else "") + row.detail[j]
+			if row.has("partner_weapon"):
+				help[j]+="\n[color=#ffcf55]"+row.pair_text[j]+"[/color]"
 			if row.has("risk"):
 				help[j] += "\n[color=#ff927d]"+("极限 · 共两格  " if j==0 else "High stakes · 2 slots  ")+row.risk[j]+"[/color]"
 			if row.has("assist"):

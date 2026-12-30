@@ -192,6 +192,17 @@ def caption(stats, lang):
             for key, n in stats.items()]
 
 
+# One low-tier item changes each weapon's behaviour, once per player.
+PARTNERS = {
+    "fin": ("rail", "逐电轨道枪 · 电到敌人返 1 秒冲刺冷却", "Sliprail · Hit to recharge Dash by 1s"),
+    "ruler": ("hive", "蜂巢铳 · 桩上生成一座炮台", "Hive Driver · The peg deploys a turret"),
+    "loam": ("sickle", "丰收弯镰 · 成熟幼苗也能射刺", "Harvest Hook · Ripe sprouts fire too"),
+    "wrap": ("ram", "拆城拳 · 夺回生命时震地", "Gatecrasher · Slam when reclaiming HP"),
+    "lens": ("deed", "催债左轮 · 最后一枪改为催债狙击", "Debt Collector · Shot three becomes a bounty shot"),
+    "flint": ("nova", "逆火花筒 · 首次爆炸点燃附近一枚烟花", "Backfire · The first blast lights one nearby bomb"),
+}
+
+
 def catalog():
     entries = []
     for i, lane in enumerate(LANES):
@@ -200,6 +211,9 @@ def catalog():
                 entry = dict(source, kind=kind, lane=lane)
                 entry["labels"] = [caption(source["stats"], j) for j in range(2)]
                 entry["stats"] = {"stat_" + STATS[k][0]: n for k, n in source["stats"].items()}
+                if entry["key"] in PARTNERS:
+                    weapon, zh, en = PARTNERS[entry["key"]]
+                    entry.update(partner_weapon=weapon, pair_text=[zh, en])
                 entries.append(entry)
     assert len({d["key"] for d in entries}) == len(entries) == 42
     assert list(LINKS) == [a + "_" + b for i, a in enumerate(LANES) for b in LANES[i+1:]]

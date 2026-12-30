@@ -40,7 +40,7 @@ func shop_stream(target,active,wave,n,lock_target=false):
 
 
 func test_request_odds():
-	check(ItemService.fieldkit_catalog.size()==48,"42 rules and six pets")
+	check(ItemService.fieldkit_catalog.size()==60,"54 items and six pets")
 	var sum_before=0
 	var sum_after=0
 	for key in ["yeast","spool","snakeeyes","busbar","volt","thunderbill"]:
@@ -120,12 +120,22 @@ func test_requests():
 		check(false,"open request board")
 		finish()
 		return
-	check(menu.cells.size()==48 and menu.grid[menu.cursor]=="yeast" and menu.kit.wave==4,"RS opens 48 requests, estimates the next wave")
+	check(menu.cells.size()==60 and menu.grid[menu.cursor]=="yeast" and menu.kit.wave==4,"RS opens 60 requests, estimates the next wave")
 	snapshot("request_yeast")
+	press(KEY_TAB)
+	yield(wait_input(),"completed")
+	check(menu.grid[menu.cursor]=="fin" and menu.cells[0]==null,"keyboard swaps to tactics")
+	press(KEY_ENTER)
+	yield(wait_input(),"completed")
+	check(ItemService.fieldkit_request()==db.objects.fin,"ordinary tactical items are requestable")
+	snapshot("request_fin")
+	press(KEY_R)
+	press(KEY_TAB)
+	yield(wait_input(),"completed")
 	gamepad(JOY_DPAD_LEFT)
 	gamepad(JOY_DPAD_UP)
 	yield(wait_input(),"completed")
-	check(menu.cursor==47,"wrap by row and column")
+	check(menu.cursor==59,"wrap by row and column")
 	gamepad(JOY_DPAD_UP)
 	gamepad(JOY_DPAD_RIGHT)
 	yield(wait_input(),"completed")
@@ -140,12 +150,16 @@ func test_requests():
 	snapshot("request_pet")
 	axis(1,0.25)
 	yield(wait_input(),"completed")
-	check(menu.cursor==36,"joystick drift does not move the grid")
+	check(menu.cursor==48,"joystick drift does not move the grid")
 	axis(1,0.92)
 	yield(wait_input(0.46),"completed")
 	axis(1,0.0)
 	yield(wait_input(0.14),"completed")
 	check(menu.cursor in [0,6] and not db.controls.held,"vertical hold repeats to the next row then stops")
+	gamepad(JOY_XBOX_Y)
+	yield(wait_input(),"completed")
+	check(menu.cursor>=30 and menu.cells[30]!=null and menu.cells[0]==null,"only one page of thirty icons is rendered")
+	snapshot("request_tools")
 	gamepad(JOY_XBOX_Y)
 	gamepad(JOY_XBOX_X)
 	yield(wait_input(),"completed")
@@ -330,6 +344,8 @@ func test_quota():
 	for key in ["spool","snakeeyes","giantstar","rollers"]:
 		RunData.forced_shop_items.append([db.objects[key],9])
 	check(ItemService.fieldkit_stakes.size()==20 and ItemService.fieldkit_count(0)==0,"twenty high stakes and fresh budget")
+	check("精英照来" in db.objects.giantstar.get_effects_text(0),"warn of inactive multiplier with active drawback")
+	check("500%" in db.objects.spool.get_effects_text(0),"spring preview uses the next combat wave")
 	var shop=add_scene(RunData.get_shop_scene_path())
 	yield(wait_input(0.86),"completed")
 	var shelf=shop._get_shop_items_container(0)
@@ -358,7 +374,7 @@ func test_quota():
 	var sheet=shop.get_node("FieldKitRadio").request_sheet
 	sheet.select(db.requests.grid.find("martyr"))
 	sheet.confirm()
-	check(sheet.accept.disabled and ItemService.fieldkit_request()==null,"request panel also blocks full quota")
+	check(sheet.accept.disabled and not sheet.can_preview and not sheet.can_pair and ItemService.fieldkit_request()==null,"no fake third purchase or comparison")
 	snapshot("risk_panel")
 	press(KEY_ESCAPE)
 	yield(wait_input(0.25),"completed")
@@ -664,4 +680,74 @@ func test_trinkets():
 	yield(wait_input(1.16),"completed")
 	check(e.get("flint",0)==3 and tools.spark==null,"chain ends after three blasts")
 	print("TRINKETS hits=",e," damage=",a.totals.damage)
+	finish()
+
+
+func test_partners():
+	setup("arc",6)
+	DebugService.no_enemies=true
+	for k in ["ram","hive","sickle","nova","deed"]:
+		RunData.add_weapon(db.families[k][0],0)
+	for k in ["fin","ruler","loam","wrap","lens","flint"]:
+		var row=db.entries[k]
+		RunData.add_item(db.objects[k],0)
+		var weapon=db.families[row.partner_weapon][0]
+		check(ItemService.fieldkit_companions.get(weapon.weapon_id_hash)==db.objects[k].my_id_hash and row.pair_text[0] in db.objects[k].get_effects_text(0),"clear weapon connection "+k)
+	set_raw("max_hp",150)
+	begin_arena()
+	yield(wait_input(2.6),"completed")
+	var a=get_tree().current_scene.get_node("FieldKitPilot0")
+	var tools=a.trinkets
+	var arm=a.drive.arsenal
+	var d=a.drive
+	var e=a.totals.events
+	var home=a.pilot.global_position
+	var foe=held_foe(a,248,PI,300000)
+	var old=foe.current_stats.health
+	var top=0
+	for k in ["ram","hive","sickle","nova","deed","rail"]:
+		top+=arm.family_tier(k)
+	check(top==6 and ItemService.fieldkit_count(0)==0,"six tier I weapon interactions, no stakes")
+	d.charges=0
+	d.refill=0
+	tools.tracks=[home+Vector2.LEFT*410,home+Vector2.LEFT*200]
+	tools.distance=400
+	a.held=0.9
+	tools._brake(home,0)
+	check(foe.current_stats.health<old and d.refill==1.0 and e.get("fin_rail",0)==1,"brake recharges once when connecting")
+	tools.peg=home+Vector2.LEFT*300
+	tools.wire_until=-1
+	var n=arm.sentries.size()
+	tools._measure(home)
+	check(arm.sentries.size()==n+1 and e.get("ruler_hive",0)==1,"one turret at the peg")
+	for i in 5:
+		a._plant(home+Vector2(-250,i*25),"lab")
+		a.growth.back().ready=a.seconds
+	tools._fruit()
+	check(e.get("loam_sickle",0)==3,"sprouts share the same three shot limit")
+	a.pilot.current_stats.health=90
+	tools.wound(4)
+	tools.kill(home+Vector2(44,0))
+	tools.kill(home+Vector2(377,0))
+	tools.step(home,0)
+	check(e.get("wrap_ram",0)==1 and a.pilot.current_stats.health==94,"return a paid heal as a slam")
+	check(e.get("lens_deed",0)==1 and e.get("lens",0)==1,"alternate distances to snipe")
+	a._drop(home,3.0,1.0,"lab")
+	a._drop(home,3.0,1.0,"lab")
+	a._drop(home+Vector2(653,0),3.0,1.0,"lab")
+	tools.spark=home
+	tools.hops=3
+	n=a.shells.size()
+	tools._ignite()
+	tools._ignite()
+	check(a.shells.size()==n-1 and e.get("flint_nova",0)==1,"first hop lights just one nearby bomb")
+	var w=arm.guns.values()[0].duplicate()
+	w.key="hive"
+	w.rank=4
+	arm.guns[-1]=w
+	check(arm.family_tier("hive")==4,"highest matching tier wins")
+	arm.guns.erase(-1)
+	yield(wait_input(0.1),"completed")
+	snapshot("paired")
+	print("PAIRED events=",e)
 	finish()

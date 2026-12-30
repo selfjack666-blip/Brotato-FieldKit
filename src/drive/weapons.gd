@@ -49,6 +49,16 @@ func _bind_weapons():
 			guns.erase(id)
 
 
+# Companion effects use the highest equipped tier once, even if the
+# player has six copies. A changed weapon is picked up by _bind_weapons.
+func family_tier(key):
+	var best=0
+	for info in guns.values():
+		if info.key==key and is_instance_valid(info.gun) and not info.gun.is_queued_for_deletion():
+			best=max(best,info.rank)
+	return best
+
+
 func _slam(at, rank, kind):
 	var radius = 166+19*rank
 	var armor = max(0,actor._stat(Keys.stat_armor_hash))

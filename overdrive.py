@@ -309,8 +309,14 @@ def request_book(pets, rules):
     for pet in pets:
         pairs[pet["key"]] = pet["gear"]
         pairs[pet["gear"]] = pet["key"]
-    grid = [r["key"] for r in WILD + RULES + GADGETS + pets + GEAR]
-    assert len(grid) == len(pairs) == 48 and set(grid) == set(pairs) == {r["key"] for r in pets + rules}
+    ordinary = [r for r in catalog()["entries"] if r["kind"] == "good"]
+    # Each page has five rows. Basic combat pairs occupy the first two
+    # rows on page two, leaving the pets one Up from their matching gear.
+    for a, b in zip(ordinary[::2], ordinary[1::2]):
+        pairs[a["key"]] = b["key"]
+        pairs[b["key"]] = a["key"]
+    grid = [r["key"] for r in WILD + RULES + ordinary[::2] + ordinary[1::2] + GADGETS + pets + GEAR]
+    assert len(grid) == len(pairs) == 60 and set(grid) == set(pairs) == {r["key"] for r in pets + rules + ordinary}
     assert all(k != v and v in pairs for k, v in pairs.items())
     labels = [["stat_" + v[0], v[1:], "%" if k in PERCENT else ""] for k, v in STATS.items()]
     return dict(grid=grid, pairs=pairs, stats=labels)

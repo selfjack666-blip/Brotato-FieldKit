@@ -41,8 +41,11 @@ def validate_build(package):
                 assert len(form[key]) == 2 and all(form[key])
         assert len(tuning["rules"]) == 42 and len(tuning["arms"]) == len(tuning["pets"]) == 6
         book = tuning["requests"]
-        assert len(book["grid"]) == 48 and len(book["stats"]) == 16
-        assert set(book["grid"]) == set(book["pairs"]) == {r["key"] for r in tuning["rules"]+tuning["pets"] if r["limit"] == 1}
+        assert len(book["grid"]) == 60 and len(book["stats"]) == 16
+        ordinary = [r for r in data["entries"] if r["kind"] == "good"]
+        assert len(ordinary) == 12 and all(r["limit"] == 1 for r in ordinary)
+        assert {r["partner_weapon"] for r in ordinary if "pair_text" in r} == {r["key"] for r in tuning["arms"]}
+        assert set(book["grid"]) == set(book["pairs"]) == {r["key"] for r in tuning["rules"]+tuning["pets"]+ordinary if r["limit"] == 1}
         assert all(k != v and v in book["grid"] for k,v in book["pairs"].items())
         assert book["grid"][-6:] == [book["pairs"][key] for key in book["grid"][-12:-6]]
         stakes = [r for r in tuning["rules"] if "risk" in r]

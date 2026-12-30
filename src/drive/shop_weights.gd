@@ -9,6 +9,7 @@ var fieldkit_conflicts = {}
 const FIELDKIT_SLOTS = 2
 var fieldkit_pets = {}
 var fieldkit_bonds = {}
+var fieldkit_companions = {}
 var fieldkit_wanted = {}
 var fieldkit_customer = -1
 var fieldkit_loadout = {}
@@ -101,6 +102,9 @@ func get_player_shop_items(wave: int, player_index: int, args: ItemServiceGetSho
 	for weapon in RunData.get_player_weapons_ref(player_index):
 		if weapon.weapon_id.begins_with("weapon_fieldkit_"):
 			fieldkit_loadout[weapon.weapon_id_hash] = true
+			var mate=fieldkit_companions.get(weapon.weapon_id_hash)
+			if mate!=null and RunData.get_nb_item(mate,player_index)==0:
+				fieldkit_wanted[mate]=true
 	var offers = .get_player_shop_items(wave, player_index, args)
 	fieldkit_customer = -1
 	fieldkit_target = null

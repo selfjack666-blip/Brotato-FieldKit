@@ -14,6 +14,7 @@ var deadline=-1.0
 var lens_side=0
 var lens_ready=0.0
 var lens_fire=false
+var counter=0
 var ignition=0
 var spark=null
 var hops=0
@@ -23,6 +24,10 @@ var reignite=0.0
 
 func _init(actor):
 	a=actor
+
+
+func _tier(key):
+	return a.drive.arsenal.family_tier(key) if a.drive!=null else 0
 
 
 func wound(value):
@@ -35,7 +40,10 @@ func kill(point):
 	if a.gear.has("wrap") and regain>0 and a.seconds<=deadline and d<=180*180:
 		var paid=regain
 		regain=0
+		var hp=a.pilot.current_stats.health
 		a._heal(paid)
+		if hp<a.pilot.current_stats.health:
+			counter=_tier("ram")
 		a._count("wrap")
 	if a.gear.has("lens") and a.seconds>=lens_ready:
 		var side=1 if d>=350*350 else (-1 if d<=180*180 else 0)
@@ -62,9 +70,16 @@ func step(center,moved):
 		_measure(center)
 	if a.gear.has("loam") and a._timer("fruit_shot",2.0,2.0):
 		_fruit()
+	if counter>0:
+		var punch=counter
+		counter=0
+		a.drive.arsenal._slam(center,punch,"wrap_ram")
 	if lens_fire:
 		lens_fire=false
-		a._strike("lens","mark",3,780,0.80)
+		var rank=_tier("deed")
+		a._strike("lens","mark",2 if rank>0 else 3,780,0.80)
+		if rank>0 and a.drive.arsenal._release({"key":"deed","rank":rank}):
+			a._count("lens_deed")
 	if spark!=null and a.seconds>=fuse:
 		_ignite()
 
@@ -82,6 +97,7 @@ func _brake(center,moved):
 		if distance>=400.0 and tracks.size()>=2:
 			tracks.append(center)
 			var damage=a._power("arc")*1.45
+			var connected=false
 			for i in range(1,tracks.size()):
 				a._line(tracks[i-1]+Vector2.UP*12,tracks[i]+Vector2.UP*12,"arc")
 			for enemy in a.spawner.get_all_enemies().duplicate():
@@ -91,7 +107,11 @@ func _brake(center,moved):
 					var hit=Geometry.get_closest_point_to_segment_2d(enemy.global_position,tracks[i-1],tracks[i])
 					if hit.distance_squared_to(enemy.global_position)<66*66:
 						a._damage(enemy,damage)
+						connected=true
 						break
+			if connected and _tier("rail")>0:
+				a.drive.recharge(1.0)
+				a._count("fin_rail")
 			a._count("fin")
 			stop_at=a.seconds+0.45
 		tracks.clear()
@@ -109,6 +129,10 @@ func _measure(center):
 	if wire_until<0:
 		if peg.distance_squared_to(center)>44*44:
 			wire_until=a.seconds+3.0
+			var rank=_tier("hive")
+			if rank>0:
+				a.drive.arsenal._deploy(peg,rank)
+				a._count("ruler_hive")
 			a._count("ruler")
 		return
 	if a.seconds>=wire_until:
@@ -142,7 +166,15 @@ func _fruit():
 			a.bursts.emit("petals",pickup.global_position,42,a.db.hues.bloom,0.35)
 			count+=1
 			if count>=3:
-				break
+				return
+	if _tier("sickle")>0:
+		for sprout in a.growth:
+			if sprout.ready<=a.seconds and sprout.expires>a.seconds:
+				if a._strike("loam_sickle","bloom",1,545,0.52,false,false,sprout.pos)>0:
+					a.bursts.emit("petals",sprout.pos,42,a.db.hues.bloom,0.35)
+					count+=1
+					if count>=3:
+						break
 
 
 func _ignite():
@@ -151,6 +183,12 @@ func _ignite():
 	# Death signals from this blast are deferred to the next physics
 	# tick. Do not let a chain pay for another chain, even in a horde.
 	reignite=a.seconds+0.12
+	if hops==2 and _tier("nova")>0:
+		for i in a.shells.size():
+			if point.distance_squared_to(a.shells[i].pos)<=310*310:
+				a._detonate(i)
+				a._count("flint_nova")
+				break
 	a._burst(point,108,"fuse",0.65)
 	a._count("flint")
 	var target=a._target(point,295) if hops>0 else null

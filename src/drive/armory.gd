@@ -11,6 +11,13 @@ func install(db):
 	file.close()
 	db.forms = book.forms
 	db.requests = book.requests
+	for key in db.entries:
+		if db.entries[key].kind=="good":
+			var existing = db.objects[key]
+			ItemService.fieldkit_catalog[existing.my_id_hash] = existing
+			if db.entries[key].has("partner_weapon"):
+				var family_id=Keys.generate_hash("weapon_fieldkit_"+db.entries[key].partner_weapon)
+				ItemService.fieldkit_companions[family_id]=existing.my_id_hash
 	# Native load restores each effect by ID. Register the read-only tip
 	# before a saved shop is deserialized, as for any other item effect.
 	var tip_script = load(db.home.plus_file("drive/wild_tip.gd"))

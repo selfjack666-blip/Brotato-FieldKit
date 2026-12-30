@@ -2,8 +2,10 @@ extends Reference
 # An optional single-player shop preference. Only the native shop can sell
 # the items. Comparing a pair never applies either one to the actual player.
 const TINT=[Color("#c7c5c0"),Color("#82bdff"),Color("#c796ff"),Color("#fc838b")]
-const NAMES=[["失控","Wild"],["改造","Rules"],["技能","Skills"],["宠物","Pets"],["装备","Gear"]]
-const ROWS=[0,3,5,6,7]
+const NAMES=[[["极限","Risk"],["转化","Rules"]],[["战术","Basic"],["技能","Skills"],["宠物","Pets"],["装备","Gear"]]]
+const ROWS=[[0,3,5],[0,2,3,4,5]]
+const PAGE=30
+var tabs=[]
 var host
 var db
 var root
@@ -19,6 +21,8 @@ var before
 var detail
 var accept
 var partner
+var can_preview=false
+var can_pair=false
 var lang
 var trail=[]
 
@@ -37,7 +41,7 @@ func show_menu(owner_node,container):
 		if not slot.empty() and slot[0]!=null and db.identities.has(slot[0].my_id):
 			stock[db.identities[slot[0].my_id]]=true
 	kit=Utils.fieldkit_bag(0,true)
-	kit.wave=max(1,RunData.current_wave+1)
+	kit.wave=max(1,RunData.get_next_wave())
 	before=Utils.fieldkit_resolve(kit)
 	var item=ItemService.fieldkit_request()
 	cursor=host.request_index if item==null else grid.find(db.identities[item.my_id])
@@ -68,19 +72,30 @@ func draw():
 	reset.connect("pressed",self,"clear_request")
 	ui.button(root,db.hint("Esc","B")+db.say("   返回","   Back"),1512,113,217,61,ui.PAPER).connect("pressed",host,"request_closed")
 	ui.box(root,138,218,729,682,ui.INK,Color.transparent,0,10)
-	for i in ROWS.size():
-		var y=233+ROWS[i]*82
-		var rows=ROWS[i+1]-ROWS[i] if i<ROWS.size()-1 else 1
-		var h=82*rows-8
-		ui.box(root,154,y,122,h,Color("#272526"),Color.transparent,0,7)
-		ui.text(root,NAMES[i][lang],154,y,122,h,24,ui.MUTE,1)
-	for i in grid.size():
+	var page=int(cursor/PAGE)
+	tabs=[]
+	for i in 2:
+		var title=[db.say("属性","Stats"),db.say("实战","Combat")][i]
+		var tab=ui.button(root,title,160+i*344,238,335,66,ui.MINT,i==page,27)
+		tab.connect("pressed",self,"select",[i*PAGE])
+		tabs.append(tab)
+	ui.text(root,db.hint("Tab","Y")+db.say("  换页","  Page"),161,316,674,43,21,ui.MUTE,2)
+	ui.text(root,db.say("极限格  ","High stakes  ")+str(ItemService.fieldkit_count(0))+"/2",161,316,429,43,23,ui.GOLD)
+	for i in ROWS[page].size()-1:
+		var y=373+ROWS[page][i]*101
+		var h=101*(ROWS[page][i+1]-ROWS[page][i])-11
+		ui.box(root,156,y,109,h,Color("#272526"),Color.transparent,0,7)
+		ui.text(root,NAMES[page][i][lang],156,y,109,h,22,ui.MUTE,1)
+	cells.resize(grid.size())
+	for i in range(page*PAGE,(page+1)*PAGE):
 		var key=grid[i]
 		var rim=TINT[db.objects[key].tier]
-		var button=ui.button(root,"",295+(i%6)*93,233+int(i/6)*82,85,74,ui.MINT)
-		cells.append(button)
-		var icon=ui.pic(button,db.objects[key].icon,12,4,61)
-		ui.box(button,25,64,35,4,rim,Color.transparent,0,2)
+		var button=ui.button(root,"",280+(i%6)*95,373+int((i%PAGE)/6)*101,87,90,ui.MINT)
+		cells[i]=button
+		var icon=ui.pic(button,db.objects[key].icon,9,6,69)
+		ui.box(button,26,80,35,4,rim,Color.transparent,0,2)
+		if db.entries[key].has("risk"):
+			ui.box(button,5,5,13,13,ui.RED,ui.INK,2,6)
 		if owned.has(key) or banned(key) or full(key):
 			icon.modulate.a=0.45
 			var tint=ui.MINT if owned.has(key) else ui.RED
@@ -94,7 +109,7 @@ func draw():
 	ui.box(root,138,917,1644,72,ui.INK,Color.transparent,0,10)
 	ui.text(root,db.hint("WASD",db.say("方向键","D-pad"))+db.say("   移动","   Move"),170,927,230,51,22,ui.MUTE)
 	ui.button(root,db.hint("Q","LB")+db.say("   回看","   Previous"),408,928,214,49,ui.MUTE,false,21).connect("pressed",self,"previous")
-	ui.text(root,db.say("只提高同品质出现率，价格不变。买到后自动清除，读档需重新点播。","Same tier and price. Buying clears your request. Select again after loading."),650,924,1092,58,23,ui.MUTE,2)
+	ui.text(root,db.say("同品质优先，价格不变。买到或读档后清除。","Same tier and price. Buying clears your request. Select again after loading."),650,924,1092,58,23,ui.MUTE,2)
 	describe()
 
 
@@ -151,14 +166,21 @@ func describe():
 	ui.text(detail,status(key),643,28,218,49,24,ui.GOLD,2)
 	ui.text(detail,row.detail[lang],32,149,827,104,26,ui.PAPER,0,true)
 	ui.rect(detail,32,263,833,2,ui.LIFT)
-	var snapshot=kit if owned.has(key) else Utils.fieldkit_with_item(kit,row,0)
+	# Never advertise the stats of an impossible third purchase. Keep
+	# navigation to the partner available as a way to compare alternatives.
+	can_preview=owned.has(key) or (not full(key) and not banned(key))
+	var reserved=ItemService.fieldkit_count(0)+int(row.has("risk") and not owned.has(key))
+	var room=not pair.has("risk") or reserved<ItemService.FIELDKIT_SLOTS
+	can_pair=can_preview and (owned.has(other) or (room and not banned(other) and not full(other) and row.get("conflict","")!=other))
+	var snapshot=kit if owned.has(key) or not can_preview else Utils.fieldkit_with_item(kit,row,0)
 	var solo=Utils.fieldkit_resolve(snapshot)
-	var both=solo if owned.has(other) else Utils.fieldkit_preview(snapshot,pair,0)
+	var both=solo if owned.has(other) or not can_pair else Utils.fieldkit_preview(snapshot,pair,0)
 	var title=db.say("第 %d 波试算","Wave %d estimate")%kit.wave
 	ui.text(detail,title,32,274,265,47,24,ui.GOLD)
 	ui.text(detail,db.say("原有","Base"),285,274,153,47,21,ui.MUTE,2)
 	ui.text(detail,db.say("这件","With item"),471,274,162,47,21,ui.MUTE,2)
-	ui.text(detail,db.say("再加搭档","With both"),677,274,173,47,21,ui.MUTE,2)
+	var pair_label=db.say("再加搭档","With both") if can_pair else db.say("不可同购","Unavailable")
+	ui.text(detail,pair_label,672,274,178,47,21,ui.MUTE if can_pair else ui.RED,2)
 	var changed=[]
 	var synergy=[]
 	for stat in db.requests.stats:
@@ -177,13 +199,20 @@ func describe():
 		ui.text(detail,stat[1][lang],41,y,245,44,23)
 		ui.text(detail,str(int(before[id]))+stat[2],280,y,158,44,24,ui.MUTE,2)
 		ui.text(detail,str(int(solo[id]))+stat[2],461,y,172,44,24,change_color(solo[id],before[id]),2)
-		ui.text(detail,str(int(both[id]))+stat[2],670,y,180,44,24,change_color(both[id],solo[id]),2)
+		ui.text(detail,str(int(both[id]))+stat[2] if can_pair else "—",670,y,180,44,24,change_color(both[id],solo[id]),2)
 	if changed.empty():
-		ui.text(detail,db.say("当前搭配不会改变面板属性","No stat changes for this loadout"),38,338,815,80,25,ui.MUTE,1)
-	var note=db.say("按当前装备估算，不含诅咒效果，最多显示四项变化","Current loadout, no curse effects. Up to four changes.")
+		var empty=db.say("当前搭配不会改变面板属性","No stat changes for this loadout")
+		if not can_preview:
+			empty=status(key)+db.say("，可以改选其他道具"," — choose another item")
+		ui.text(detail,empty,38,338,815,80,25,ui.MUTE,1)
+	var note=db.say("不计诅咒，最多显示四项变化","Without curses. Up to four changes.")
+	if row.has("partner_weapon"):
+		note=row.pair_text[lang]
 	if row.has("risk"):
-		note=db.say("极限道具 ","High stakes ")+str(ItemService.fieldkit_count(0))+"/2    "+row.risk[lang]
-	ui.text(detail,note,33,512,830,39,22 if row.has("risk") else 21,ui.RED if row.has("risk") else ui.MUTE)
+		note=db.say("代价    ","Cost    ")+row.risk[lang]
+		if reserved==2 and not owned.has(key) and can_preview:
+			note+=db.say("    ·    占用最后一格","    ·    Last slot")
+	ui.text(detail,note,33,512,830,39,22 if row.has("risk") else 21,ui.RED if row.has("risk") else (ui.GOLD if row.has("partner_weapon") else ui.MUTE))
 	partner=ui.button(detail,"",27,571,467,83,ui.GOLD)
 	partner.add_stylebox_override("hover",ui.style(Color("#594b32"),ui.GOLD,2,8))
 	partner.add_stylebox_override("pressed",ui.style(Color("#433623"),ui.GOLD,2,8))
@@ -211,8 +240,13 @@ func change_color(value,old):
 func select(i):
 	if i==cursor:
 		return
+	if i<0 or i>=grid.size():
+		return
 	var old=cursor
 	cursor=i
+	if int(old/PAGE)!=int(cursor/PAGE):
+		draw()
+		return
 	decorate(old)
 	decorate(cursor)
 	describe()
@@ -271,6 +305,8 @@ func input(event):
 		host.request_closed()
 	elif code==KEY_V or joy in [8,db.VIEW_BUTTON]:
 		host.close()
+	elif code==KEY_TAB or joy==JOY_XBOX_Y:
+		select(posmod(cursor+PAGE,grid.size()))
 	elif code in [KEY_LEFT,KEY_A]:
 		move(-1)
 	elif code in [KEY_RIGHT,KEY_D]:

@@ -519,7 +519,8 @@ func test_buddy():
 	press(KEY_R)
 	yield(get_tree().create_timer(0.18),"timeout")
 	snapshot("buddy_finish")
-	check(a.totals.events.get("perfect",0)==1 and a.totals.events.get("assist_volt",0)==1,"first gold press in a playable run")
+	check(not a.learned("finish") and a.progress.finish==1 and s.active(),"first burst advances the finisher bounty and cannot be spent early")
+	check(a.totals.events.get("perfect",0)==0 and a.totals.events.get("assist_volt",0)==0,"no unearned gold press or assist")
 	print("RADIO BUDDY first=",first," finish=",a.seconds," events=",a.totals.events)
 	finish()
 
@@ -1451,6 +1452,8 @@ func test_listen_again():
 	check(bag.chips.size()==2 and not radio.open and radio.pending==0,"both picks survived restart")
 	var lane = db.entries[bag.chips[0]].lane
 	check(RunData.get_player_character(0).my_id=="character_well_rounded" and bag.role.empty(),"unchanged base character")
+	check(RunData.fieldkit_locked(RunData.fieldkit_skills()).size()==2,"two distinct prizes survived restart")
+	trained_fixture()
 	s._get_go_button(0).emit_signal("pressed")
 	yield(get_tree().create_timer(1.02),"timeout")
 	var a = get_tree().current_scene.get_node_or_null("FieldKitPilot0")

@@ -696,6 +696,8 @@ func test_pad():
 	gamepad(JOY_XBOX_A)
 	yield(get_tree().create_timer(0.19),"timeout")
 	check(not radio.open and db.inventory(0).chips==[first],"A chooses exactly once")
+	check(RunData.fieldkit_locked(RunData.fieldkit_skills()).size()==3,"first pad choice earns exactly one skill")
+	trained_fixture()
 	shop._get_go_button(0).emit_signal("pressed")
 	yield(get_tree().create_timer(2.72),"timeout")
 	var a=get_tree().current_scene.get_node("FieldKitPilot0")
@@ -721,6 +723,7 @@ func test_pad():
 
 func test_red():
 	setup("guard",6)
+	trained_fixture()
 	RunData.remove_weapon_by_index(0,0)
 	RunData.current_wave=3
 	for family in db.families:
