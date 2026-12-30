@@ -86,7 +86,7 @@ func draw_menu():
 		draw_pairs()
 		return
 	ui.text(root,"荒野电台",335,105,350,76,53)
-	ui.text(root,"失控进化    3.2",620,112,239,68,25,ui.MINT)
+	ui.text(root,"道具点播    3.3",620,112,239,68,25,ui.MINT)
 	button_label(root,db.hint("F1","View")+"  手柄设置",864,108,257,70,ui.MUTE).connect("pressed",self,"pad_open")
 	mode_button = button_label(root,db.hint("T","LT")+"    合频试验",1137,108,261,70,ui.GOLD)
 	mode_button.connect("pressed", self, "toggle_lab")

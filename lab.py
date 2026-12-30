@@ -17,12 +17,13 @@ DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "
 ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume", "tune", "tune_again", "assists")
 WILD = ("wild", "wild_shop", "wild_reload", "v31seed", "v31resume", "gadgets", "choreography", "bonds", "glass_cannon", "practice")
 CONTROLLER = ("pad_menu","pad_shop","pad_load","pad_flight","pad_pair","pad_native","pad_trade")
-AUTOMATED = DRIVE + ENCORE + WILD + CONTROLLER + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
+REQUESTS = ("request_odds", "requests", "request_shop", "request_preview", "v32seed", "v32resume")
+AUTOMATED = DRIVE + ENCORE + WILD + CONTROLLER + REQUESTS + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
              "listener", "listen_again")
 V1 = LOCAL / "fieldkit"
-HARNESS = "lab/fieldkit32"  # keep previous checkpoint scripts separate
+HARNESS = "lab/fieldkit33"  # keep previous checkpoint scripts separate
 
 
 def sync_file(source, target):
@@ -42,7 +43,7 @@ def stage(project):
     package = build()
     for name in ("fieldkit.gd", "fieldkit.tscn", "radio.gd", "radio.tscn", "briefing.gd",
                  "drive.gd", "drive.tscn", "encore.gd", "encore.tscn", "wild.gd", "wild.tscn",
-                 "controller.gd","controller.tscn"):
+                 "controller.gd","controller.tscn","requests.gd","requests.tscn"):
         path = ROOT / "tests" / name
         data = path.read_bytes().replace(b"res://lab/", ("res://"+HARNESS+"/").encode())
         dst = project / HARNESS / name
@@ -59,6 +60,7 @@ def profile_for(mode):
              "v2seed":"v2_save", "v2resume":"v2_save", "v3seed":"v3_save", "v3resume":"v3_save",
              "v30seed":"v30_save", "v30resume":"v30_save",
              "v31seed":"v31_save", "v31resume":"v31_save",
+             "v32seed":"v32_save", "v32resume":"v32_save",
              "wild_shop":"wild_save", "wild_reload":"wild_save",
              "pad_shop":"pad_save", "pad_load":"pad_save",
              "tune":"dial_save", "tune_again":"dial_save",
@@ -76,6 +78,8 @@ def run(mode, project, package, verbose=True):
         package = ROOT / "dist/SpudLab-FieldKit-3.0.0.zip"
     elif mode == "v31seed":
         package = ROOT / "dist/SpudLab-FieldKit-3.1.0.zip"
+    elif mode == "v32seed":
+        package = ROOT / "dist/SpudLab-FieldKit-3.2.0.zip"
     vanilla = mode == "control"
     mods = profile / "mods" / ("empty" if vanilla else package.stem)
     mods.mkdir(exist_ok=True, parents=True)
@@ -108,6 +112,8 @@ def run(mode, project, package, verbose=True):
                 scene = "wild"
             if mode in CONTROLLER:
                 scene = "controller"
+            if mode in REQUESTS:
+                scene = "requests"
             args += [f"res://{HARNESS}/{scene}.tscn"]
     log = V1 / "logs" / f"{mode}.log"
     log.parent.mkdir(exist_ok=True)
@@ -126,7 +132,7 @@ def run(mode, project, package, verbose=True):
         if not automated:
             return
         try:
-            timeout = 900 if mode in ("expedition", "stress", "tour", "drive_tour", "odds", "drive_shop") else 270
+            timeout = 900 if mode in ("expedition", "stress", "tour", "drive_tour", "odds", "drive_shop", "request_odds") else 270
             until = time.monotonic() + timeout
             while proc.poll() is None:
                 if time.monotonic() > until:
