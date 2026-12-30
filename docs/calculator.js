@@ -33,12 +33,14 @@ function calculate(baseline,selected,context={}){
   if(rows[key].kind==='pet')count.pets++
   for(const [stat,value] of Object.entries(rows[key].stats))n[stat.slice(5)]+=value
  }
+ const raw={...n}
+ const pass=(key,cap)=>n[key]<=raw[key]?n[key]:raw[key]+Math.min(cap,floor((n[key]-raw[key])/10))
  const rawDamage=n.percent_damage
  let multi=1
- if(has('invoice'))multi*=2**Math.min(5,statKeys.filter(k=>n[k]<0).length)
- if(has('circus'))multi*=2**Math.min(6,count.pets)
- if(has('disco'))multi*=2**count.lanes
- if(has('giantstar'))multi*=3**Math.min(count.reds,count.guns)
+ if(has('invoice'))multi+=(2**Math.min(5,statKeys.filter(k=>n[k]<0).length))-1
+ if(has('circus'))multi+=(2**Math.min(6,count.pets))-1
+ if(has('disco'))multi+=(2**count.lanes)-1
+ if(has('giantstar'))multi+=(3**Math.min(count.reds,count.guns))-1
  if(has('scrapyard')){
   const add=Math.min(50,count.whites)**2
   n.harvesting+=add
@@ -54,27 +56,30 @@ function calculate(baseline,selected,context={}){
   n.attack_speed+=floor(3*n.speed)
   n.speed=floor(n.speed/2)
  }
- if(has('lastgun')&&count.guns===1){n.attack_speed+=300;multi*=12}
- if(has('spool'))n.attack_speed=grow(n.attack_speed,Math.min(count.wave,20),3000)
+ if(has('lastgun')&&count.guns===1){n.attack_speed+=300;multi+=(12)-1}
+ if(has('spool'))n.attack_speed=Math.max(n.attack_speed,Math.min(3000,n.attack_speed+pos(raw.attack_speed)*(Math.min(count.wave,20)-1)))
  if(has('rings')){
-  n.max_hp+=floor(pos(n.harvesting)/2)
-  n.hp_regeneration+=floor(pos(n.harvesting)/10)
+  const harvest=pos(pass('harvesting',60))
+  n.max_hp+=floor(harvest/2)
+  n.hp_regeneration+=floor(harvest/10)
  }
  if(has('marrow')){
   n.hp_regeneration+=floor(10*pos(n.lifesteal))
   n.max_hp+=floor(2*pos(n.hp_regeneration))
  }
- if(has('yeast'))n.max_hp=grow(n.max_hp,2**Math.min(5,floor(count.wave/4)),99999)
- if(has('bunker'))n.armor+=Math.min(999,3*floor(pos(n.max_hp)/25))
+ if(has('yeast'))n.max_hp=Math.max(n.max_hp,Math.min(99999,n.max_hp+pos(raw.max_hp)*(2**Math.min(5,floor(count.wave/4))-1)))
+ if(has('bunker'))n.armor+=Math.min(999,3*floor(pos(pass('max_hp',40))/25))
  if(has('abacus'))n.engineering=grow(n.engineering,2**Math.min(6,count.guns),9999)
  if(has('twin')){
-  const hi=Math.max(n.elemental_damage,n.engineering)
-  const lo=Math.min(n.elemental_damage,n.engineering)
-  n.engineering=n.elemental_damage=hi+floor(pos(lo)/2)
+  const eng=pass('engineering',24)
+  const hi=Math.max(n.elemental_damage,eng)
+  const lo=Math.min(n.elemental_damage,eng)
+  n.elemental_damage=hi+floor(pos(lo)/2)
+  n.engineering=Math.max(n.engineering,n.elemental_damage)
  }
  if(has('scope'))n.ranged_damage=grow(n.ranged_damage,2**Math.min(6,floor(pos(n.range)/100)),9999)
  if(has('dentures')&&n.armor>0){
-  n.melee_damage+=Math.min(9999,floor(n.armor*n.armor))
+  n.melee_damage+=Math.min(9999,floor(pos(pass('armor',8))**2))
   n.armor=0
  }
  if(has('fold')){
@@ -83,27 +88,37 @@ function calculate(baseline,selected,context={}){
   n.ranged_damage+=add
   n.range=Math.min(0,n.range)
  }
- if(has('mirror'))n.melee_damage=n.ranged_damage=floor(.85*(pos(n.melee_damage)+pos(n.ranged_damage)))
- if(has('busbar'))n.engineering=n.elemental_damage=n.melee_damage=n.ranged_damage=Math.max(n.engineering,n.elemental_damage,n.melee_damage,n.ranged_damage)
+ if(has('mirror')){
+  const left=has('dentures')?pass('melee_damage',24):n.melee_damage
+  const right=has('scope')?pass('ranged_damage',24):n.ranged_damage
+  const mix=floor(.85*(pos(left)+pos(right)))
+  n.melee_damage=has('dentures')?Math.max(mix,n.melee_damage):mix
+  n.ranged_damage=has('scope')?Math.max(mix,n.ranged_damage):mix
+ }
+ if(has('busbar')){
+  const hi=Math.max(pass('engineering',24),n.elemental_damage,pass('melee_damage',24),pass('ranged_damage',24))
+  for(const k of ['engineering','elemental_damage','melee_damage','ranged_damage'])n[k]=Math.max(n[k],hi)
+ }
  if(has('insurance')){
   n.crit_chance+=2*pos(n.dodge)
   n.percent_damage+=20*pos(n.dodge-60)
  }
  if(has('ticket')){
-  n.crit_chance+=pos(n.luck)
-  n.percent_damage+=3*pos(n.crit_chance-100)
+  const luck=pos(pass('luck',75))
+  n.percent_damage+=3*pos(pass('crit_chance',30)+luck-100)
+  n.crit_chance+=luck
  }
  if(has('oath'))n.percent_damage+=15*pos(-n.armor)
  if(has('idle'))n.percent_damage+=6*pos(-n.attack_speed)
  if(has('martyr')){
-  n.percent_damage+=25*pos(n.max_hp-1)
+  n.percent_damage+=25*pos(pass('max_hp',40)-1)
   n.max_hp=1
  }
  if(has('glass')){
   n.max_hp=Math.max(1,floor(n.max_hp/5))
-  multi*=3
+  multi+=(3)-1
  }
- n.percent_damage=(100+n.percent_damage)*multi-100
+ n.percent_damage+=(100+rawDamage)*(multi-1)
  if(n.percent_damage>99999&&(multi>3||['martyr','invoice','circus','snakeeyes','scrapyard','disco','giantstar','insurance'].some(has)))
   n.percent_damage=Math.max(99999,rawDamage)
  if(has('snakeeyes'))n.max_hp=Math.max(1,floor(n.max_hp/2))

@@ -42,7 +42,7 @@ const BUILDS = {
 	"rig":["abacus","twin","busbar"],
 	"bloom":["marrow","rings","yeast"],
 	"guard":["marrow","bunker","dentures"],
-	"mark":["snakeeyes","ticket","insurance"],
+	"mark":["snakeeyes","ticket","axle"],
 	"fuse":["firecracker","seedpouch","sundial"]
 }
 const BUILD_NAMES = ["单枪暴走","全能工程","巨人再生","血肉磨牙","暴击暴富","烟花盛宴"]

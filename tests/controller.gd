@@ -442,5 +442,5 @@ func test_pad_trade():
 	hold(JOY_XBOX_A,false)
 	yield(wait_input(3.03),"completed")
 	var a=get_tree().current_scene.get_node_or_null("FieldKitPilot0")
-	check(a!=null and a._valid() and a.spawner.pets.size()==1 and a.spawner.pets[0].trained and at("attack_speed")>=1500,"native A starts the next wave with equipped pet and attack scaling")
+	check(a!=null and a._valid() and a.spawner.pets.size()==1 and a.spawner.pets[0].trained and at("attack_speed")>=300 and at("attack_speed")<1000,"native A starts the next wave with equipped pet and attack scaling")
 	finish()

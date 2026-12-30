@@ -26,8 +26,8 @@ RULES = [
          "近战、远程伤害各变为两者正值之和的 85%",
          "Melee and Ranged Damage each become 85% of their combined positive values"),
     rule("ticket", "mark", "必中彩票", "Winning Ticket", 1, 38, dict(luck=20),
-         "每点正幸运 +1% 暴击率。暴击率每超过 100% 一点，+3% 伤害",
-         "+1% Crit Chance per positive Luck. Each point of Crit above 100% adds 3% Damage"),
+         "正幸运转暴击，超过 100% 每点 +3% 伤害。骰子额外幸运只计一成，最多 +75",
+         "Luck adds Crit. +3% Damage per excess Crit. Only 10% of Dice gains count, up to 75"),
     rule("anchor", "rig", "陆行锚", "Land Anchor", 1, 35, dict(speed=-20),
          "每负 2% 速度 +1 护甲。冲刺距离翻倍",
          "+1 Armor per 2% negative Speed. Double dash distance"),
@@ -44,8 +44,8 @@ RULES = [
          "回溯冷却 10 → 6 秒。离开的地方炸开，每点失血再加 12 伤害",
          "Rewind cooldown 10 → 6s. Blast the point of departure for 12 extra damage per lost HP"),
     rule("glass", "fuse", "最后一滴", "The Last Drop", 3, 90, dict(crit=15),
-         "最大生命仅保留 20%（至少 1）。所有伤害加成结算后，总伤害倍率 ×3",
-         "Keep 20% Max HP (at least 1). Triple your total Damage multiplier after bonuses"),
+         "最大生命仅留 20%，基础总伤害 ×3。与一命通关互斥",
+         "Keep 20% Max HP (min 1). Triple base total Damage. Excludes One Hit Wonder"),
 ]
 
 
@@ -53,14 +53,14 @@ RULES = [
 # and actual payout share the same stat computation in drive/stat_rules.gd.
 WILD = [
     rule("yeast", "bloom", "巨人酵母", "Giant Yeast", 0, 29, dict(hp=8),
-         "每到 4 的倍数波，正最大生命再翻一倍。第 20 波达到 ×32",
-         "Positive Max HP doubles every 4 waves, up to ×32 on wave 20"),
+         "每 4 波基础正生命翻倍，最多 ×32。转化出的生命照加",
+         "Positive base HP doubles every 4 waves, up to ×32. Converted HP is added afterwards"),
     rule("scrapyard", "guard", "破烂之王", "King of Junk", 0, 26, dict(harvest=5),
          "持有 N 件白色道具，额外获得 N² 收获和 N²% 伤害。计入自身，N 最高 50",
          "Gain N² Harvesting and N²% Damage for N common items. Includes itself, up to 50"),
     rule("spool", "arc", "万转发条", "Redline Spring", 1, 49, dict(attack=15),
-         "正攻速加成乘以当前波数，最多 ×20，最高 +3000%",
-         "Multiply positive Attack Speed bonus by the wave number, up to ×20 and +3000%"),
+         "基础正攻速乘波数，最多 ×20，上限 +3000%。其他转化的攻速照加",
+         "Multiply base positive Attack Speed by wave, up to ×20 and +3000%. Add converted Speed once"),
     rule("abacus", "rig", "废铁算盘", "Scrap Abacus", 1, 48, dict(eng=3),
          "每装备 1 把武器，正工程学翻倍。6 把 ×64，最高 9999",
          "Double positive Engineering for each equipped weapon. ×64 at 6, up to 9999"),
@@ -74,8 +74,8 @@ WILD = [
          "每满 100 正范围，正远程伤害翻倍。先于折叠空间，最多 ×64，最高 9999",
          "Double positive Ranged Damage per 100 Range before Pocket Dimension. Up to ×64 and 9999"),
     rule("snakeeyes", "mark", "灌铅骰子", "Loaded Dice", 2, 74, dict(luck=7),
-         "正幸运变成自己的平方，最高 9999。先于必中彩票结算",
-         "Square positive Luck before Winning Ticket, up to 9999"),
+         "正幸运平方，最高 9999。多出的幸运仅一成转给彩票，最多 +75",
+         "Square positive Luck up to 9999. Ticket gets 10% of the extra, up to 75"),
     rule("lastgun", "arc", "独狼弹膛", "Lone Chamber", 2, 79, dict(gun=2),
          "只装备 1 把武器时，总伤害 ×12，额外 +300% 攻速。拿第二把就失效",
          "With exactly one weapon, deal ×12 total Damage and gain +300% Attack Speed"),
@@ -83,11 +83,11 @@ WILD = [
          "16 项基础属性中，每一项负值都让总伤害翻倍。按转换前数值，最多 ×32",
          "Double total Damage per negative primary stat before conversions, up to ×32"),
     rule("busbar", "rig", "万用转接头", "Universal Adapter", 3, 112, dict(elem=4),
-         "近战、远程、元素伤害和工程学全部变成四者中的最高值",
-         "Set Melee, Ranged, Elemental Damage and Engineering to the highest of the four"),
+         "四系共享最高值。转化增量只传一成，最多 +24，原高值保留",
+         "Share the best of four types. Copy 10% of converted gains, up to 24. Keep higher values"),
     rule("martyr", "fuse", "一命通关", "One Hit Wonder", 3, 119, dict(hp=16),
-         "最大生命变成 1。每牺牲 1 点最大生命，+25% 伤害。先于最后一滴结算",
-         "Keep 1 Max HP. Gain +25% Damage per Max HP sacrificed before The Last Drop"),
+         "生命降到 1，每点 +25% 伤害。转化生命计一成，最多 +40。排斥最后一滴",
+         "Keep 1 HP. +25% Damage per HP lost. Count 10% of converted HP, max 40. Excludes Last Drop"),
 ]
 
 
@@ -298,7 +298,7 @@ def request_book(pets, rules):
     pairs = {
         "flywheel": "reverse", "oath": "invoice", "rings": "marrow", "twin": "abacus",
         "mirror": "scope", "ticket": "snakeeyes", "anchor": "reverse", "axle": "insurance",
-        "fold": "scope", "idle": "invoice", "tape": "backtrack", "glass": "martyr",
+        "fold": "scope", "idle": "invoice", "tape": "backtrack", "glass": "ticket",
         "yeast": "martyr", "scrapyard": "rings", "spool": "lastgun", "abacus": "busbar",
         "dentures": "bunker", "circus": "volt", "scope": "fold", "snakeeyes": "ticket",
         "lastgun": "spool", "invoice": "oath", "busbar": "abacus", "martyr": "yeast",
@@ -359,5 +359,8 @@ def tuning():
     rules += [dict(g, gadget=True) for g in GADGETS]
     assert set(STAKES) == {r["key"] for r in WILD} | {"ticket", "glass"}
     rules = [dict(row, risk=STAKES[row["key"]]) if row["key"] in STAKES else row for row in rules]
+    for row in rules:
+        if row["key"] in ("glass", "martyr"):
+            row["conflict"] = "martyr" if row["key"] == "glass" else "glass"
     return {"forms": forms, "pets": pets, "rules": rules, "requests": request_book(pets, rules),
             "arms": arms, "prices": [21, 40, 76, 144]}

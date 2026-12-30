@@ -122,6 +122,8 @@ func status(key):
 		return db.say("已拥有","Owned")
 	if banned(key):
 		return db.say("已禁用","Banned")
+	if ItemService.fieldkit_conflict(db.objects[key].my_id_hash,0):
+		return db.say("道具互斥","Conflict")
 	if full(key):
 		return db.say("极限已满","Slots full")
 	if stock.has(key):

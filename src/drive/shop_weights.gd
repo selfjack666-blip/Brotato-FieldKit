@@ -5,6 +5,7 @@ extends "res://singletons/item_service.gd"
 var fieldkit_weighted = true
 var fieldkit_shelf = {}
 var fieldkit_stakes = {}
+var fieldkit_conflicts = {}
 const FIELDKIT_SLOTS = 2
 var fieldkit_pets = {}
 var fieldkit_bonds = {}
@@ -29,8 +30,12 @@ func fieldkit_count(i):
 	return n
 
 
+func fieldkit_conflict(id,i):
+	return fieldkit_conflicts.has(id) and RunData.get_nb_item(fieldkit_conflicts[id],i)>0
+
+
 func fieldkit_full(id,i):
-	return fieldkit_stakes.has(id) and fieldkit_count(i)>=FIELDKIT_SLOTS
+	return fieldkit_stakes.has(id) and (fieldkit_count(i)>=FIELDKIT_SLOTS or fieldkit_conflict(id,i))
 
 
 func fieldkit_good(item):
@@ -106,8 +111,15 @@ func _get_rand_item_for_wave(wave: int, player_index: int, type: int, args: GetR
 	# Let the native picker enforce max_nb, even on its backup pools.
 	# Never mutate the list used by the next slot, or another player.
 	var original = args.owned_and_shop_items
-	if type==TierData.ITEMS and fieldkit_count(player_index)>=FIELDKIT_SLOTS:
-		args.owned_and_shop_items = original + fieldkit_stakes.values()
+	if type==TierData.ITEMS:
+		var used = fieldkit_count(player_index)
+		if used>=FIELDKIT_SLOTS:
+			args.owned_and_shop_items = original + fieldkit_stakes.values()
+		elif used>0:
+			for id in fieldkit_conflicts:
+				if fieldkit_conflict(id,player_index):
+					args.owned_and_shop_items = original + [fieldkit_stakes[id]]
+					break
 	var result = fieldkit_draw(wave,player_index,type,args)
 	args.owned_and_shop_items = original
 	return result

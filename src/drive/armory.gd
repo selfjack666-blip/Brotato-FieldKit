@@ -25,6 +25,9 @@ func install(db):
 		if rule.has("risk"):
 			ItemService.fieldkit_stakes[item.my_id_hash] = item
 		db.rules.append(rule.key)
+	for rule in book.rules:
+		if rule.has("conflict"):
+			ItemService.fieldkit_conflicts[db.objects[rule.key].my_id_hash] = db.objects[rule.conflict].my_id_hash
 	for row in book.pets:
 		db._register(row)
 		var item = db.objects[row.key]

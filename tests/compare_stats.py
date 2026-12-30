@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from random import Random
+from itertools import combinations
 import subprocess
 import sys
 from zipfile import ZipFile
@@ -18,6 +19,9 @@ def vectors(rules, book):
     stats = [s[0] for s in STATS.values()]
     keys = [r["key"] for r in rules]
     samples = [[], keys] + [[key] for key in keys]
+    # All 190 pairs in both purchase orders, including excluded old inventories.
+    for a, b in combinations([r["key"] for r in rules if "risk" in r], 2):
+        samples.extend([[a,b], [b,a]])
     for _ in range(480):
         samples.append(rng.sample(keys, rng.choice([2, 3, 4, 6, 8, 12, 20, 30, 38])))
     # Exercise the same set semantics as the guide, including pets that
@@ -39,8 +43,8 @@ def vectors(rules, book):
 
 
 def main():
-    lab.V1 = lab.V1 / "numbers-330"
-    lab.HARNESS = "lab/fieldkit33-numbers"
+    lab.V1 = lab.V1 / "numbers-340"
+    lab.HARNESS = "lab/fieldkit34-numbers"
     package = lab.stage(lab.PROJECT)
     digest = validate_build(package)
     with ZipFile(package) as archive:

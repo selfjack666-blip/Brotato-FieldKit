@@ -13,7 +13,9 @@ func fieldkit_refresh():
 		if card.active and fieldkit_blocked(card):
 			card._button.disabled=true
 			card._steal_button.disabled=true
-			card._button.set_text("极限已满" if TranslationServer.get_locale().begins_with("zh") else "Slots full")
+			var cn=TranslationServer.get_locale().begins_with("zh")
+			var conflict=ItemService.fieldkit_conflict(card.item_data.my_id_hash,player_index)
+			card._button.set_text(("互斥" if cn else "Conflict") if conflict else ("极限已满" if cn else "Slots full"))
 
 
 func set_shop_items(items_data: Array) -> void:

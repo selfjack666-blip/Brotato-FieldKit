@@ -51,12 +51,12 @@ func test_forge():
 		set_raw(key,vals[key])
 	var expected = {"armor":-17, "speed":-10,"max_hp":20,"hp_regeneration":10,"crit_chance":130,
 		"engineering":23,"elemental_damage":23, "melee_damage":30,"ranged_damage":30,"range":0,
-		"percent_damage":1175, "attack_speed":-20}
+		"percent_damage":545, "attack_speed":-20}
 	for key in expected:
 		print("STATS ",key," ",vals[key]," -> ",at(key)," expected=",expected[key])
 		check(at(key)==expected[key],"formula " + key)
 	check(RunData.get_player_max_health(0)==20,"real health cap")
-	check(WeaponService.apply_damage_bonus(100,0)==1275,"real weapon multiplier")
+	check(WeaponService.apply_damage_bonus(100,0)==645,"real weapon multiplier")
 	set_raw("speed",18)
 	check(at("speed")==9 and at("attack_speed")==34 and at("armor")==-22,"speed conversion before negative threshold, then ticket cost")
 	TempStats.add_stat(Keys.stat_speed_hash,10,0)
