@@ -17,7 +17,7 @@ DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "
 ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume", "tune", "tune_again", "assists")
 WILD = ("wild", "wild_shop", "wild_reload", "v31seed", "v31resume", "gadgets", "choreography", "bonds", "glass_cannon", "practice")
 CONTROLLER = ("pad_menu","pad_shop","pad_load","pad_flight","pad_pair","pad_native","pad_trade")
-REQUESTS = ("skills", "lottery", "lottery_reload", "radio_entry", "quota", "v33seed", "v33resume", "request_odds", "requests", "request_shop", "request_preview", "v32seed", "v32resume")
+REQUESTS = ("trinkets", "skills", "lottery", "lottery_reload", "radio_entry", "quota", "v33seed", "v33resume", "request_odds", "requests", "request_shop", "request_preview", "v32seed", "v32resume")
 AUTOMATED = DRIVE + ENCORE + WILD + CONTROLLER + REQUESTS + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",

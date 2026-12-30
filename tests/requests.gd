@@ -576,3 +576,92 @@ func test_lottery_reload():
 	setup("arc",6)
 	check(RunData.fieldkit_locked(RunData.fieldkit_skills(true)).size()==4,"new run starts fresh")
 	finish()
+
+
+func test_trinkets():
+	setup("vanilla")
+	DebugService.no_enemies=true
+	RunData.remove_weapon(RunData.get_player_weapons_ref(0)[0],0)
+	for key in ["fin","ruler","loam","wrap","lens","flint"]:
+		check(db.objects[key].max_nb==1 and not db.entries[key].detail[0].empty(),"single ordinary trigger "+key)
+		RunData.add_item(db.objects[key],0)
+	set_raw("max_hp",180)
+	set_raw("hp_regeneration",0)
+	set_raw("dodge",0)
+	check(ItemService.fieldkit_count(0)==0,"ordinary tactical items use no stakes")
+	begin_arena(false)
+	yield(wait_input(2.7),"completed")
+	var a=get_tree().current_scene.get_node("FieldKitPilot0")
+	var p=a.pilot
+	var tools=a.trinkets
+	var e=a.totals.events
+	check(a.drive==null and tools!=null,"original potato, without starter, modules or active skill")
+	yield(wait_input(0.88),"completed")
+	check(tools.peg!=null and tools.wire_until<0,"standing arms a single peg")
+	var start=p.global_position
+	var pin=held_foe(a,238,0,9999)
+	var original=pin.current_stats.health
+	Input.action_press("button_move_right")
+	for _i in 60:
+		yield(wait_input(0.05),"completed")
+		if p.global_position.distance_to(start)>440:
+			break
+	Input.action_release("button_move_right")
+	yield(wait_input(0.21),"completed")
+	check(e.get("fin",0)==1 and pin.current_stats.health<original,"braking zaps the actual trail")
+	check(e.get("ruler",0)==1 and e.get("wire_hit",0)==1,"wire detects crossing without repeated hits")
+	snapshot("fin_and_peg")
+	yield(wait_input(0.33),"completed")
+	check(e.get("fin",0)==1 and e.get("wire_hit",0)==1,"standing still does not farm procs")
+	var fruit=ItemService.get_element_safe(ItemService.consumables,"consumable_fruit")
+	var box=ItemService.get_element_safe(ItemService.consumables,"consumable_item_box")
+	var center=p.global_position
+	for i in 5:
+		a.world.spawn_consumable(box if i==0 else fruit,center+Vector2(-275,85*i-140),center)
+	yield(wait_input(0.27),"completed")
+	a.clocks.fruit_shot=a.seconds+8
+	var former=e.get("loam",0)
+	tools._fruit()
+	check(e.get("loam",0)==former+3,"three fruit shots, boxes ignored")
+	var left=0
+	for food in a.world._consumables:
+		if food.consumable_data==fruit:
+			food.already_picked_up=true
+		else:
+			left+=1
+	former=e.get("loam",0)
+	tools._fruit()
+	check(e.get("loam",0)==former and left==1,"picked fruit and unopened crates are not turrets")
+	var blunt=TakeDamageArgs.new(0)
+	blunt.dodgeable=false
+	blunt.armor_applied=false
+	p.take_damage(11,blunt)
+	var lost=p.current_stats.health
+	var foe=held_foe(a,130,PI/2,1)
+	foe.take_damage(500,TakeDamageArgs.new(0))
+	yield(wait_input(0.23),"completed")
+	check(e.get("wrap",0)==1 and p.current_stats.health==lost+6 and tools.regain==0,"one close kill pays at most six")
+	tools.wound(3)
+	tools.deadline=a.seconds-0.01
+	tools.kill(center+Vector2(40,0))
+	check(e.get("wrap",0)==1,"expired wounds never heal")
+	foe=held_foe(a,420,PI,1)
+	foe.take_damage(500,TakeDamageArgs.new(0))
+	yield(wait_input(0.24),"completed")
+	check(e.get("lens",0)==1 and tools.lens_ready>a.seconds,"alternating real kill distances triggers one volley")
+	tools.kill(center+Vector2(30,0))
+	tools.kill(center+Vector2(410,0))
+	check(not tools.lens_fire,"no repeat during lens cooldown")
+	for i in 8:
+		if tools.spark!=null:
+			break
+		tools.kill(pin.global_position)
+	yield(wait_input(0.19),"completed")
+	snapshot("flint")
+	for i in 28:
+		tools.kill(center)
+	check(tools.ignition==0 and tools.hops<=2,"a busy chain cannot light its own next fuse")
+	yield(wait_input(1.16),"completed")
+	check(e.get("flint",0)==3 and tools.spark==null,"chain ends after three blasts")
+	print("TRINKETS hits=",e," damage=",a.totals.damage)
+	finish()

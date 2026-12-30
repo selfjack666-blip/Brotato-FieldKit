@@ -149,32 +149,38 @@ def gear(key, zh, en, tier, price, limit, stats, text="", eng=""):
 
 GOODS = {
     "arc": [
-        gear("fin", "尾翼", "Tail Fin", 0, 18, -1, dict(speed=4, attack=3, hp=-1)),
+        gear("fin", "尾翼", "Tail Fin", 0, 18, 1, dict(speed=4, attack=3, hp=-1),
+             "跑满 400 距离后急停，沿来路放电", "Run 400 units, then stop to electrify your trail"),
         gear("cell", "摩擦电池", "Friction Cell", 1, 42, 1, dict(elem=1),
              "每移动 500 距离，向 2 个敌人放电", "Zap 2 enemies every 500 units moved"),
     ],
     "rig": [
-        gear("ruler", "游标卡尺", "Calipers", 0, 21, -1, dict(eng=2, range=15, attack=-4)),
+        gear("ruler", "游标卡尺", "Calipers", 0, 21, 1, dict(eng=2, range=15, attack=-4),
+             "站定 0.8 秒打桩。离开后拉出 3 秒绊线，每个敌人只受伤一次", "Stand still for 0.8s to set a peg. Moving draws a tripwire for 3s. One hit per enemy"),
         gear("tripod", "折叠脚架", "Tripod", 2, 72, 1, dict(armor=1),
              "站定后每 1.5 秒发射一发工程弹", "Fire an engineering shot every 1.5s standing still"),
     ],
     "bloom": [
-        gear("loam", "营养土", "Rich Soil", 0, 21, -1, dict(harvest=6, regen=1, speed=-2)),
+        gear("loam", "营养土", "Rich Soil", 0, 21, 1, dict(harvest=6, regen=1, speed=-2),
+             "地上的水果每 2 秒射一根刺，最多 3 枚水果", "Up to 3 uncollected fruits each fire a thorn every 2s"),
         gear("cress", "口袋菜园", "Pocket Garden", 2, 69, 1, dict(harvest=4),
              "每 10 秒播种一株幼苗，2 秒后靠近可回血并震击", "Every 10s plant a sprout. Approach after 2s to heal and pulse"),
     ],
     "guard": [
-        gear("wrap", "拳击绷带", "Hand Wraps", 0, 19, -1, dict(hp=3, melee=1, range=-12)),
+        gear("wrap", "拳击绷带", "Hand Wraps", 0, 19, 1, dict(hp=3, melee=1, range=-12),
+             "受伤后 2 秒内贴身击杀，夺回刚损失的生命，最多 6 点", "Kill up close within 2s of a hit to reclaim up to 6 of the HP lost"),
         gear("gong", "开场锣", "Opening Bell", 1, 40, 1, dict(melee=2),
              "每波前 3 次受伤时震击近身敌人", "Pulse the first 3 times you take damage each wave"),
     ],
     "mark": [
-        gear("lens", "单筒镜", "Monocular", 1, 36, -1, dict(gun=2, crit=4, speed=-3)),
+        gear("lens", "单筒镜", "Monocular", 1, 36, 1, dict(gun=2, crit=4, speed=-3),
+             "交替击杀近敌和远敌，额外射击 3 个目标。冷却 2 秒", "Alternate near and far kills to shoot 3 targets. 2s cooldown"),
         gear("voucher", "委托单", "Contract", 2, 68, 1, dict(luck=4),
              "每击杀 20 个敌人获得 3 材料", "Gain 3 materials per 20 enemies killed"),
     ],
     "fuse": [
-        gear("flint", "打火石", "Flint", 0, 20, -1, dict(elem=2, damage=3, regen=-1)),
+        gear("flint", "打火石", "Flint", 0, 20, 1, dict(elem=2, damage=3, regen=-1),
+             "每 8 杀点燃尸体，火花跳向附近敌人，最多连爆 3 次", "Every 8 kills, a fuse jumps between nearby foes for up to 3 blasts"),
         gear("clock", "发条雷", "Clock Mine", 1, 45, 1, dict(speed=-2),
              "每 5 秒埋一枚烟花，1.3 秒后炸开", "Drop a firework every 5s. It detonates after 1.3s"),
     ],

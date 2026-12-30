@@ -20,6 +20,7 @@ var modules = {}
 var abilities = {}
 var pairs = []
 var gear = {}
+var trinkets
 var totals = {"damage":0, "healing":0, "materials":0, "skills":0, "kills":0, "events":{}}
 var seconds = 0.0
 var ready_in = 2.0
@@ -102,6 +103,10 @@ func configure(archive, scene, player_index, loadout):
 
 
 func _ready():
+	for key in ["fin","ruler","loam","wrap","lens","flint"]:
+		if gear.has(key):
+			trinkets=load(db.home.plus_file("drive/trinkets.gd")).new(self)
+			break
 	for species in db.pets:
 		if gear.has(species):
 			pet_tracks = db.tracks_script.new()
@@ -119,12 +124,12 @@ func _ready():
 		hud = db.telemetry_script.new()
 		hud.configure(self)
 		add_child(hud)
-	if (drive!=null and drive.solo) or abilities.guard or abilities.mark or modules.has("tips") or modules.has("ash") or gear.has("voucher"):
+	if (drive!=null and drive.solo) or abilities.guard or abilities.mark or modules.has("tips") or modules.has("ash") or gear.has("voucher") or gear.has("wrap") or gear.has("lens") or gear.has("flint"):
 		spawner.connect("enemy_spawned", self, "_watch")
 		spawner.connect("enemy_respawned", self, "_watch")
 		for enemy in spawner.get_all_enemies():
 			_watch(enemy)
-	if modules.has("parry") or gear.has("gong") or gear.has("oath") or gear.has("glass"):
+	if modules.has("parry") or gear.has("gong") or gear.has("oath") or gear.has("glass") or gear.has("wrap"):
 		pilot.connect("took_damage", self, "_hurt")
 	world.connect("end_of_the_wave", self, "_settle")
 	set_process_input(not skill.empty() and not RunData.is_coop_run)
@@ -202,6 +207,8 @@ func _killed(enemy, args):
 	if not progress.empty():
 		earn("cast",1)
 	var where = enemy.global_position
+	if trinkets!=null:
+		trinkets.kill(where)
 	if drive!=null and drive.solo:
 		drive.surge.drop(where)
 	var paid = abilities.mark and is_instance_valid(bounty) and bounty == enemy and bounty_ttl > 0.0
@@ -238,6 +245,8 @@ func _killed(enemy, args):
 func _hurt(_who, value, _knockback, _crit, dodge, protected_hit, _armor, _args, _type, _fatal):
 	if not _valid() or value <= 0 or dodge or protected_hit:
 		return
+	if trinkets!=null and gear.has("wrap") and not _fatal:
+		trinkets.wound(value)
 	if gear.has("glass") or gear.has("oath"):
 		bursts.emit("shatter",pilot.global_position,135,bursts.RED if gear.has("glass") else bursts.GOLD,0.34,seconds)
 	# Defer area hits until the engine is done iterating its collision list.
@@ -588,6 +597,8 @@ func _physics_process(delta):
 			earn("dash",min(moved,820*delta))
 		if not learned("rewind"):
 			earn("rewind",delta)
+	if trinkets!=null:
+		trinkets.step(center,moved)
 	heat = max(0.0, heat - delta)
 	var recharge = 2.0 if modules.has("winch") and held >= 0.3 else 1.0
 	ready_in = max(0.0, ready_in - delta*recharge)
@@ -700,6 +711,8 @@ func _draw():
 	if settled or not is_instance_valid(pilot) or pilot.dead:
 		return
 	var center = pilot.global_position
+	if trinkets!=null:
+		trinkets.paint(center)
 	# Sentries flank the character. Keeping decorations away from the body
 	# makes hostile projectiles easier to see.
 	if visible_counter:
