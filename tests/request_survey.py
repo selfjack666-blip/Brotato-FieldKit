@@ -34,8 +34,8 @@ def summarize(rows):
 
 
 def main():
-    lab.HARNESS = "lab/fieldkit33-survey"
-    lab.V1 = lab.V1 / "shop-survey-330"
+    lab.HARNESS = "lab/fieldkit34-survey"
+    lab.V1 = lab.V1 / "shop-survey-340"
     package = lab.stage(lab.PROJECT)
     digest = validate_build(package)
     folder = lab.PROJECT / lab.HARNESS

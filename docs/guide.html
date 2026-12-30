@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>荒野电台 · 道具点播图鉴 3.3</title>
+<title>荒野电台 · 道具点播图鉴 3.4</title>
 <style>
 :root{--ink:#0b1120;--card:#121d30;--edge:#30405c;--paper:#fff9ea;--mute:#afbed3;--mint:#74ecd5;--gold:#ffd681;--tone:#ffc051}
 *{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.6 system-ui,"Microsoft YaHei UI",sans-serif}
@@ -104,10 +104,10 @@ button,input,.match,.tags span,kbd{border-radius:7px}.box,details,.tile,.roster 
 @media(max-width:520px){#encore .details .match{gap:8px;padding:8px}#encore .details .match img{width:44px;height:44px}#encore .details h3{font-size:16px}}
 @media(max-width:1040px){.logo small{display:none}.tabs button{padding-inline:8px}}
 @media(max-width:820px){#encore .duo{grid-template-columns:1fr}.clock{width:184px}#readout{font-size:23px}.logo small{display:block}.tabs button{padding-inline:3px}.practice{padding:14px}.practice h2{font-size:19px}#summary{font-size:15px}}
-.pet-frame{height:95px;width:95px;flex:0 0 95px;display:block;background-size:400% 400%;background-repeat:no-repeat;animation:idle 560ms steps(1,end) infinite}
+.pet-frame{height:95px;width:95px;flex:0 0 95px;display:block;background-size:400% 600%;background-repeat:no-repeat;animation:idle 560ms steps(1,end) infinite}
 .pet-frame.attack{animation:bite 860ms steps(1,end)}
 @keyframes idle{0%{background-position:0 0}25%{background-position:33.333% 0}50%{background-position:66.667% 0}75%{background-position:100% 0}}
-@keyframes bite{0%{background-position:0 33.333%}8%{background-position:33.333% 33.333%}17%{background-position:66.667% 33.333%}25%{background-position:100% 33.333%}33%{background-position:0 66.667%}42%{background-position:33.333% 66.667%}50%{background-position:66.667% 66.667%}58%{background-position:100% 66.667%}67%{background-position:0 100%}75%{background-position:33.333% 100%}83%{background-position:66.667% 100%}92%{background-position:100% 100%}}
+@keyframes bite{0%{background-position:0 20%}8%{background-position:33.333% 20%}17%{background-position:66.667% 20%}25%{background-position:100% 20%}33%{background-position:0 40%}42%{background-position:33.333% 40%}50%{background-position:66.667% 40%}58%{background-position:100% 40%}67%{background-position:0 60%}75%{background-position:33.333% 60%}83%{background-position:66.667% 60%}92%{background-position:100% 60%}}
 @media(prefers-reduced-motion:reduce){.pet-frame:not(.attack){animation:none}}
 .partner .gear{display:flex;align-items:center;gap:9px;margin-top:10px;font-weight:700;color:var(--paper)}
 #items .gear img{width:42px;height:42px}
@@ -199,16 +199,18 @@ main section[id]{scroll-margin-top:240px}
 @media(min-width:961px){.tabs button{padding-inline:clamp(6px,1vw,14px)}}
 @media(max-width:940px){.orders{grid-template-columns:1fr;gap:8px}#request-grid{max-width:560px;margin:auto}.request-foot{margin:10px 0}.orders .box{padding:14px}}
 @media(max-width:660px){.tabs{width:100%;grid-template-columns:repeat(5,minmax(0,1fr))}.tabs button{font-size:14px;padding:7px 1px}#request-grid{grid-template-columns:34px repeat(6,minmax(0,1fr));padding:6px;gap:4px}#request-grid span{font-size:12px}#request-grid button{aspect-ratio:1;border-radius:6px}#request-grid button:after{height:2px}#request-grid [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--mint)}.request-info img{width:59px;height:59px}.request-info h2{font-size:21px}#request-forecast{font-size:14px}#request-forecast :is(td,th){padding:6px 2px}#request-pair{gap:5px;padding:9px}#request-pair img{width:42px;height:42px}#request-pair small{font-size:13px}.request-foot{font-size:14px}#requests .head{gap:6px}#request-apply{font-size:15px}}
+#request-pages{margin-bottom:10px}#request-pages button{flex:1}#request-pages button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+#request-grid [hidden]{display:none!important}#rules button:disabled,#request-apply:disabled{opacity:.52;cursor:not-allowed}#rules small{color:#ff9d88;font-size:12px}
 </style>
 </head>
 <body>
-<header><div class="bar wrap"><div class="logo"><svg viewBox="0 0 64 42" aria-hidden="true"><path d="M3 19v4m7-10v16m7-21v26m7-31v36m7-26v16m7-12v8m7-15v22m7-24v26m7-18v10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><strong>荒野电台</strong><small>道具点播  /  3.3</small></div>
+<header><div class="bar wrap"><div class="logo"><svg viewBox="0 0 64 42" aria-hidden="true"><path d="M3 19v4m7-10v16m7-21v26m7-31v36m7-26v16m7-12v8m7-15v22m7-24v26m7-18v10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><strong>荒野电台</strong><small>悬赏开播  /  3.4</small></div>
 <nav class="tabs" aria-label="选择图鉴页面">
 <button data-page="pair">出战搭配</button><button data-page="requests">点播</button><button data-page="encore">压轴练习</button><button data-page="arm">武器</button><button data-page="pet">宠物</button><button data-page="good">道具</button><button data-page="chip">强化</button><button data-page="calc">属性试算</button><button data-page="pad">手柄</button><button data-page="help">操作</button>
 </nav></div></header>
 <main class="wrap">
 <section id="pair">
-<div class="line head"><h1><span class="n">01</span>选择出战土豆</h1><p class="desc">主系自带被动和主动技。每局常规流程有 5 次选卡机会。</p></div>
+<div class="line head"><h1><span class="n">01</span>选择出战土豆</h1><p class="desc">主系自带被动。单人局完成任务解锁技能，每次选卡还能抽到一项未学技能。</p></div>
 <div class="roster" id="crew"></div>
 <div class="duo"><article class="box intro" id="hero"></article>
 <article class="box" id="route"><div class="line"><h2><span class="n">02</span>搭配副系</h2><small id="linksCount"></small></div>
@@ -219,8 +221,8 @@ main section[id]{scroll-margin-top:240px}
 <section id="requests" hidden>
 <div class="line head"><h1>道具点播</h1><p class="desc">在商店按 <kbd>I</kbd> 或按下右摇杆，选一件想买的道具。这里的格子和游戏里一一对应。</p></div>
 <div class="orders">
-<div><div id="request-grid" class="box" role="group" aria-label="48 件可点播的道具和宠物"></div>
-<div class="request-foot">用方向键或点图标浏览。金点标出推荐搭档，按 <kbd>E</kbd> 跳转，按 <kbd>Q</kbd> 回看。这里仅供试算，不会设置游戏内的点播。</div></div>
+<div><div class="line" id="request-pages" role="group" aria-label="点播分页"><button data-key="0">属性</button><button data-key="1">实战</button></div><div id="request-grid" class="box" role="group" aria-label="60 件可点播的道具和宠物"></div>
+<div class="request-foot">每页 30 件。用方向键或点图标浏览。金点标出推荐搭档，按 <kbd>E</kbd> 跳转，按 <kbd>Q</kbd> 回看。这里仅供试算，不会设置游戏内的点播。</div></div>
 <article id="request-read" class="box">
 <div class="line"><div class="request-info" id="request-item"></div><button id="request-back">Q　回看</button></div>
 <p id="request-desc"></p>
@@ -230,7 +232,7 @@ main section[id]{scroll-margin-top:240px}
 <small id="request-context"></small>
 <button id="request-apply">用这组搭配试算 ↗</button>
 </article></div>
-<article class="request-foot"><h3 class="gold">怎样在游戏里点播？</h3>选好后按 <kbd>Enter</kbd> 或手柄确认键。每次只点一件，商店在之后的同品质货位优先找它。刷新和购买照常付费。买到目标会自动清空，读档后请重新点播。按 <kbd>R</kbd> 或手柄 X 可手动清空。</article>
+<article class="request-foot"><h3 class="gold">怎样在游戏里点播？</h3>按 <kbd>Tab</kbd> 或手柄 Y 翻页，选好后按 <kbd>Enter</kbd> 或手柄确认键。每次只点一件，商店在之后的同品质货位优先找它。刷新和购买照常付费。买到目标会自动清空，读档后请重新点播。按 <kbd>R</kbd> 或手柄 X 可手动清空。</article>
 </section>
 <section id="encore" hidden>
 <div class="line head"><h1>压轴练习</h1><p class="desc">选一个流派，试试什么时候收招</p></div>
@@ -273,7 +275,7 @@ main section[id]{scroll-margin-top:240px}
 <div id="conditions-tip"></div>
 <div class="row rowhead"><span>属性</span><span>购买前</span><span>购买后</span><span>变化</span></div>
 <div id="raw"></div>
-<p class="desc sep">白色道具只填本次购买前的数量。宠物包括原版宠物，同一流派的多张强化卡只算一系。试算覆盖 42 件独特道具的基础属性和转换规则。实际命中还受角色限制、诅咒、临时效果和武器倍率影响。</p></article>
+<p class="desc sep">白色道具只填本次购买前的数量。宠物包括原版宠物，同一流派的多张强化卡只算一系。试算覆盖 54 件道具的基础属性和转换规则。极限道具共两格，原有属性决定倍率，实战触发效果另看说明。实际命中还受角色限制、诅咒、临时效果和武器倍率影响。</p></article>
 </div></section>
 <section id="library" hidden>
 <div class="line head"><h1 id="catalogName"></h1><span class="desc" id="catalogInfo"></span></div>
@@ -317,7 +319,7 @@ main section[id]{scroll-margin-top:240px}
 <p>超频中按 <kbd>R</kbd> 压轴。提前出手伤害高，等金圈亮起再按会补 1 金芯和 1 格冲刺。引雷员绕一大圈，回到闪电标记或穿过自己的电线，就能打中圈里所有敌人。</p>
 <p>按 <kbd>E</kbd> 回到 2.4 秒前的位置，恢复这段时间里损失的生命并暂时免伤。基础冷却 10 秒。已花的材料和已击杀的敌人不会还原，禁疗仍然有效。</p></article>
 <article class="box"><h2>使用手柄</h2>
-<p>在原版商店按 <kbd>View</kbd> 或按下左摇杆打开电台，再按 <kbd>Y</kbd> 进入手柄设置。支持切换布局、按键提示、菜单摇杆灵敏度和振动。键盘可按 V 后按 F1。</p>
+<p>在商店前三件商品上按 ↑，选中电台后按确认。也可以按 <kbd>View</kbd> 或按下左摇杆直接打开。电台内按 <kbd>Y</kbd> 进入手柄设置。支持切换布局、按键提示、菜单摇杆灵敏度和振动。键盘可按 V 后按 F1。</p>
 <table id="pad-table"><thead><tr><th>Xbox 键位</th><th>肩键冲刺 · 默认</th><th>扳机冲刺</th></tr></thead><tbody>
 <tr><td>冲刺</td><td>RB</td><td>RT</td></tr><tr><td>回溯</td><td>LB</td><td>LT</td></tr>
 <tr><td>主动技</td><td>X / LT</td><td>X / RB</td></tr><tr><td>压轴</td><td>按下右摇杆 / RT</td><td>按下右摇杆 / LB</td></tr>
@@ -332,17 +334,18 @@ main section[id]{scroll-margin-top:240px}
 <p>想凑特定搭配，按 <kbd>I</kbd> 或按下右摇杆打开点播。按 <kbd>E</kbd> / RB 跳到推荐搭档。按 <kbd>Enter</kbd> / A 确认。目标出现后顶栏会提示到货。买到前可随时改选。</p>
 <p>第 1、4、8、12、16 波结束后各有一次三选一。第 21 波起每 5 波再选一次，直到拿完 24 张。每张仅此一份。</p>
 <p><kbd>V</kbd> 打开或暂存机会，<kbd>R</kbd> 免费刷新，<kbd>1–3</kbd> 接收。每次选卡在当前商店最多刷新一轮，剩余牌不够完整更换时停用。关闭再打开保留本轮候选，进入下家商店可重新抽。</p>
-<p><kbd>Tab</kbd> 切换流派手册，<kbd>C</kbd> 看合频图谱，<kbd>Esc</kbd> 返回。原版角色按 V 加入，首张卡决定 Q 技能，同系两张才获得被动。选到新武器或带位移机制的道具，也可以直接使用对应的技能。</p></article>
+<p><kbd>Tab</kbd> 切换流派手册，<kbd>C</kbd> 看合频图谱，<kbd>Esc</kbd> 返回。原版角色按 V 加入，首张卡决定 Q 技能，同系两张才获得被动。选卡页按 ↑ 或 <kbd>M</kbd> 打开「更多」，可看任务进度。</p></article>
 <article class="box"><h2>战斗中用技能</h2>
+<p>单人局移动 800 距离学冲刺，击杀 28 个敌人学主动技，存活 90 秒学回溯，触发 3 次超频学压轴。累计进度跟随本局。每次选卡自动抽一项未学技能。</p>
 <p>默认随最新强化切换超频和压轴技。拿到强化后，在商店按 <kbd>V</kbd>，选卡页面再按 <kbd>Tab</kbd> 进入流派手册。点角色主系或有卡的流派，按 <kbd>T</kbd> 固定，手柄用 <kbd>A</kbd>。再按一次取消。固定随本局存档保留。</p>
-<p>每波开场约 2 秒后可以按 <kbd>Q</kbd> 施放，基础冷却 14 秒。按 <kbd>H</kbd> 在自动和手动之间切换，重启游戏后回到手动。技能就绪时左下角亮起提示。</p>
+<p>学会主动技后，每波开场约 2 秒后可以按 <kbd>Q</kbd> 施放，基础冷却 14 秒。按 <kbd>H</kbd> 在自动和手动之间切换，重启游戏后回到手动。技能就绪时左下角亮起提示。</p>
 <p>主动技跟随主角色。两张主系卡升级为专精，两张相同副系卡获得该系被动。只要两种被动同时启用，就多一种合频。三个流派可以同时触发三种合频。</p></article>
 <article class="box"><h2>对照战报调整选择</h2>
 <p>完美压轴还能触发同系宠物的合击。比如有雷喉鸦时，逐电的完美压轴可以额外连电 6 个目标。每次只会有一只宠物响应。</p>
 <p>打完一波后在商店按 <kbd>B</kbd> 查看直接伤害、有效治疗、额外材料、主动技和合击次数。数值不含普通武器和原版属性带来的间接收益。</p>
 <p>战报只在刚结束该波的商店可用。角色、强化和装备随本局存档，重新进入时会恢复。独立试玩存档和正常开局互相分开。</p></article>
 </div></section>
-<footer>荒野电台 3.3.0　·　目标版本《土豆兄弟》1.2.0.8　·　图鉴可离线使用，不读写游戏存档。</footer>
+<footer>荒野电台 3.4.0　·　目标版本《土豆兄弟》1.2.0.8　·　图鉴可离线使用，不读写游戏存档。</footer>
 </main>
 <script>
 'use strict'
@@ -359,8 +362,9 @@ const badge=(k,s)=>'<span style="color:'+hues[k]+'">'+s+'</span>'
 const btn=(k,txt,pressed)=>'<button data-key="'+k+'" aria-pressed="'+pressed+'" style="--accent:'+(hues[k]||'var(--mint)')+'">'+txt+'</button>'
 const byKey=(id,fn)=>$(id).addEventListener('click',e=>{let b=e.target.closest('button[data-key]');if(b)fn(b.dataset.key)})
 let hero='arc', extra=['bloom','fuse'], page='pair', lane='all', tier=0
-const groupTitles={all:'全部',wild:'数值成长',buddy:'宠物装备',gadget:'技能装备',classic:'经典独特'}
+const groupTitles={all:'全部',normal:'战术道具',wild:'数值成长',buddy:'宠物装备',gadget:'技能装备',classic:'经典独特'}
 const groupOf=row=>row.wild?'wild':row.buddy?'buddy':row.gadget?'gadget':row.drive?'classic':'normal'
+const extraNote=row=>row.risk?'极限 · '+row.risk[0]+(row.conflict?' · 与'+name(row.conflict)+'互斥':''):row.pair_text?.[0]||''
 const isFresh=row=>Boolean(row.wild||row.buddy||row.gadget)
 const kinds={all:'所有道具',fresh:'失控进化',wild:'数值成长',buddy:'宠物装备',gadget:'技能装备',classic:'经典独特',normal:'常规道具'}
 let goodsKind='all'
@@ -422,7 +426,7 @@ function filterItems(){
   if(page==='good'&&goodsKind!=='all'&&(goodsKind==='fresh'?!isFresh(row):groupOf(row)!==goodsKind))return false
   const form=db.forms[row.lane]
   const fields=[...row.name,names[row.lane],row.detail[0],...row.labels[0],row.awaken?.[0],row.drive?'独特 唯一 改写':'']
-  if(page==='good')fields.push(kinds[groupOf(row)],isFresh(row)?'新增 新品':'',row.buddy?name(row.buddy):'')
+  if(page==='good')fields.push(extraNote(row),kinds[groupOf(row)],isFresh(row)?'新增 新品':'',row.buddy?name(row.buddy):'')
   if(page==='chip'||page==='pet')fields.push(...form.name,...form.finisher,...form.finish_tip)
   if(page==='pet')fields.push(...row.assist,name(row.lane),name(rows[row.lane].kit[0]),name(row.gear),rows[row.gear].detail[0])
   return fields.join(' ').toLowerCase().includes(query)
@@ -431,7 +435,7 @@ function filterItems(){
  $('kind').hidden=page!=='good'
  if(page==='good')$('kind').innerHTML=Object.entries(kinds).map(([k,t])=>btn(k,t+' '+pool.filter(row=>k==='all'||(k==='fresh'?isFresh(row):groupOf(row)===k)).length,goodsKind===k)).join('')
  const info={
-  good:['商店道具','42 件独特道具可点播。选「搭配」看位置和组合收益，选「单件试算」自定义面板。'],
+  good:['商店道具','54 件道具可点播。极限道具每局最多两件，选「搭配」看收益与代价。'],
   arm:['武器','同名同阶可合成。切换品质，比较基础伤害、属性加成和觉醒效果。'],
   pet:['宠物','每种限购一只。点击播放攻击查看动作。宠物和专属装备拥有其一时，另一件更容易刷出。'],
   chip:['电台强化','同系两张解锁被动或主系专精。默认跟随最新一张卡切换超频形态，可在流派手册按 T 固定。']
@@ -448,8 +452,9 @@ function filterItems(){
   const gear=rows[row.gear]
   const ico=page==='pet'?'<div class="partner"><span class="gold">'+form.finisher[0]+' · 完美合击</span><br>'+row.assist[0]+'<div class="gear">'+img(row.gear)+name(row.gear)+'<button data-attack="'+row.key+'" aria-label="播放'+name(row.key)+'攻击">播放攻击</button></div>'+gear.detail[0]+'</div>':tags(row)
   const pairing=db.requests.pairs[row.key]?'<button class="calc-link" data-request="'+row.key+'" aria-label="点播搭配 '+name(row.key)+'">搭配 ↗</button>':''
-  const tryIt=row.drive?'<div class="line"><small class="gold">'+kinds[groupOf(row)]+'</small>'+pairing+'<button class="calc-link" data-sample="'+row.key+'">单件试算 ↗</button></div>':pairing
-  return '<article class="tile'+(row.drive?' rulecard':'')+'"><div class="line">'+icon+'<div><h2>'+row.name[0]+'</h2><small>'+badge(row.lane,names[row.lane])+'　'+title+'</small></div></div>'+(row.detail[0]?'<p>'+row.detail[0]+'</p>':'')+ico+tryIt+'</article>'
+  const note=extraNote(row)
+  const tryIt=row.kind==='good'&&db.requests.grid.includes(row.key)?'<div class="line"><small class="gold">'+kinds[groupOf(row)]+'</small>'+pairing+'<button class="calc-link" data-sample="'+row.key+'">单件试算 ↗</button></div>':pairing
+  return '<article class="tile'+(row.drive?' rulecard':'')+'"><div class="line">'+icon+'<div><h2>'+row.name[0]+'</h2><small>'+badge(row.lane,names[row.lane])+'　'+title+'</small></div></div>'+(row.detail[0]?'<p>'+row.detail[0]+'</p>':'')+(note?'<p class="'+(row.risk?'down':'gold')+'">'+note+'</p>':'')+ico+tryIt+'</article>'
  }).join('')||'<p class="desc">没有符合条件的条目，换个关键词或选择全部流派。</p>'
 }
 byKey('levels',k=>{tier=Number(k);filterItems();document.querySelector('#levels [data-key="'+k+'"]').focus({preventScroll:true})})

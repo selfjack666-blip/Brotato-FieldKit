@@ -28,22 +28,22 @@ WEAPONS = {
 }
 
 TIPS = {
-    "arc": ("绕着敌群跑弧线，靠近材料时转向。留一段空地，在怪物围上来前用雷暴清路。", "元素伤害、速度", "cell fin ember", "static ion"),
-    "rig": ("选能站住的位置先架炮。遇到冲锋时按 Q，边撤边打，换个位置再架炮。", "工程学、护甲", "tripod ruler wrench", "drone winch"),
-    "bloom": ("绕一小圈回到发光的绿苗旁收割。血量低时按 Q，一次收掉场上所有幼苗。", "收获、最大生命", "loam cress nursery", "dew rhizome"),
-    "guard": ("把敌人引到 240 距离内再击杀。等敌人聚齐再出重锤，命中才会回血。", "近战伤害、护甲", "gong wrap mitt", "parry salve"),
-    "mark": ("看到紫色准星就转向目标。对准星怪用 Q 快速拿赏金，靠额外材料提升武器品质。", "远程伤害、暴击率", "voucher lens prism", "tips salvo"),
-    "fuse": ("在怪群前方留下烟花，转弯把追兵领进爆区。被包围时引爆存量，再用礼炮开路。", "元素伤害、爆炸范围", "clock flint ember", "ash flare"),
+    "arc": ("装备尾翼后跑满 400 距离，在安全处急停，让追兵吃到来路上的电击。", "元素伤害、速度", "cell fin ember", "static ion"),
+    "rig": ("拿游标卡尺，站稳 0.8 秒打桩，从怪群侧面绕过去，把绊线拉到它们脚下。", "工程学、护甲", "tripod ruler wrench", "drone winch"),
+    "bloom": ("拿营养土后先把水果留在地上。每两秒射一轮刺，掉血再吃，最多留三枚。", "收获、最大生命", "loam cress nursery", "dew rhizome"),
+    "guard": ("拿拳击绷带。受伤后两秒内贴身击杀，夺回最多 6 点刚损失的生命。", "近战伤害、护甲", "gong wrap mitt", "parry salve"),
+    "mark": ("拿单筒镜。近身收一个，再拉远解决下一个，让额外三枪扫掉散兵。", "远程伤害、暴击率", "voucher lens prism", "tips salvo"),
+    "fuse": ("拿打火石，每第 8 次击杀触发连爆。把追兵引进密集的怪群再动手。", "元素伤害、爆炸范围", "clock flint ember", "ash flare"),
 }
 
 
 BUILDS = {
-    "arc": ("rail", "volt", "flywheel axle", "冲刺切入怪群，让雷喉鸦追着放电。红武成型后，把追兵带回电轨。"),
-    "rig": ("hive", "aegis", "anchor twin", "用负速度换护甲。炮台开火时让反甲虫挡弹，冲刺换位后在两端架起新炮台。"),
-    "bloom": ("sickle", "tuber", "rings tape", "堆收获和最大生命，满血让食腐根播种。受伤后按 E 回到原点，立刻再咬一口。"),
-    "guard": ("ram", "maw", "anchor mirror", "用护甲放大拳伤。找准怪群落地，让三眼獒追击，再用红拳余震封路。"),
-    "mark": ("deed", "magnet", "ticket fold", "把幸运变成暴击，收回材料给冲刺充能。红武狙杀能继续找目标，每次击杀赚 3 材料。"),
-    "fuse": ("nova", "blister", "idle glass", "故意放慢攻速换伤害，让爆浆豚往人堆里埋雷。冲刺或回溯引爆。拿最后一滴之前，先算好还能剩多少血。"),
+    "arc": ("rail", "volt", "flywheel axle", "逐电轨道枪配尾翼，急停电到敌人能返还 1 秒冲刺冷却。红武成型后，把追兵带回电轨。"),
+    "rig": ("hive", "aegis", "anchor twin", "蜂巢铳配游标卡尺，打桩时就能架炮。红武成型后再用冲刺架双炮台。"),
+    "bloom": ("sickle", "tuber", "rings tape", "丰收弯镰配营养土，成熟幼苗也能射刺。水果和幼苗共用三个位置。"),
+    "guard": ("ram", "maw", "anchor mirror", "拆城拳配拳击绷带，成功夺回生命时震地。堆护甲提高拳伤。"),
+    "mark": ("deed", "magnet", "ticket fold", "催债左轮配单筒镜，额外的第三枪变为催债狙击。幸运转暴击要付 10 点护甲。"),
+    "fuse": ("nova", "blister", "idle glass", "逆火花筒配打火石，连爆第一跳点燃附近一枚烟花。拿最后一滴之前，先算好还能剩多少血。"),
 }
 
 

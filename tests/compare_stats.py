@@ -49,7 +49,8 @@ def main():
     digest = validate_build(package)
     with ZipFile(package) as archive:
         tuning = json.loads(archive.read("mods-unpacked/SpudLab-FieldKit/tuning.json"))
-    rules = tuning["rules"]
+        basic = json.loads(archive.read("mods-unpacked/SpudLab-FieldKit/catalog.json"))["entries"]
+    rules = tuning["rules"] + [r for r in basic if r["kind"]=="good"]
     entries = rules + [dict(p, kind="pet") for p in tuning["pets"]]
     samples = vectors(rules, tuning["requests"])
     folder = lab.PROJECT / lab.HARNESS
@@ -69,7 +70,7 @@ const rows=Object.fromEntries(db.entries.map(r=>[r.key,r]))
 """ + source + """
 process.stdout.write(JSON.stringify(db.cases.map(s=>calculate(s.before,new Set(s.items),s.context))))
 """
-    guide = json.loads(subprocess.check_output(["node","-e",code],input=json.dumps(dict(entries=entries,cases=samples)).encode(),
+    guide = json.loads(subprocess.check_output(["node","-e",code],input=json.dumps(dict(entries=entries,requests=tuning["requests"],cases=samples)).encode(),
                                                creationflags=subprocess.CREATE_NO_WINDOW, timeout=20))
     assert len(actual)==len(guide)==len(samples) and validate_build(package)==digest
     for i, (a,b) in enumerate(zip(actual,guide)):

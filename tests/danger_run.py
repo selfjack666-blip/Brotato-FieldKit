@@ -9,8 +9,8 @@ from verify import validate_build
 
 
 def main():
-    lab.HARNESS = "lab/fieldkit33-challenge"
-    lab.V1 = lab.V1 / "challenge"
+    lab.HARNESS = "lab/fieldkit34-challenge"
+    lab.V1 = lab.V1 / "challenge-340"
     package = lab.stage(lab.PROJECT)
     digest = validate_build(package)
     folder = lab.PROJECT / lab.HARNESS

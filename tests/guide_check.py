@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from guide import generate
 
-QA = ROOT.parent / "Brotato-Modding/local/fieldkit/guide-330"
+QA = ROOT.parent / "Brotato-Modding/local/fieldkit/guide-340"
 QA.mkdir(exist_ok=True, parents=True)
 browser = next(f for f in (
     Path(os.getenv("ProgramFiles", "")) / "Google/Chrome/Application/chrome.exe",
@@ -95,21 +95,33 @@ function exercise(){
   }
   fit()
   select('calc')
-  insist(count('#rules button')===42 && count('#raw input')===16,'42 toggles, 16 stats')
-  for(let i=0;i<presets.length;i++){focus('presets',i);fit()}
+  insist(count('#rules button')===54 && count('#raw input')===16,'54 toggles, 16 stats')
+  for(let i=0;i<presets.length;i++){focus('presets',i);insist(!blockedReason(picked),'legal kit '+i);fit()}
   const byPreset=[
-   [0,{luck:4900,max_hp:832,percent_damage:'14400%'}],
-   [1,{max_hp:1,percent_damage:'77600%',attack_speed:'3000%'}],
-   [2,{melee_damage:1732,ranged_damage:1732,engineering:1732,elemental_damage:1732}],
+   [0,{luck:4900,max_hp:22,armor:-10,crit_chance:'145%',percent_damage:'135%'}],
+   [1,{max_hp:1,percent_damage:'2050%',attack_speed:'85%'}],
+   [2,{melee_damage:55,ranged_damage:55,engineering:1728,elemental_damage:55}],
    [3,{percent_damage:'72800%'}],
-   [4,{percent_damage:'51100%'}],
-   [6,{harvesting:420,max_hp:8320,percent_damage:'400%'}]
+   [4,{percent_damage:'7000%',armor:-12}],
+   [6,{harvesting:420,max_hp:1630,percent_damage:'400%'}]
   ]
   for(const [i,expected] of byPreset){
    focus('presets',i)
    for(const [key,val] of Object.entries(expected))
     insist($('out-'+key).textContent===String(val),'preset '+i+' '+key+' got '+$('out-'+key).textContent)
   }
+  tap('#clear')
+  focus('rules','martyr')
+  insist(document.querySelector('#rules [data-key="glass"]').disabled,'one life conflicts with glass')
+  toggleRule('glass')
+  insist(!picked.has('glass'),'cannot bypass mutual exclusion')
+  focus('rules','snakeeyes')
+  insist(picked.size===2 && $('conditions-tip').textContent.includes('2/2'),'stake count')
+  focus('rules','yeast')
+  insist(!picked.has('yeast') && count('#rules button:disabled')===18,'only two stakes')
+  focus('groups','normal')
+  focus('rules','ruler')
+  insist(picked.has('ruler') && $('why').textContent.includes('蜂巢铳'),'normal item and partner after cap')
   focus('presets',8)
   insist($('total').textContent.includes('冲刺次数7') && $('conditions-tip').textContent.includes('2.4'),'gadget interactions')
   focus('groups','classic')
@@ -123,14 +135,14 @@ function exercise(){
   focus('rules','oath')
   insist($('out-percent_damage').textContent==='120%','paper crown')
   focus('rules','glass')
-  insist($('out-percent_damage').textContent==='560%' && $('out-max_hp').textContent==='2','glass applied last')
+  insist($('out-percent_damage').textContent==='320%' && $('out-max_hp').textContent==='2','glass applied last')
   focus('rules','glass')
   insist($('out-percent_damage').textContent==='120%','undo')
   let ref={armor:-12,speed:-10,max_hp:72,harvesting:56,luck:119,crit_chance:11,engineering:19,elemental_damage:8,range:65,melee_damage:10,ranged_damage:0,percent_damage:10,attack_speed:-20,hp_regeneration:5,dodge:0}
   const classic=ruleSet.filter(r=>groupOf(r)==='classic')
   for(let row of classic)for(let [k,n] of Object.entries(row.stats))ref[k.slice(5)]-=n
   const test=calculate(ref,new Set(classic.map(e=>e.key)))
-  for(let [k,n] of Object.entries({armor:-7,speed:-10,max_hp:20,hp_regeneration:10,crit_chance:130,engineering:23,elemental_damage:23,melee_damage:30,ranged_damage:30,range:0,percent_damage:1175,attack_speed:-20}))insist(test[k]===n,'match Godot '+k+' / '+test[k])
+  for(let [k,n] of Object.entries({armor:-17,speed:-10,max_hp:20,hp_regeneration:10,crit_chance:130,engineering:23,elemental_damage:23,melee_damage:30,ranged_damage:30,range:0,percent_damage:545,attack_speed:-20}))insist(test[k]===n,'match Godot '+k+' / '+test[k])
   fit()
   select('encore')
   insist(count('#finisher-crew button')===6,'six finishers')
@@ -263,25 +275,32 @@ function exercise(){
   insist($('pad-key').textContent.includes('点播'),'RS in native shop')
   select('good')
   tap('[data-request="snakeeyes"]')
-  insist(page==='requests'&&count('#request-grid button')===48,'48 requests from catalog')
+  insist(page==='requests'&&count('#request-grid button')===60 && count('#request-grid button:not([hidden])')===30,'60 requests, two pages')
   const forecast=stat=>[...document.querySelectorAll('#request-values [data-stat="'+stat+'"] td')].slice(1).map(t=>t.textContent).join('/')
-  insist(forecast('luck')==='43/2500/4900'&&forecast('percent_damage')==='0%/0%/14400%','demo figures match the engine')
+  insist(forecast('luck')==='43/2500/4900'&&forecast('percent_damage')==='0%/0%/135%','demo figures match the engine')
   const arrow=key=>document.dispatchEvent(new KeyboardEvent('keydown',{key}))
   arrow('e')
   insist($('request-item').textContent.includes(name('ticket')),'jump to combo')
   arrow('q')
   arrow('ArrowUp')
   insist($('request-item').textContent.includes(name('scrapyard')),'return and navigate by row')
+  focus('request-pages',1)
+  insist($('request-item').textContent.includes(name('ruler')) && $('request-desc').textContent.includes('蜂巢铳'),'page switch keeps position and weapon tip')
+  focus('request-pages',0)
+  arrow('ArrowUp')
+  insist($('request-item').textContent.includes(name('ratchet')),'top wraps to last row on page two')
   for(const k of db.requests.grid){
    focus('request-grid',k)
    const other=db.requests.pairs[k]
+   insist(count('#request-grid button:not([hidden])')===30 && !document.querySelector('#request-grid [data-key="'+k+'"]').hidden,'active page '+k)
+   insist(!$('request-apply').disabled,'legal partner '+k)
    insist($('request-item').textContent.includes(name(k)) && $('request-pair').textContent.includes(name(other)),'request detail '+k)
    insist(count('#request-grid .matched')===1&&document.querySelector('#request-grid .matched').dataset.key===other,'match '+k)
    fit()
   }
   focus('request-grid','snakeeyes')
   tap('#request-apply')
-  insist(page==='calc'&&picked.size===2&&$('out-percent_damage').textContent==='14400%','carry demo into calculator')
+  insist(page==='calc'&&picked.size===2&&$('out-percent_damage').textContent==='135%','carry demo into calculator')
   select('requests')
   insist(count('#request-values [data-stat]')===0,'do not apply a unique twice')
   select('pet')
@@ -290,9 +309,16 @@ function exercise(){
   insist(picked.size===4&&picked.has('volt')&&picked.has('thunderbill')&&$('in-luck').value==='43','preserve custom input and add pet gear')
   select('requests')
   focus('request-grid','circus')
+  insist($('request-apply').disabled && $('request-apply').textContent.includes('2 格'),'pair builder obeys two stakes')
+  tap('#request-apply')
+  insist(page==='requests'&&!picked.has('circus'),'blocked request stays put')
+  select('calc')
+  focus('chosen','ticket')
+  select('requests')
+  insist(!$('request-apply').disabled,'free a slot to add circus')
   const petPreview=forecast('percent_damage').split('/').at(-1)
   tap('#request-apply')
-  insist($('out-percent_damage').textContent===petPreview&&picked.size===5,'pet affects circus once')
+  insist($('out-percent_damage').textContent===petPreview&&picked.size===4&&petPreview==='700%','pet affects circus once')
   select('pair')
   document.body.dataset.test='PASS'
  }catch(e){document.body.dataset.test='FAIL '+e.message}

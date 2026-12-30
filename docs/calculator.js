@@ -1,20 +1,26 @@
 // Inputs are primary stats before buying any highlighted items. This order
 // matches fieldkit_resolve in the game. No stage feeds its result back in.
-const ruleSet=db.entries.filter(row=>row.drive)
+const ruleSet=db.entries.filter(row=>row.kind==='good'&&db.requests.grid.includes(row.key))
+const riskCount=keys=>[...new Set(keys)].filter(k=>rows[k].risk).length
+function blockedReason(keys){
+ const set=new Set(keys)
+ for(const k of set)if(rows[k].conflict&&set.has(rows[k].conflict))return name(k)+' 与 '+name(rows[k].conflict)+' 只能选一件'
+ return riskCount(set)>2?'极限道具已占满 2 格，先移除一件':''
+}
 const statKeys=['percent_damage','max_hp','armor','attack_speed','speed','luck','crit_chance','harvesting','hp_regeneration','lifesteal','engineering','elemental_damage','melee_damage','ranged_damage','range','dodge']
 const conditions=[
  ['wave','当前波次',1,1,999],['guns','武器总数',1,0,99],['reds','其中红武',0,0,6],
  ['pets','宠物只数',0,0,99],['lanes','强化流派数',0,0,6],['whites','原有白道具',0,0,999]
 ]
 const presets=[
- ['幸运平方',['snakeeyes','ticket','yeast','spool'],{luck:43,max_hp:44},{wave:16}],
- ['一命通关',['yeast','martyr','lastgun','spool'],{max_hp:40,attack_speed:85},{wave:8}],
+ ['幸运平方',['snakeeyes','ticket'],{luck:43,max_hp:44},{wave:16}],
+ ['一命通关',['yeast','martyr'],{max_hp:40,attack_speed:85},{wave:8}],
  ['四系通吃',['abacus','twin','busbar'],{engineering:21,elemental_damage:4},{wave:16,guns:6}],
  ['六把红武',['giantstar'],{},{wave:20,guns:6,reds:6}],
  ['怪物军团',['circus','disco'],{},{wave:16,guns:3,pets:6,lanes:3}],
- ['血肉磨牙',['marrow','bunker','yeast','dentures'],{max_hp:21,lifesteal:2,armor:2},{wave:12}],
+ ['血肉磨牙',['bunker','dentures'],{max_hp:300,lifesteal:2,armor:2},{wave:12}],
  ['垃圾暴富',['scrapyard','yeast','rings'],{harvesting:5,max_hp:42},{wave:20,whites:17}],
- ['负债超频',['invoice','reverse','anchor','flywheel','spool'],{speed:-24,melee_damage:-3,engineering:-8,range:-60},{wave:14}],
+ ['负债超频',['invoice','reverse','anchor','flywheel'],{speed:-24,melee_damage:-3,engineering:-8,range:-60},{wave:14}],
  ['完美压轴',['sundial','doublecore','rollers','axle','backtrack'],{dodge:30},{wave:9}],
  ['纸甲赌命',['oath','ticket','glass'],{armor:-3,max_hp:80,luck:82,crit_chance:8}],
  ['闪电连射',['flywheel','axle'],{speed:32,attack_speed:8,dodge:23,elemental_damage:16}],
@@ -156,7 +162,8 @@ function displayTotals(){
  const capacity=(picked.has('rollers')?4:2)+(picked.has('axle')?Math.min(3,Math.floor(Math.max(0,stats.dodge)/10)):0)
  const summary=[['伤害倍率','×'+(1+stats.percent_damage/100).toFixed(2)],['最大生命',stats.max_hp],['冲刺次数',capacity]]
  $('total').innerHTML=summary.map(([label,value])=>'<div><small>'+label+'</small><b>'+value+'</b></div>').join('')
- const notes=[]
+ const notes=['极限道具 '+riskCount(picked)+'/2']
+ if([...picked].filter(k=>rows[k].risk).length===2)notes.push('同类伤害倍率只相加，转换收益传给下一件时只计一成并有上限')
  if([...picked].some(k=>rows[k].kind==='pet'))notes.push('点播带入的宠物已自动计数，宠物只数请填购买前的数量')
  if(picked.has('martyr'))notes.push('仅剩 1 点生命')
  if(picked.has('lastgun')&&context.guns!==1)notes.push('独狼弹膛未生效，需要恰好 1 把武器')
@@ -169,12 +176,15 @@ function displayTotals(){
 }
 function drawSelection(){
  for(const b of $('rules').querySelectorAll('button')){
-  b.setAttribute('aria-pressed',picked.has(b.dataset.key))
+  const k=b.dataset.key,row=rows[k],reason=picked.has(k)?'':blockedReason([...picked,k])
+  b.setAttribute('aria-pressed',picked.has(k))
+  b.disabled=Boolean(reason)
+  b.title=reason||[row.detail[0],extraNote(row)].filter(Boolean).join(' · ')
   b.hidden=ruleTab!=='all'&&groupOf(rows[b.dataset.key])!==ruleTab
  }
  $('groups').innerHTML=Object.entries(groupTitles).map(([k,title])=>btn(k,title,ruleTab===k)).join('')
  $('chosen').innerHTML=Array.from(picked).map(k=>btn(k,name(k)+' ×',true)).join('')
- $('why').innerHTML=Array.from(picked).map(k=>'<p><b>'+name(k)+'</b>'+rows[k].detail[0]+'。'+rows[k].labels[0].join('，')+'</p>').join('')||'<p>选择一件道具，或从上方挑一套配装开始。</p>'
+ $('why').innerHTML=Array.from(picked).map(k=>'<p><b>'+name(k)+'</b>'+[rows[k].detail[0],extraNote(rows[k]),rows[k].labels[0].join('，')].filter(Boolean).join(' · ')+'</p>').join('')||'<p>选择一件道具，或从上方挑一套配装开始。</p>'
  displayTotals()
 }
 function highlight(i){
@@ -190,7 +200,7 @@ function loadPreset(i){
  drawSelection()
 }
 $('presets').innerHTML=presets.map(([title],i)=>btn(i,title,false)).join('')
-$('rules').innerHTML=ruleSet.map(row=>'<button data-key="'+row.key+'" title="'+row.detail[0]+'" style="--accent:'+hues[row.lane]+'">'+img(row.key)+name(row.key)+'</button>').join('')
+$('rules').innerHTML=ruleSet.map(row=>'<button data-key="'+row.key+'" title="'+row.detail[0]+'" style="--accent:'+hues[row.lane]+'">'+img(row.key)+name(row.key)+(row.risk?' <small>极限</small>':'')+'</button>').join('')
 $('conditions').innerHTML=conditions.map(([k,label,d,lo,hi])=>'<label>'+label+'<input id="condition-'+k+'" type="number" min="'+lo+'" max="'+hi+'" value="'+d+'" inputmode="numeric"></label>').join('')
 $('raw').innerHTML=statKeys.map(k=>{
  const caption=db.statNames['stat_'+k]+(db.percents.includes('stat_'+k)?' %':'')
@@ -198,7 +208,8 @@ $('raw').innerHTML=statKeys.map(k=>{
 }).join('')
 function toggleRule(k){
  if(picked.has(k))picked.delete(k)
- else picked.add(k)
+ else if(!blockedReason([...picked,k]))picked.add(k)
+ else return
  highlight(-1)
  drawSelection()
 }
