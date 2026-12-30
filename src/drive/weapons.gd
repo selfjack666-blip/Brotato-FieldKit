@@ -74,11 +74,11 @@ func _slam(at, rank, kind):
 		quakes.append({"pos":at,"due":actor.seconds+0.4,"power":power*0.78})
 
 
-func _deploy(at, rank, multiplier = 1.0, reach = 630):
+func _deploy(at, rank, multiplier = 1.0, reach = 630, source = ""):
 	if sentries.size()>=12:
 		sentries.pop_front()
 	sentries.append({"pos":at+Vector2(0,-15),"rank":rank,"next":actor.seconds,
-		"left":3,"expire":actor.seconds+3.5,"multiplier":multiplier,"reach":reach})
+		"left":3,"expire":actor.seconds+3.5,"multiplier":multiplier,"reach":reach,"source":source})
 	actor.bursts.emit("nest",at,92,actor.db.hues.rig,0.32)
 
 
@@ -223,7 +223,7 @@ func step():
 		for i in range(sentries.size()-1,-1,-1):
 			var hive = sentries[i]
 			if now >= hive.next:
-				if actor._strike("hive_fire","rig",1,hive.reach,(0.9+0.4*hive.rank)*hive.multiplier,false,false,hive.pos)>0:
+				if actor._strike("hive_fire","rig",1,hive.reach,(0.9+0.4*hive.rank)*hive.multiplier,false,false,hive.pos,hive.source)>0:
 					hive.left -= 1
 				hive.next = now+0.42
 			if hive.left<=0 or now>=hive.expire:

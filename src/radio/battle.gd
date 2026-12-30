@@ -337,7 +337,7 @@ func _target(origin, radius, ignore = [], far = false):
 	return chosen
 
 
-func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, start = null):
+func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, start = null, source = ""):
 	var origin = pilot.global_position if start == null else start
 	var targets = []
 	var power = _power(lane)*scale
@@ -351,7 +351,7 @@ func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, star
 		if lane == "rig":
 			from += Vector2(-46 if i % 2 == 0 else 46, -27)
 		_line(from, destination + Vector2(0,-15), lane)
-		_damage(enemy, power, "loam" if key=="loam_sickle" else key)
+		_damage(enemy, power, source if source!="" else key)
 		if chain:
 			origin = destination
 	if not targets.empty():

@@ -57,6 +57,7 @@ func test_pad_native():
 	var count=0
 	var partner_count=0
 	var brake_until=0.0
+	var echo_seen=false
 	for i in 125:
 		if not is_instance_valid(actor) or not actor._valid():
 			break
@@ -73,10 +74,9 @@ func test_pad_native():
 			elif closest!=null:
 				move=toward.rotated(1.35 if gap<145 else 0.18)
 		elif hero=="arc":
-			# Track a pack and brake when it reaches the tail instead of
-			# stopping on a timer in an empty corner.
+			# Brake near a pack, or leave a charge when turning back.
 			move=toward.rotated(0.8 if gap<105 else 0.0)
-			if actor.trinkets.distance>=400 and gap<115 and brake_until<t:
+			if actor.trinkets.distance>=400 and (gap<115 or fmod(t,2.6)>2.06) and brake_until<t:
 				brake_until=t+0.36
 			if t<brake_until:
 				move=Vector2.ZERO
@@ -94,6 +94,9 @@ func test_pad_native():
 		events=actor.totals.events.duplicate()
 		count=RunData.tracked_item_effects[0].get(db.objects[key].my_id_hash,0)
 		partner_count=RunData.tracked_item_effects[0].get(db.objects[mate].my_id_hash,0)
+		if not echo_seen and actor.trinkets.echo_at!=null:
+			echo_seen=true
+			snapshot("practice_charge")
 		if not seen and (events.get(key,0)>0 or events.get(key+"_"+gun,0)>0):
 			seen=true
 			snapshot("practice_trigger")
@@ -104,5 +107,5 @@ func test_pad_native():
 	check(elapsed>=6,"live movement sample")
 	# Natural drops, wounds and kill distances are random. Record observed
 	# procs here. Fixed combat scenarios in requests.gd assert each effect.
-	print("PAD ROUTE trial=",key," partner=",mate," seconds=",elapsed," events=",events.get(key,0)," linked=",events.get(key+"_"+gun,0)," tracked=",count," partner_total=",partner_count)
+	print("PAD ROUTE trial=",key," partner=",mate," seconds=",elapsed," events=",events.get(key,0)," linked=",events.get(key+"_"+gun,0)," tracked=",count," partner_total=",partner_count," echoes=",events.get("fin_echo",0))
 	finish()

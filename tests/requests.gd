@@ -831,11 +831,37 @@ func test_partners():
 	a.held=0.9
 	tools._brake(home,0)
 	check(foe.current_stats.health<old and d.refill==1.0 and e.get("fin_rail",0)==1,"brake recharges once when connecting")
+	check(tools.echo_at==null,"direct hits never leave a second charge")
+	var previous=tally("fin")
+	for expired in [true,false]:
+		tools.tracks=[home+Vector2.RIGHT*410,home+Vector2.RIGHT*200]
+		tools.distance=400
+		tools.stop_at=a.seconds
+		tools._brake(home,0)
+		tools._echo()
+		check(tools.echo_at==home and is_equal_approx(tools.echo_until-a.seconds,1.5) and tally("fin")==previous,"clean miss stores exactly one timed charge")
+		tools.echo_check=a.seconds
+		if expired:
+			tools.echo_until=a.seconds
+		tools._echo()
+		tools._echo()
+		if expired:
+			check(tools.echo_at==null and tally("fin")==previous and d.refill==1.0,"expired charge cannot damage or recharge")
+	check(tools.echo_at==null and e.get("fin_echo",0)==1 and tally("fin")>previous,"one late target credits the fin exactly once")
+	check(e.get("fin_rail",0)==2 and d.refill==2.0,"only a hit refunds cooldown")
 	tools.peg=home+Vector2.LEFT*300
 	tools.wire_until=-1
 	var n=arm.sentries.size()
 	tools._measure(home)
 	check(arm.sentries.size()==n+1 and e.get("ruler_hive",0)==1,"one turret at the peg")
+	previous=tally("ruler")
+	arm.step()
+	check(tally("ruler")>previous,"only the extra peg turret credits its item")
+	previous=tally("ruler")
+	var fires=e.get("hive_fire",0)
+	arm._deploy(home,1)
+	arm.step()
+	check(e.get("hive_fire",0)==fires+1 and tally("ruler")==previous,"ordinary hive shots never inflate item damage")
 	for i in 5:
 		a._plant(home+Vector2(-250,i*25),"lab")
 		a.growth.back().ready=a.seconds

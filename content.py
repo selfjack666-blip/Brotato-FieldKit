@@ -150,7 +150,7 @@ def gear(key, zh, en, tier, price, limit, stats, text="", eng=""):
 GOODS = {
     "arc": [
         gear("fin", "尾翼", "Tail Fin", 0, 18, 1, dict(speed=4, attack=3, hp=-1),
-             "跑满400后急停，电击来路", "Run 400 units, then stop to electrify your trail"),
+             "跑满400后急停，电击来路。落空留电1.5秒，补击1人", "Run 400, then stop to zap your trail. Misses leave one zap for 1.5s"),
         gear("cell", "摩擦电池", "Friction Cell", 1, 42, 1, dict(elem=1),
              "每移动 500 距离，向 2 个敌人放电", "Zap 2 enemies every 500 units moved"),
     ],
@@ -194,7 +194,7 @@ def caption(stats, lang):
 
 # One low-tier item changes each weapon's behaviour, once per player.
 PARTNERS = {
-    "fin": ("rail", "逐电轨道枪 · 电到敌人返 1 秒冲刺冷却", "Sliprail · Hit to recharge Dash by 1s"),
+    "fin": ("rail", "逐电轨道枪 · 冲刺冷却−1秒", "Sliprail · Hit to recharge Dash by 1s"),
     "ruler": ("hive", "蜂巢铳 · 拉线时在桩上架炮", "Hive Driver · Drawing the wire deploys a turret"),
     "loam": ("sickle", "丰收弯镰 · 成熟幼苗也射刺", "Harvest Hook · Ripe sprouts fire too"),
     "wrap": ("ram", "拆城拳 · 夺回生命时震地", "Gatecrasher · Slam when reclaiming HP"),

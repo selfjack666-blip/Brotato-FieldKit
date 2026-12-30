@@ -5,6 +5,10 @@ var a
 var tracks=[]
 var distance=0.0
 var stop_at=0.0
+const ECHO_TIME=1.5
+var echo_at=null
+var echo_until=0.0
+var echo_check=0.0
 var peg=null
 var wire_until=-1.0
 var wire_check=0.0
@@ -85,7 +89,28 @@ func step(center,moved):
 		_ignite()
 
 
+func _contact():
+	if _tier("rail")>0:
+		a.drive.recharge(1.0)
+		a._count("fin_rail")
+
+
+func _echo():
+	if echo_at==null:
+		return
+	if a.seconds>=echo_until:
+		echo_at=null
+		return
+	if a.seconds<echo_check:
+		return
+	echo_check=a.seconds+0.10
+	if a._strike("fin_echo","arc",1,360,1.0,false,false,echo_at,"fin")>0:
+		echo_at=null
+		_contact()
+
+
 func _brake(center,moved):
+	_echo()
 	if a.seconds<stop_at:
 		return
 	if moved>0.4:
@@ -110,9 +135,15 @@ func _brake(center,moved):
 						a._damage(enemy,damage,"fin")
 						connected=true
 						break
-			if connected and _tier("rail")>0:
-				a.drive.recharge(1.0)
-				a._count("fin_rail")
+			# A clean hit already paid. A miss leaves one weaker, stationary
+			# charge. The next brake replaces it, so charges never stack.
+			echo_at=null
+			if connected:
+				_contact()
+			else:
+				echo_at=center
+				echo_until=a.seconds+ECHO_TIME
+				echo_check=a.seconds+0.16
 			a._count("fin")
 			stop_at=a.seconds+0.45
 		tracks.clear()
@@ -132,7 +163,7 @@ func _measure(center):
 			wire_until=a.seconds+3.0
 			var rank=_tier("hive")
 			if rank>0:
-				a.drive.arsenal._deploy(peg,rank)
+				a.drive.arsenal._deploy(peg,rank,1.0,630,"ruler")
 				a._count("ruler_hive")
 			a._count("ruler")
 		return
@@ -171,7 +202,7 @@ func _fruit():
 	if _tier("sickle")>0:
 		for sprout in a.growth:
 			if sprout.ready<=a.seconds and sprout.expires>a.seconds:
-				if a._strike("loam_sickle","bloom",1,545,0.52,false,false,sprout.pos)>0:
+				if a._strike("loam_sickle","bloom",1,545,0.52,false,false,sprout.pos,"loam")>0:
 					a.bursts.emit("petals",sprout.pos,42,a.db.hues.bloom,0.35)
 					count+=1
 					if count>=3:
@@ -218,6 +249,14 @@ func paint(center):
 				var end=point-dir*10+side*12*sign_value
 				a.draw_line(point,end,ink,7,true)
 				a.draw_line(point,end,light,3.5,true)
+	if echo_at!=null and a.seconds<echo_until:
+		var pos=echo_at+Vector2(0,-10)
+		var arc=Color(a.db.hues.arc,opacity)
+		var end_angle=2*PI*(echo_until-a.seconds)/ECHO_TIME-PI/2
+		a.draw_circle(pos,16,ink)
+		a.draw_arc(pos,15,-PI/2,end_angle,24,arc,3,true)
+		for bit in [[3,-9,-5,1],[-5,1,5,-1],[5,-1,-3,9]]:
+			a.draw_line(pos+Vector2(bit[0],bit[1]),pos+Vector2(bit[2],bit[3]),arc,3,true)
 	if peg!=null:
 		var gold=Color(a.db.hues.rig,opacity)
 		if wire_until>a.seconds:

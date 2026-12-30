@@ -30,7 +30,7 @@ WEAPONS = {
 # The lead item comes from the same partner_weapon field used by the shop.
 BUILDS = {
     "arc": ("rail", "volt", "flywheel axle", "static ion", "元素伤害、速度",
-            "跑满 400 距离，把追兵引成一条线。急停放电，命中就能缩短 1 秒冲刺冷却。"),
+            "跑满 400 距离后急停，电击来路。落空时会留下 1.5 秒余电，补击一个靠近的敌人。命中返还 1 秒冲刺冷却。"),
     "rig": ("hive", "aegis", "anchor twin", "drone winch", "工程学、护甲",
             "站稳 0.8 秒打桩，再从怪群侧面跑开。桩上架起炮台，身后拉出 3 秒绊线。"),
     "bloom": ("sickle", "tuber", "rings tape", "dew rhizome", "收获、最大生命",
