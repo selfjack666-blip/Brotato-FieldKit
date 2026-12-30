@@ -182,12 +182,18 @@ func test_requests():
 	check(not radio.open and shop.get_focus_owner()==origin and shop.is_processing_input(),"return to original native focus")
 	check(RunData.get_player_gold(0)==old_gold and Utils.fieldkit_bag(0,true).hash()==old_raw,"preview never spends materials or equips")
 	check(shop.get_player_shop_items(0)==old_roll and radio.pending==pending,"no roll or draft mutation")
-	click_request(radio.request_button)
+	click_request(radio.badge)
+	yield(wait_input(0.18),"completed")
+	check(radio.open and radio.page=="pick","mouse opens the single radio entry")
+	press(KEY_I)
 	yield(wait_input(0.21),"completed")
-	check(radio.open and radio.direct_request and radio.request_sheet!=null,"click shop shortcut")
+	check(radio.open and not radio.direct_request and radio.request_sheet!=null,"request from the radio")
 	press(KEY_I)
 	yield(wait_input(0.18),"completed")
-	check(not radio.open and shop.is_processing_input(),"direct shortcut returns to shop")
+	check(radio.open and radio.request_sheet==null,"request back returns to the same page")
+	press(KEY_V)
+	yield(wait_input(0.18),"completed")
+	check(not radio.open and shop.is_processing_input(),"single entry restores shop")
 	finish()
 
 
@@ -231,7 +237,7 @@ func test_request_shop():
 		finish()
 		return
 	yield(wait_input(0.28),"completed")
-	check(radio.on_shelf and "到货" in radio.request_button.text and radio.request_icon.texture==target.icon,"shop notifies the player on arrival")
+	check(radio.on_shelf and "到货" in radio.badge.text and radio.request_icon.texture==target.icon,"shop notifies the player on arrival")
 	Utils.focus_player_control(card._button,0)
 	yield(wait_input(),"completed")
 	gamepad(JOY_XBOX_X)
@@ -379,4 +385,67 @@ func test_quota():
 	check(ItemService.fieldkit_count(0)==2,"released slot can be filled")
 	RunData.remove_item(db.objects.giantstar,0)
 	check(RunData.get_player_effect(Keys.extra_elite_next_wave_chance_hash,0)==0,"elite risk removed cleanly")
+	RunData.remove_item(db.objects.spool,0)
+	for key in ["glass","martyr"]:
+		var other=db.entries[key].conflict
+		RunData.add_item(db.objects[key],0)
+		check(ItemService.fieldkit_count(0)==1 and not ItemService.fieldkit_select(db.objects[other].my_id_hash),"no double HP payment or request "+key)
+		check(ItemService.fieldkit_select(db.objects.ticket.my_id_hash),"second slot remains usable")
+		for i in 40:
+			if ItemService.get_rand_item_of_tier(3,0).my_id_hash==db.objects[other].my_id_hash:
+				check(false,"no conflicting tier IV card")
+		RunData.remove_item(db.objects[key],0)
+		check(ItemService.fieldkit_select(db.objects[other].my_id_hash),"mutual exclusion released")
+	finish()
+
+
+func test_radio_entry():
+	setup("arc",6)
+	ProgressData.settings.holding_button=false
+	RunData.current_wave=1
+	RunData.add_gold(500,0)
+	var shop=add_scene(RunData.get_shop_scene_path())
+	yield(wait_input(0.78),"completed")
+	var radio=shop.get_node("FieldKitRadio")
+	var home=shop._get_shop_items_container(0).get_shop_item_node(0)._button
+	Utils.focus_player_control(home,0)
+	yield(wait_input(),"completed")
+	var gold=RunData.get_player_gold(0)
+	gamepad(JOY_DPAD_UP)
+	yield(wait_input(0.18),"completed")
+	check(shop.get_focus_owner()==radio.badge and not radio.open and "电台" in radio.badge.text,"D-pad up reaches visible radio")
+	snapshot("radio_focus")
+	gamepad(JOY_XBOX_A)
+	yield(wait_input(0.18),"completed")
+	check(radio.open and radio.page=="pick" and radio.pending==1,"A opens without buying or choosing")
+	gamepad(JOY_XBOX_B)
+	yield(wait_input(0.18),"completed")
+	check(shop.get_focus_owner()==home and shop.is_processing_input() and not radio.open,"B goes directly back to product")
+	axis(1,-0.95)
+	axis(1,0.0)
+	yield(wait_input(),"completed")
+	check(shop.get_focus_owner()==radio.badge,"analog stick reaches same radio")
+	gamepad(JOY_DPAD_RIGHT)
+	yield(wait_input(),"completed")
+	check(shop.get_focus_owner()==shop._get_reroll_button(0),"right returns to reroll")
+	gamepad(JOY_DPAD_LEFT)
+	gamepad(JOY_DPAD_DOWN)
+	yield(wait_input(),"completed")
+	check(shop.get_focus_owner()==shop._get_reroll_button(0),"left then down restores native focus")
+	gamepad(8)
+	var repeat=InputEventJoypadButton.new()
+	repeat.button_index=8
+	repeat.pressed=true
+	repeat.device=6
+	Input.parse_input_event(repeat)
+	yield(wait_input(0.18),"completed")
+	check(radio.open,"duplicate LS from second device cannot re-close")
+	gamepad(JOY_XBOX_B)
+	yield(wait_input(0.19),"completed")
+	gamepad(10)
+	yield(wait_input(0.16),"completed")
+	check(radio.open and not shop.is_processing_input(),"View remains a one-press shortcut")
+	gamepad(JOY_XBOX_B)
+	yield(wait_input(0.13),"completed")
+	check(RunData.get_player_gold(0)==gold and shop._reroll_count[0]==0 and db.inventory(0).chips.empty(),"no unintended purchase, draw or refresh")
 	finish()

@@ -31,7 +31,9 @@ var report_offset = 0
 var tune_button
 var pad_sheet
 var request_sheet
-var request_button
+var badge_source
+var opened_at=-1000
+var opened_by=-1
 var request_icon
 var direct_request=false
 var request_index=0
@@ -59,14 +61,16 @@ func _ready():
 		if slot.size() > 0 and slot[0] != null:
 			shelf += slot[0].my_id
 	roll_seed = (shelf + RunData.get_player_character(0).my_id + str(RunData.current_wave)).hash()
-	badge = ui.button(self, "", 340, 34, 223, 58, ui.PAPER, false, 26)
-	request_button=ui.button(self,"",575,34,186,58,ui.GOLD,false,23)
-	request_icon=ui.pic(request_button,null,9,7,44)
-	for tab in [badge,request_button]:
-		tab.add_stylebox_override("normal",ui.style(Color(0,0,0,0.78),Color.transparent,0,8))
-		tab.add_stylebox_override("hover",ui.style(Color("#edeae3"),Color.black,2,8))
-	badge.connect("pressed", self, "toggle")
-	request_button.connect("pressed",self,"show_page",["request"])
+	# One focusable entry. Keep the native upgrade, lock and refresh rows.
+	badge = ui.button(self, "", 340, 34, 421, 58, ui.PAPER, false, 25)
+	request_icon=ui.pic(badge,null,10,7,44)
+	badge.focus_mode=Control.FOCUS_CLICK
+	badge.add_stylebox_override("normal",ui.style(Color(0,0,0,0.78),Color.transparent,0,8))
+	badge.add_stylebox_override("hover",ui.style(Color("#edeae3"),Color.black,2,8))
+	badge.add_stylebox_override("focus",ui.style(Color(0,0,0,0),ui.MINT,4,8))
+	badge.connect("pressed",self,"toggle")
+	badge.connect("focus_entered",self,"refresh")
+	badge.connect("focus_exited",self,"refresh")
 	refresh()
 	if not bag.role.empty():
 		book_lane = db.lane_ids.find(bag.role)
@@ -77,21 +81,22 @@ func refresh():
 	prompt_version=db.prompts
 	bag = db.inventory(0)
 	pending = db.available(RunData.current_wave, bag.chips)
-	if bag.role.empty() and bag.chips.empty():
-		badge.text = db.hint("V","View") + db.say("  加入电台", "  Join radio")
-	elif pending > 0:
-		badge.text = db.hint("V","View") + db.say("  强化  ×", "  Pick  ×") + str(pending)
-	else:
-		badge.text = db.hint("V","View") + db.say("  强化  ", "  Radio  ") + str(bag.chips.size())
-	badge.add_color_override("font_color",ui.MINT if pending>0 and (not bag.role.empty() or not bag.chips.empty()) else ui.PAPER)
 	var target=ItemService.fieldkit_request()
 	on_shelf=target!=null and ItemService.fieldkit_in_slots(target,shop.get_player_shop_items(0))
 	request_icon.texture=target.icon if target!=null else null
-	request_button.text=("       " if target!=null else "")+db.hint("I","RS")+"  "
-	request_button.text+=db.say("到货","Ready") if on_shelf else db.say("点播","Request")
-	request_button.add_color_override("font_color",ui.MINT if on_shelf else ui.GOLD)
+	var key=db.hint("V","LS")
+	if badge.has_focus() and db.pad:
+		key=db.hint("Enter","A")
+	var label=key+db.say("  电台","  Radio")
+	if pending>0:
+		label+=db.say("    强化 ×","    Pick ×")+str(pending)
+	if on_shelf:
+		label+=db.say("    到货","    Ready")
+	elif not badge.has_focus() and db.pad:
+		label+=db.say("    ↑ 选择","    ↑ Select")
+	badge.text=("       " if target!=null else "")+label
+	badge.add_color_override("font_color",ui.MINT if pending>0 or on_shelf else ui.PAPER)
 	badge.visible = not open
-	request_button.visible=badge.visible
 
 
 func _process(delta):
@@ -111,7 +116,6 @@ func _process(delta):
 			step(move)
 	if not open and is_instance_valid(shop):
 		badge.visible = shop.get_node("Content").visible and not shop._block_background.visible and not get_tree().paused
-		request_button.visible=badge.visible
 		check_shelf-=delta
 		if badge.visible and check_shelf<=0:
 			check_shelf=0.15
@@ -150,7 +154,9 @@ func show_page(target):
 	if not open and (shop._block_background.visible or not shop.get_node("Content").visible):
 		return
 	if not open:
-		previous_focus = shop.get_focus_owner()
+		previous_focus = badge_source if badge.has_focus() else shop.get_focus_owner()
+		opened_at=OS.get_ticks_msec()
+		opened_by=db.controls.device
 		previous_input = shop.is_processing_input()
 		# The radio consumes releases. Stop the native hold timers before
 		# moving focus or they can spend money underneath the overlay.
@@ -403,6 +409,45 @@ func request_closed():
 	redraw()
 
 
+# A D-pad / stick path for pads where Steam consumes View or clicking
+# the stick is inconvenient. Enter from the top row or the reroll button.
+func badge_input(event):
+	if open or not badge.visible or shop._block_background.visible or not shop.get_node("Content").visible:
+		return false
+	var joy=event.button_index if event is InputEventJoypadButton and event.pressed else -1
+	var stick=event is InputEventJoypadMotion and event.axis==1
+	var up=joy==JOY_DPAD_UP or event.is_action_pressed("ui_up") or (stick and event.axis_value < -0.65)
+	var focus=shop.get_focus_owner()
+	var reroll=shop._get_reroll_button(0)
+	if focus==badge:
+		if joy==JOY_XBOX_A or event.is_action_pressed("ui_accept"):
+			toggle()
+			return true
+		if joy==JOY_DPAD_RIGHT or event.is_action_pressed("ui_right"):
+			reroll.grab_focus()
+			return true
+		if joy in [JOY_DPAD_DOWN,JOY_XBOX_B] or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_cancel") or (stick and event.axis_value>0.65):
+			badge.release_focus()
+			_restore_focus(badge_source)
+			return true
+		return up or joy==JOY_DPAD_LEFT or event.is_action_pressed("ui_left")
+	if not up and not (focus==reroll and (joy==JOY_DPAD_LEFT or event.is_action_pressed("ui_left"))):
+		return false
+	var enter=focus==null or focus==reroll
+	if not enter:
+		var shelf=shop._get_shop_items_container(0)
+		# Leave Up on the rightmost card for the original reroll route.
+		for i in 3:
+			var card=shelf.get_shop_item_node(i)
+			if card!=null and card.active and focus==card._button and not card._effect_button_0.visible:
+				enter=true
+				break
+	if enter:
+		badge_source=focus
+		badge.grab_focus()
+	return enter
+
+
 func _input(event):
 	if get_tree().paused:
 		return
@@ -414,6 +459,13 @@ func _input(event):
 		refresh()
 		if open:
 			redraw()
+	if badge_input(event):
+		get_tree().set_input_as_handled()
+		return
+	# Some pads report one physical press through both XInput and Steam.
+	if open and event is InputEventJoypadButton and event.pressed and event.device!=opened_by and event.button_index in [db.VIEW_BUTTON,8,9,JOY_XBOX_A] and OS.get_ticks_msec()-opened_at<130:
+		get_tree().set_input_as_handled()
+		return
 	var controller=event is InputEventJoypadMotion or event is InputEventJoypadButton or event is InputEventAction
 	if open and request_sheet!=null:
 		request_sheet.input(event)
