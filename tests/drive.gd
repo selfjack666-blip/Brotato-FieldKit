@@ -49,7 +49,7 @@ func test_forge():
 		"attack_speed":-20,"hp_regeneration":5}
 	for key in vals:
 		set_raw(key,vals[key])
-	var expected = {"armor":-7, "speed":-10,"max_hp":20,"hp_regeneration":10,"crit_chance":130,
+	var expected = {"armor":-17, "speed":-10,"max_hp":20,"hp_regeneration":10,"crit_chance":130,
 		"engineering":23,"elemental_damage":23, "melee_damage":30,"ranged_damage":30,"range":0,
 		"percent_damage":1175, "attack_speed":-20}
 	for key in expected:
@@ -58,7 +58,7 @@ func test_forge():
 	check(RunData.get_player_max_health(0)==20,"real health cap")
 	check(WeaponService.apply_damage_bonus(100,0)==1275,"real weapon multiplier")
 	set_raw("speed",18)
-	check(at("speed")==9 and at("attack_speed")==34 and at("armor")==-12,"speed conversion before negative threshold")
+	check(at("speed")==9 and at("attack_speed")==34 and at("armor")==-22,"speed conversion before negative threshold, then ticket cost")
 	TempStats.add_stat(Keys.stat_speed_hash,10,0)
 	check(at("speed")==14 and at("attack_speed")==64,"temporary input invalidates cache")
 	TempStats.remove_stat(Keys.stat_speed_hash,10,0)
@@ -80,6 +80,10 @@ func test_odds():
 	var n = 800
 	var result = []
 	var newcomers = {}
+	var all_goods={}
+	for item in ItemService.items:
+		if item.my_id.begins_with("item_spudlab_") or (item.my_id.begins_with("item_fieldkit_") and not item.my_id.begins_with("item_fieldkit_module_")):
+			all_goods[item.my_id_hash]=true
 	for key in db.rules:
 		var row = db.entries[key]
 		if row.get("wild",false) or row.has("buddy") or row.get("gadget",false):
@@ -87,13 +91,13 @@ func test_odds():
 	check(newcomers.size()==30,"new store items only")
 	for boosted in [false,true]:
 		ItemService.fieldkit_weighted = boosted
-		var total = [0,0,0,0,0,0,0,0,0,0]
+		var total = [0,0,0,0,0,0,0,0,0,0,0]
 		for wave in [1,6,12,18]:
 			setup("arc",6)
 			RunData.current_wave = wave
 			seed(86171+wave)
 			var previous = []
-			var counts = [0,0,0,0,0,0,0,0,0,0]
+			var counts = [0,0,0,0,0,0,0,0,0,0,0]
 			for _roll in n:
 				var args = ItemServiceGetShopItemsArgs.new([[],[],[],[]],0)
 				args.prev_items = previous
@@ -110,6 +114,8 @@ func test_odds():
 							counts[6]+=1
 					else:
 						counts[4]+=1
+						if item.my_id_hash in all_goods:
+							counts[10]+=1
 						if newcomers.has(item.my_id_hash):
 							flags[4]=true
 						if item.my_id_hash in ItemService.fieldkit_shelf:
@@ -125,7 +131,7 @@ func test_odds():
 				counts[7] += int(flags[3])
 				counts[9] += int(flags[4])
 				previous=offers
-			print("RADIO ODDS boosted=",boosted," wave=",wave," n=",n," rules/arms/match/armslots/goodslots/rulehits/matchhits/pets/pethits/new=",counts)
+			print("RADIO ODDS boosted=",boosted," wave=",wave," n=",n," rules/arms/match/armslots/goodslots/rulehits/matchhits/pets/pethits/new/allgoods=",counts)
 			for k in counts.size():
 				total[k]+=counts[k]
 		result.append(total)
@@ -133,7 +139,7 @@ func test_odds():
 	check(result[1][0] > result[0][0]*1.7, "rule discovery boost")
 	check(result[1][1] > result[0][1]*1.15,"weapon discovery boost")
 	check(result[1][2] > result[0][2]*1.12,"held family boost")
-	check(result[1][5]+result[1][8] < result[1][4]*0.55,"reserve regular item slots")
+	check(result[1][10]>result[1][4]*0.70 and result[1][10]<result[1][4]*0.88,"70-88% mod item slots including pets and earlier stock")
 	check(result[1][7]>result[0][7]*1.2,"pets found more often")
 	check(result[1][9]>result[0][9]*1.7,"thirty newest items found more often")
 	for key in db.rules + db.pets:

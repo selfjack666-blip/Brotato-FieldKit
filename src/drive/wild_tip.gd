@@ -1,6 +1,6 @@
 extends "res://items/global/effect.gd"
 
-# Descriptive only. All stat changes remain on the native items.
+# A dynamic native item description. Red Giant also carries the elite roll.
 static func get_id() -> String:
 	return "spudlab_fieldkit_wild_tip"
 
@@ -42,6 +42,9 @@ func get_text(player_index: int, colored: bool = true) -> String:
 	var line = head+info
 	if colored:
 		line = "[color=#ffcf55]"+line+"[/color]"
+	var used = ItemService.fieldkit_count(player_index)
+	var slots = ("极限 " if cn else "Risk ")+str(used)+"/"+str(ItemService.FIELDKIT_SLOTS)
+	caption = caption.replace("极限 · 共两格" if cn else "High stakes · 2 slots",slots)
 	return caption+"\n"+line
 
 

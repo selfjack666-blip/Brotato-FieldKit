@@ -207,7 +207,9 @@ func test_wild_shop():
 	set_raw("percent_damage",0)
 	set_raw("crit_chance",0)
 	set_raw("max_hp",44)
-	for key in ["snakeeyes","yeast","spool","ticket"]:
+	var current=mode=="wild_shop"
+	var keys=["snakeeyes","rollers","sundial","ticket"] if current else ["snakeeyes","yeast","spool","ticket"]
+	for key in keys:
 		RunData.forced_shop_items.append([db.objects[key],16])
 	var shop = add_scene(RunData.get_shop_scene_path())
 	yield(get_tree().create_timer(0.86),"timeout")
@@ -222,12 +224,12 @@ func test_wild_shop():
 		card._button.emit_signal("pressed")
 		yield(get_tree().create_timer(0.23),"timeout")
 		check(RunData.get_player_gold(0)==amount-cost and db.inventory(0).gear.has(key),"normal purchase "+key)
-	check(at("max_hp")==832 and at("luck")==4900,"merchant updates HP and Luck")
+	check(at("max_hp")== (22 if current else 832) and at("luck")==4900,"merchant updates HP and Luck")
 	check(at("percent_damage")==14400,"merchant applies ticket to dice")
 	var before = at("percent_damage")
 	snapshot("wild_receipt")
 	if mode=="wild_shop":
-		check(ItemService.fieldkit_select(db.objects.martyr.my_id_hash),"save with a pending shop request")
+		check(ItemService.fieldkit_select(db.objects.axle.my_id_hash),"save with a pending shop request")
 	shop.on_paused()
 	yield(get_tree().create_timer(0.45),"timeout")
 	check(ProgressData.saved_run_state.has_run_state and at("percent_damage")==before,"save is stat neutral")
@@ -244,13 +246,16 @@ func test_wild_reload():
 	yield(get_tree().create_timer(0.82),"timeout")
 	if mode=="wild_reload":
 		check(ItemService.fieldkit_request()==null,"requests do not change native save files")
-	check(at("luck")==4900 and at("percent_damage")==14400 and at("max_hp")==832,"restored all four rules")
+	var expected_hp=22 if mode=="wild_reload" else 416
+	check(at("luck")==4900 and at("percent_damage")==14400 and at("max_hp")==expected_hp,"restored four purchases with new stakes")
+	check(ItemService.fieldkit_count(0)==(2 if mode=="wild_reload" else 4),"older inventories above cap stay intact")
+	check(not ItemService.fieldkit_select(db.objects.martyr.my_id_hash),"full after load")
 	var dice = RunData.get_player_item(db.objects.snakeeyes.my_id_hash,0)
 	check("灌铅骰子" in dice.get_name_text() and "4900" in dice.get_effects_text(0),"restored dynamic item text")
 	shop._get_go_button(0).emit_signal("pressed")
 	yield(get_tree().create_timer(2.55),"timeout")
 	var a=get_tree().current_scene.get_node("FieldKitPilot0")
-	check(a.pilot.max_stats.health==832 and a.drive.arsenal.guns.size()==1,"live HP reached 832")
+	check(a.pilot.max_stats.health==expected_hp and a.drive.arsenal.guns.size()==1,"live HP matches receipt")
 	check(WeaponService.apply_damage_bonus(100,0)==14500,"live 145x after restart")
 	var target=spawn_near(a,280,0,1300000)
 	var before=target.current_stats.health

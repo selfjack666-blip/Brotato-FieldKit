@@ -270,6 +270,8 @@ func _register(row):
 				help[j] = "[color=#" + hues[row.lane].to_html(false) + "]" + lane_names[row.lane][j] + (" · 电台强化" if j == 0 else " · Radio") + "[/color]"
 			if not row.detail[j].empty():
 				help[j] += ("\n" if is_chip else "") + row.detail[j]
+			if row.has("risk"):
+				help[j] += "\n[color=#ff927d]"+("极限 · 共两格  " if j==0 else "High stakes · 2 slots  ")+row.risk[j]+"[/color]"
 			if row.has("assist"):
 				var combo = (lane_names[row.lane][j]+"完美压轴  " if j==0 else "Perfect "+lane_names[row.lane][j]+"  ")
 				help[j] += "\n[color=#ffcf55]"+combo+row.assist[j]+"[/color]"
@@ -277,9 +279,14 @@ func _register(row):
 				help[j] += "\n[color=#94efc4]"+("装备  " if j==0 else "Gear  ")+entries[row.gear].name[j]+"[/color]"
 	if not help[0].empty():
 		words[data.name + "_INFO"] = help
-		if row.get("wild",false):
+		if row.has("risk"):
 			var preview = load(home.plus_file("drive/wild_tip.gd")).new()
 			preview.text_key = data.name + "_INFO"
+			# Reuse the game's own per-wave elite roll and its zone picker.
+			if key=="giantstar":
+				preview.key = "extra_elite_next_wave_chance"
+				preview.value = 100
+				preview.effect_sign = 1
 			preview.custom_args = []
 			preview._generate_hashes()
 			Utils.fieldkit_wild[preview.text_key] = row

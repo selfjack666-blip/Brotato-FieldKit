@@ -192,6 +192,40 @@ func fieldkit_resolve(kit):
 	# without the new rules retain the game's existing behaviour.
 	if bonus>99999.0 and (multiplier>3 or own.has("martyr") or own.has("invoice") or own.has("circus") or own.has("snakeeyes") or own.has("scrapyard") or own.has("disco") or own.has("giantstar") or own.has("insurance")):
 		bonus = max(base[Keys.stat_percent_damage_hash],99999.0)
+	# Pay after conversions. A drawback cannot become fuel for a new
+	# multiplier (e.g. negative Speed with Reverse Gear or a new debt).
+	if own.has("snakeeyes"):
+		health = max(1,floor(health*0.5))
+	if own.has("ticket"):
+		armor -= 10
+	if own.has("yeast"):
+		out[Keys.stat_speed_hash] -= 30
+	if own.has("scrapyard"):
+		out[Keys.stat_speed_hash] -= 25
+	if own.has("spool"):
+		out[Keys.stat_range_hash] -= 150
+	if own.has("abacus") and attack>0:
+		attack = floor(attack*0.5)
+	if own.has("circus"):
+		armor -= 2*min(6,kit.pets)
+	if own.has("scope"):
+		attack -= 40
+	if own.has("lastgun"):
+		armor -= 6
+	if own.has("invoice"):
+		out[Keys.stat_hp_regeneration_hash] = min(0,out[Keys.stat_hp_regeneration_hash])
+	if own.has("busbar"):
+		out[Keys.stat_dodge_hash] -= 30
+	if own.has("marrow"):
+		out[Keys.stat_lifesteal_hash] = min(0,out[Keys.stat_lifesteal_hash])
+	if own.has("bunker"):
+		out[Keys.stat_speed_hash] -= 25
+	if own.has("insurance"):
+		armor -= 8
+	if own.has("reverse"):
+		out[Keys.stat_range_hash] -= 100
+	if own.has("disco"):
+		out[Keys.stat_speed_hash] -= 5*min(6,kit.lanes)
 	out[Keys.stat_max_hp_hash] = health
 	out[Keys.stat_attack_speed_hash] = attack
 	out[Keys.stat_armor_hash] = armor

@@ -4,6 +4,8 @@ extends "res://singletons/item_service.gd"
 # loot crates, drafting, and level-ups keep their native code path.
 var fieldkit_weighted = true
 var fieldkit_shelf = {}
+var fieldkit_stakes = {}
+const FIELDKIT_SLOTS = 2
 var fieldkit_pets = {}
 var fieldkit_bonds = {}
 var fieldkit_wanted = {}
@@ -13,7 +15,26 @@ var fieldkit_seen = 0
 var fieldkit_catalog = {}
 var fieldkit_target = null
 const FIELDKIT_REQUEST = "SpudLab-FieldKit/request"
-const FIELDKIT_EXTRA_DRAWS = 12
+const FIELDKIT_EXTRA_DRAWS = 26
+
+
+# Read the real inventory (including cursed copies and legacy runs).
+# Locked cards reserve neither a slot nor the player's money.
+func fieldkit_count(i):
+	var n=0
+	if i>=0 and i<RunData.players_data.size():
+		for item in RunData.get_player_items_ref(i):
+			if fieldkit_stakes.has(item.my_id_hash):
+				n+=1
+	return n
+
+
+func fieldkit_full(id,i):
+	return fieldkit_stakes.has(id) and fieldkit_count(i)>=FIELDKIT_SLOTS
+
+
+func fieldkit_good(item):
+	return fieldkit_catalog.has(item.my_id_hash) or item.my_id.begins_with("item_spudlab_") or (item.my_id.begins_with("item_fieldkit_") and not item.my_id.begins_with("item_fieldkit_module_"))
 
 
 # The player object lives for the current run only. No synthetic items,
@@ -26,7 +47,7 @@ func fieldkit_select(item_hash):
 		if player.has_meta(FIELDKIT_REQUEST):
 			player.remove_meta(FIELDKIT_REQUEST)
 		return true
-	if not fieldkit_catalog.has(item_hash) or item_hash in player.banned_items:
+	if fieldkit_full(item_hash,0) or not fieldkit_catalog.has(item_hash) or item_hash in player.banned_items:
 		return false
 	if RunData.get_remaining_max_nb_item(fieldkit_catalog[item_hash],0)<=0:
 		return false
@@ -42,7 +63,7 @@ func fieldkit_request():
 		return null
 	var id=player.get_meta(FIELDKIT_REQUEST)
 	var item=fieldkit_catalog.get(id)
-	if item==null or id in player.banned_items or RunData.get_remaining_max_nb_item(item,0)<=0:
+	if item==null or fieldkit_full(id,0) or id in player.banned_items or RunData.get_remaining_max_nb_item(item,0)<=0:
 		player.remove_meta(FIELDKIT_REQUEST)
 		return null
 	return item
@@ -82,6 +103,17 @@ func get_player_shop_items(wave: int, player_index: int, args: ItemServiceGetSho
 
 
 func _get_rand_item_for_wave(wave: int, player_index: int, type: int, args: GetRandItemForWaveArgs) -> ItemParentData:
+	# Let the native picker enforce max_nb, even on its backup pools.
+	# Never mutate the list used by the next slot, or another player.
+	var original = args.owned_and_shop_items
+	if type==TierData.ITEMS and fieldkit_count(player_index)>=FIELDKIT_SLOTS:
+		args.owned_and_shop_items = original + fieldkit_stakes.values()
+	var result = fieldkit_draw(wave,player_index,type,args)
+	args.owned_and_shop_items = original
+	return result
+
+
+func fieldkit_draw(wave,player_index,type,args):
 	if player_index != fieldkit_customer or args.skip_item_effect_modifications:
 		return ._get_rand_item_for_wave(wave, player_index, type, args)
 	# Ask the native picker for eligible candidates. Fix the original tier,
@@ -92,13 +124,14 @@ func _get_rand_item_for_wave(wave: int, player_index: int, type: int, args: GetR
 	var pick = ._get_rand_item_for_wave(wave, player_index, type, args)
 	args.fixed_tier = pick.tier
 	if type == TierData.ITEMS:
-		# Ease off after a hit so four offers rarely all contain new stock.
-		var attempts = 5 if fieldkit_seen == 0 else 1
+		# Include the 17 earlier items too. Relax the bias after the
+		# first hit without suppressing the rest of a themed shelf.
+		var attempts = 6 if fieldkit_seen == 0 else 3
 		for _try in attempts:
-			if fieldkit_shelf.has(pick.my_id_hash) or fieldkit_pets.has(pick.my_id_hash):
+			if fieldkit_good(pick):
 				break
 			var extra = ._get_rand_item_for_wave(wave, player_index, type, args)
-			if fieldkit_shelf.has(extra.my_id_hash) or (_try<3 and fieldkit_pets.has(extra.my_id_hash)):
+			if fieldkit_good(extra):
 				pick = extra
 		# Look for a pet's matching piece (or vice versa) within the rolled
 		# tier. Never force an offer or touch the player's locked items.
@@ -120,7 +153,7 @@ func _get_rand_item_for_wave(wave: int, player_index: int, type: int, args: GetR
 					if candidate.my_id_hash==target.my_id_hash and candidate.tier==pick.tier:
 						pick=candidate
 						break
-		if fieldkit_shelf.has(pick.my_id_hash) or fieldkit_pets.has(pick.my_id_hash):
+		if fieldkit_good(pick):
 			fieldkit_seen += 1
 	elif type == TierData.WEAPONS:
 		# A held family has priority. Each extra roll still respects tags,

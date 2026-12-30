@@ -11,6 +11,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 # Each fixture is the exact ZIP used to write a run on the older version.
 RELEASES = {
+    "3.3.0": ("4e92e2645b0d65ca3eb84bdb816ebf76586248e9", "a105857e3a37c7a5e4075adc1eedeb7778431263304327d5b20cfd10314e7c0e"),
     "1.0.0": ("2900e6e2081f83a5554bd726f0409d900de0635c", "dd703ab45fcdd4eac7c86c81ee636c2fdf4c29396c6077577ecb64c23fcf0c53"),
     "2.0.0": ("7723fec00301508d41a87eaf35d2da9d0b07d0f5", "96bc793a126569928f6df149f789706fe0f9744529a62178383a6a1aa426480c"),
     "3.0.0": ("09bc35ef41e1b8bf22d9fa9a4898eabf369f4e50", "77f0d11fdec89fbe0d054875de98783d602b3a5bbfbd341bdd51d7b41e14b58e"),

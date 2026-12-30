@@ -28,7 +28,7 @@ def build():
     drive = tuning()
     expected[f"{prefix}/tuning.json"] = json.dumps(drive, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     members += [src / "drive" / f"{stem}.gd" for stem in
-                ("stat_rules", "wild_tip", "shop_weights", "armory", "pilot", "weapons", "companion", "pet_tracks", "spectacle", "surge", "encore")]
+                ("stat_rules", "wild_tip", "shop_weights", "shop_limits", "armory", "pilot", "weapons", "companion", "pet_tracks", "spectacle", "surge", "encore")]
     for cue in LENGTHS:
         expected[f"{prefix}/audio/{cue}.pcm"] = samples(cue)
     for pet in drive["pets"]:

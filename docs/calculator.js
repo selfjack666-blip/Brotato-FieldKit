@@ -106,6 +106,22 @@ function calculate(baseline,selected,context={}){
  n.percent_damage=(100+n.percent_damage)*multi-100
  if(n.percent_damage>99999&&(multi>3||['martyr','invoice','circus','snakeeyes','scrapyard','disco','giantstar','insurance'].some(has)))
   n.percent_damage=Math.max(99999,rawDamage)
+ if(has('snakeeyes'))n.max_hp=Math.max(1,floor(n.max_hp/2))
+ if(has('ticket'))n.armor-=10
+ if(has('yeast'))n.speed-=30
+ if(has('scrapyard'))n.speed-=25
+ if(has('spool'))n.range-=150
+ if(has('abacus')&&n.attack_speed>0)n.attack_speed=floor(n.attack_speed/2)
+ if(has('circus'))n.armor-=2*Math.min(6,count.pets)
+ if(has('scope'))n.attack_speed-=40
+ if(has('lastgun'))n.armor-=6
+ if(has('invoice'))n.hp_regeneration=Math.min(0,n.hp_regeneration)
+ if(has('busbar'))n.dodge-=30
+ if(has('marrow'))n.lifesteal=Math.min(0,n.lifesteal)
+ if(has('bunker'))n.speed-=25
+ if(has('insurance'))n.armor-=8
+ if(has('reverse'))n.range-=100
+ if(has('disco'))n.speed-=5*Math.min(6,count.lanes)
  return n
 }
 function displayTotals(){

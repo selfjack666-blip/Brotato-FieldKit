@@ -316,6 +316,32 @@ def request_book(pets, rules):
     return dict(grid=grid, pairs=pairs, stats=labels)
 
 
+# Shared inventory quota. Costs match the final, non-recursive pass in
+# stat_rules and the guide. Native tradeoffs are called out here as well.
+STAKES = {
+    "yeast": ("速度 −30%", "−30% Speed"),
+    "scrapyard": ("速度 −25%", "−25% Speed"),
+    "spool": ("范围 −150", "−150 Range"),
+    "abacus": ("正攻速减半", "Halve positive Attack Speed"),
+    "dentures": ("失去全部正护甲", "Lose positive Armor"),
+    "circus": ("每只宠物 −2 护甲，最多 −12", "−2 Armor per pet, up to −12"),
+    "scope": ("攻速 −40%", "−40% Attack Speed"),
+    "snakeeyes": ("最大生命减半", "Halve Max HP"),
+    "lastgun": ("仅限单武器，护甲 −6", "One weapon only, −6 Armor"),
+    "invoice": ("正生命再生归零", "Lose positive HP Regen"),
+    "busbar": ("闪避 −30%", "−30% Dodge"),
+    "martyr": ("只剩 1 点最大生命", "Only 1 Max HP"),
+    "marrow": ("转化后正窃取归零", "Lose positive Life Steal after conversion"),
+    "bunker": ("速度 −25%", "−25% Speed"),
+    "giantstar": ("每波额外 1 只精英", "One extra elite per wave"),
+    "insurance": ("护甲 −8", "−8 Armor"),
+    "reverse": ("范围 −100", "−100 Range"),
+    "disco": ("每系 −5% 速度，最多 −30%", "−5% Speed per discipline, up to −30%"),
+    "ticket": ("护甲 −10", "−10 Armor"),
+    "glass": ("最大生命只留 1/5", "Keep 1/5 Max HP"),
+}
+
+
 def tuning():
     keys = {r["key"] for r in ARMS + RULES + WILD + GEAR + GADGETS + PETS}
     assert len(keys) == 54 and not keys.intersection(r["key"] for r in catalog()["entries"])
@@ -331,5 +357,7 @@ def tuning():
     rules = RULES + [dict(r, wild=True) for r in WILD]
     rules += [dict(g, buddy=p["key"]) for p,g in zip(PETS,GEAR)]
     rules += [dict(g, gadget=True) for g in GADGETS]
+    assert set(STAKES) == {r["key"] for r in WILD} | {"ticket", "glass"}
+    rules = [dict(row, risk=STAKES[row["key"]]) if row["key"] in STAKES else row for row in rules]
     return {"forms": forms, "pets": pets, "rules": rules, "requests": request_book(pets, rules),
             "arms": arms, "prices": [21, 40, 76, 144]}

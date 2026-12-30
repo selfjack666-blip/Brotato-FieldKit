@@ -22,6 +22,8 @@ func install(db):
 		Utils.fieldkit_keys[item.my_id_hash] = rule.key
 		ItemService.fieldkit_shelf[item.my_id_hash] = true
 		ItemService.fieldkit_catalog[item.my_id_hash] = item
+		if rule.has("risk"):
+			ItemService.fieldkit_stakes[item.my_id_hash] = item
 		db.rules.append(rule.key)
 	for row in book.pets:
 		db._register(row)

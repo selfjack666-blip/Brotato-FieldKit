@@ -28,7 +28,7 @@ def validate_build(package):
         prefix = "mods-unpacked/SpudLab-FieldKit/"
         assert all(n.startswith(prefix) and ".." not in n for n in names)
         assert len(set(names)) == len(names)
-        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=125, tres=5, gd=20, json=3, pcm=13, tscn=6)
+        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=125, tres=5, gd=21, json=3, pcm=13, tscn=6)
         assert not any(p in n for n in names for p in ("tests/", "lab/", "user://", ".import/"))
         data = json.loads(archive.read(prefix+"catalog.json"))
         assert len(data["links"]) == 15 and len(data["entries"]) == 42
@@ -45,6 +45,8 @@ def validate_build(package):
         assert set(book["grid"]) == set(book["pairs"]) == {r["key"] for r in tuning["rules"]+tuning["pets"] if r["limit"] == 1}
         assert all(k != v and v in book["grid"] for k,v in book["pairs"].items())
         assert book["grid"][-6:] == [book["pairs"][key] for key in book["grid"][-12:-6]]
+        stakes = [r for r in tuning["rules"] if "risk" in r]
+        assert len(stakes) == 20 and all(len(r["risk"]) == 2 and all(r["risk"]) and r["limit"] == 1 for r in stakes)
         assert len([r for r in tuning["rules"] if r.get("wild") and r["limit"] == 1]) == 18
         assert len([r for r in tuning["rules"] if r.get("gadget") and r["limit"] == 1]) == 6
         assert {r["buddy"]:r["key"] for r in tuning["rules"] if "buddy" in r} == {p["key"]:p["gear"] for p in tuning["pets"]}
@@ -73,7 +75,7 @@ def test_fingerprint(cases):
     key = sha256(json.dumps(cases).encode())
     sources = [ROOT/"verify.py", ROOT/"lab.py", *sorted((ROOT/"tests").glob("*.gd")),
                *sorted((ROOT/"tests").glob("*.tscn")), PROJECT/"project.godot"]
-    for version, mode in (("1.0.0","v1seed"),("2.0.0","v2seed"),("3.0.0","v30seed"),("3.1.0","v31seed"),("3.2.0","v32seed")):
+    for version, mode in (("1.0.0","v1seed"),("2.0.0","v2seed"),("3.0.0","v30seed"),("3.1.0","v31seed"),("3.2.0","v32seed"),("3.3.0","v33seed")):
         if mode in cases:
             sources.append(ROOT / "dist" / f"SpudLab-FieldKit-{version}.zip")
     for source in sources:

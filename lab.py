@@ -17,13 +17,13 @@ DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "
 ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume", "tune", "tune_again", "assists")
 WILD = ("wild", "wild_shop", "wild_reload", "v31seed", "v31resume", "gadgets", "choreography", "bonds", "glass_cannon", "practice")
 CONTROLLER = ("pad_menu","pad_shop","pad_load","pad_flight","pad_pair","pad_native","pad_trade")
-REQUESTS = ("request_odds", "requests", "request_shop", "request_preview", "v32seed", "v32resume")
+REQUESTS = ("quota", "v33seed", "v33resume", "request_odds", "requests", "request_shop", "request_preview", "v32seed", "v32resume")
 AUTOMATED = DRIVE + ENCORE + WILD + CONTROLLER + REQUESTS + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
              "listener", "listen_again")
 V1 = LOCAL / "fieldkit"
-HARNESS = "lab/fieldkit33"  # keep previous checkpoint scripts separate
+HARNESS = "lab/fieldkit34"  # keep previous checkpoint scripts separate
 
 
 def sync_file(source, target):
@@ -60,6 +60,7 @@ def profile_for(mode):
              "v2seed":"v2_save", "v2resume":"v2_save", "v3seed":"v3_save", "v3resume":"v3_save",
              "v30seed":"v30_save", "v30resume":"v30_save",
              "v31seed":"v31_save", "v31resume":"v31_save",
+             "v33seed":"v33_save", "v33resume":"v33_save",
              "v32seed":"v32_save", "v32resume":"v32_save",
              "wild_shop":"wild_save", "wild_reload":"wild_save",
              "pad_shop":"pad_save", "pad_load":"pad_save",
@@ -80,6 +81,8 @@ def run(mode, project, package, verbose=True):
         package = ROOT / "dist/SpudLab-FieldKit-3.1.0.zip"
     elif mode == "v32seed":
         package = ROOT / "dist/SpudLab-FieldKit-3.2.0.zip"
+    elif mode == "v33seed":
+        package = ROOT / "dist/SpudLab-FieldKit-3.3.0.zip"
     vanilla = mode == "control"
     mods = profile / "mods" / ("empty" if vanilla else package.stem)
     mods.mkdir(exist_ok=True, parents=True)

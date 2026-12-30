@@ -304,3 +304,79 @@ func test_request_preview():
 		if key in ["yeast","snakeeyes","lastgun"]:
 			print("REQUEST COMBO ",key," + ",other," hp=",at("max_hp")," attack=",at("attack_speed")," luck=",at("luck")," damage=",at("percent_damage"))
 	finish()
+
+
+func test_v33seed():
+	test_wild_shop()
+
+
+func test_v33resume():
+	test_wild_reload()
+
+
+func test_quota():
+	setup("arc",6)
+	RunData.current_wave=9
+	RunData.add_gold(6000,0)
+	set_raw("range",170)
+	set_raw("max_hp",61)
+	set_raw("attack_speed",35)
+	for key in ["spool","snakeeyes","giantstar","rollers"]:
+		RunData.forced_shop_items.append([db.objects[key],9])
+	check(ItemService.fieldkit_stakes.size()==20 and ItemService.fieldkit_count(0)==0,"twenty high stakes and fresh budget")
+	var shop=add_scene(RunData.get_shop_scene_path())
+	yield(wait_input(0.86),"completed")
+	var shelf=shop._get_shop_items_container(0)
+	var third=shelf.get_shop_item_node(2)
+	third.change_lock_status(true)
+	check(ItemService.fieldkit_select(db.objects.martyr.my_id_hash),"can request before purchase")
+	snapshot("risk_before")
+	for i in 2:
+		var card=shelf.get_shop_item_node(i)
+		var gold=RunData.get_player_gold(0)
+		var due=card.value
+		check("极限" in card.item_data.get_effects_text(0) and not card._button.disabled,"risk shown before paying")
+		card._button.emit_signal("pressed")
+		yield(wait_input(0.27),"completed")
+		check(RunData.get_player_gold(0)==gold-due and ItemService.fieldkit_count(0)==i+1,"deduct once for each slot")
+	check(at("range")==20 and at("attack_speed")==450 and at("max_hp")==30,"high multiplier with range and HP costs")
+	check(third.locked and third.active and third._button.disabled and third._steal_button.disabled,"locked card remains unlockable, purchase and steal blocked")
+	check(ItemService.fieldkit_request()==null and not ItemService.fieldkit_select(db.objects.martyr.my_id_hash),"full drops request and rejects another one")
+	var held=RunData.get_player_gold(0)
+	shelf.on_shop_item_buy_button_pressed(third)
+	shelf.on_shop_item_steal_button_pressed(third)
+	check(held==RunData.get_player_gold(0) and third.active and not db.inventory(0).gear.has("giantstar"),"no cost, roll or depletion on stale clicks")
+	snapshot("risk_full")
+	press(KEY_I)
+	yield(wait_input(0.23),"completed")
+	var sheet=shop.get_node("FieldKitRadio").request_sheet
+	sheet.select(db.requests.grid.find("martyr"))
+	sheet.confirm()
+	check(sheet.accept.disabled and ItemService.fieldkit_request()==null,"request panel also blocks full quota")
+	snapshot("risk_panel")
+	press(KEY_ESCAPE)
+	yield(wait_input(0.25),"completed")
+	third.change_lock_status(false)
+	var normal=shelf.get_shop_item_node(3)
+	normal._button.emit_signal("pressed")
+	yield(wait_input(0.26),"completed")
+	check(db.inventory(0).gear.has("rollers") and ItemService.fieldkit_count(0)==2,"ordinary items still available")
+	var leaks=0
+	for _roll in 120:
+		var args=ItemServiceGetShopItemsArgs.new([[],[],[],[]],0)
+		for slot in ItemService.get_player_shop_items(15,0,args):
+			if ItemService.fieldkit_stakes.has(slot[0].my_id_hash):
+				leaks+=1
+		if ItemService.fieldkit_stakes.has(ItemService.get_rand_item_of_tier(_roll%4,0).my_id_hash):
+			leaks+=1
+	check(leaks==0,"full removes all twenty from normal and fixed-tier offers")
+	RunData.remove_item(db.objects.snakeeyes,0)
+	shelf.reload_shop_items()
+	check(not third._button.disabled and at("max_hp")==61,"removing an item frees a slot and restores HP")
+	third._button.emit_signal("pressed")
+	yield(wait_input(0.27),"completed")
+	check(RunData.get_player_effect(Keys.extra_elite_next_wave_chance_hash,0)==100,"red giant uses native zone elite chance")
+	check(ItemService.fieldkit_count(0)==2,"released slot can be filled")
+	RunData.remove_item(db.objects.giantstar,0)
+	check(RunData.get_player_effect(Keys.extra_elite_next_wave_chance_hash,0)==0,"elite risk removed cleanly")
+	finish()

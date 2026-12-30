@@ -81,7 +81,7 @@ func draw():
 		cells.append(button)
 		var icon=ui.pic(button,db.objects[key].icon,12,4,61)
 		ui.box(button,25,64,35,4,rim,Color.transparent,0,2)
-		if owned.has(key) or banned(key):
+		if owned.has(key) or banned(key) or full(key):
 			icon.modulate.a=0.45
 			var tint=ui.MINT if owned.has(key) else ui.RED
 			ui.box(button,56,5,23,23,ui.INK,tint,2,11)
@@ -113,11 +113,17 @@ func decorate(i):
 	cells[i].add_stylebox_override("hover",ui.style(fill.lightened(0.14),ui.MINT if i==cursor else ui.PAPER,3,9))
 
 
+func full(key):
+	return ItemService.fieldkit_full(db.objects[key].my_id_hash,0)
+
+
 func status(key):
 	if owned.has(key):
 		return db.say("已拥有","Owned")
 	if banned(key):
 		return db.say("已禁用","Banned")
+	if full(key):
+		return db.say("极限已满","Slots full")
 	if stock.has(key):
 		return db.say("本店有售","In stock")
 	if key==target:
@@ -173,7 +179,9 @@ func describe():
 	if changed.empty():
 		ui.text(detail,db.say("当前搭配不会改变面板属性","No stat changes for this loadout"),38,338,815,80,25,ui.MUTE,1)
 	var note=db.say("按当前装备估算，不含诅咒效果，最多显示四项变化","Current loadout, no curse effects. Up to four changes.")
-	ui.text(detail,note,33,512,830,39,21,ui.MUTE)
+	if row.has("risk"):
+		note=db.say("极限道具 ","High stakes ")+str(ItemService.fieldkit_count(0))+"/2    "+row.risk[lang]
+	ui.text(detail,note,33,512,830,39,22 if row.has("risk") else 21,ui.RED if row.has("risk") else ui.MUTE)
 	partner=ui.button(detail,"",27,571,467,83,ui.GOLD)
 	partner.add_stylebox_override("hover",ui.style(Color("#594b32"),ui.GOLD,2,8))
 	partner.add_stylebox_override("pressed",ui.style(Color("#433623"),ui.GOLD,2,8))
@@ -186,7 +194,7 @@ func describe():
 	if not target.empty():
 		action=db.say("更换点播","Replace") if key!=target else db.say("取消点播","Cancel")
 	accept=ui.button(detail,db.hint("Enter","A")+"   "+action,513,571,356,83,ui.MINT,true,28)
-	accept.disabled=owned.has(key) or banned(key)
+	accept.disabled=owned.has(key) or banned(key) or full(key)
 	if accept.disabled:
 		accept.text=status(key)
 	accept.connect("pressed",self,"confirm")
