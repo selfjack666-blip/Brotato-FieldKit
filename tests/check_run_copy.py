@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import lab
+from overdrive import tuning
 from verify import validate_build
 
 
@@ -26,7 +27,10 @@ def main():
     if not state["has_run_state"] or state["is_coop_run"] or len(state["players_data"]) != 1:
         raise ValueError("Choose a backup of an unfinished solo run")
     player = state["players_data"][0]
+    stakes = {"item_fieldkit_" + row["key"] for row in tuning()["rules"] if "risk" in row}
     expected = dict(wave=state["current_wave"], danger=state["current_difficulty"], zone=state["current_zone"],
+                    stakes=sum(item["my_id"] in stakes for item in player["items"]),
+                    legacy="spudlab_fieldkit_skills_v1" not in state,
                     gold=player["gold"], items=signatures(player["items"]), weapons=signatures(player["weapons"]),
                     stock=signatures(slot[0] for slot in state["shop_items"][0] if slot and slot[0]))
     lab.HARNESS = "lab/fieldkit34-copy"

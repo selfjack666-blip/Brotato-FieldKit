@@ -25,7 +25,9 @@ func test_requests():
 		return
 	var expected=parse_json(f.get_as_text())
 	f.close()
-	if ZoneService.get_zone_data(int(expected.zone))==null:
+	# Missing zones fall back to the first zone in the native service.
+	var zone=ZoneService.get_zone_data(int(expected.zone))
+	if zone==null or zone.my_id!=expected.zone:
 		check(false,"zone unavailable in isolated project")
 		finish()
 		return
@@ -43,6 +45,15 @@ func test_requests():
 		check(radio!=null,"shop extension")
 		finish()
 		return
+	check(ItemService.fieldkit_count(0)==expected.stakes,"count all original high-stakes items")
+	if expected.stakes>=2:
+		var blocked=0
+		for id in ItemService.fieldkit_stakes:
+			if ItemService.fieldkit_full(id,0) and not ItemService.fieldkit_select(id):
+				blocked+=1
+		check(blocked==20,"full or over-cap save rejects all high-stakes requests")
+	if expected.legacy and expected.wave>1 and RunData.fieldkit_participates():
+		check(RunData.fieldkit_locked(RunData.fieldkit_skills()).empty(),"legacy participant keeps all four skills")
 	check(ItemService.fieldkit_request()==null,"no inherited request")
 	gamepad(9)
 	yield(wait_input(0.25),"completed")
@@ -61,6 +72,7 @@ func test_requests():
 	yield(wait_input(3.3),"completed")
 	var pilot=get_tree().current_scene.get_node_or_null("FieldKitPilot0")
 	check(RunData.current_wave==expected.wave+1 and RunData.wave_in_progress,"advance to the next wave")
+	check(ZoneService.current_zone.my_id==expected.zone,"actual gameplay loaded the saved zone")
 	check(pilot!=null and pilot._valid(),"live pilot after migration")
 	check(signatures(RunData.get_player_weapons_ref(0))==expected.weapons and signatures(RunData.get_player_items_ref(0))==expected.items,"loadout survives the wave transition")
 	finish()
