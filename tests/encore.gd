@@ -341,12 +341,30 @@ func test_finishers():
 		shot.global_position = start + Vector2.RIGHT.rotated(i*0.78)*300
 		shot.velocity = Vector2.RIGHT*0.1
 	prime_form(a,"guard")
-	check(f.finish() and p._invincibility_timer.time_left>1.1,"Reprisal shield")
+	var guard_started = a.seconds
+	var guard_hp = p.current_stats.health
+	var guard_end = []
+	check(abs(p._invincibility_timer.time_left-1.5)<0.02,"Bulwark starts with 1.5 seconds of protection")
+	check(f.finish() and abs(p._invincibility_timer.time_left-1.5)<0.02,"immediate Reprisal cannot shorten the existing shield")
+	# An ordinary hit can restart this same native timer. Observe its first
+	# expiry, even if the player is hit again while the screenshot is taken.
+	p._invincibility_timer.connect("timeout",self,"record_iframe_end",[guard_end,a],CONNECT_ONESHOT)
 	check(events.get("return_shot",0)==6 and events.get("return_fire",0)==6,"six native counter shots, not eight")
 	yield(get_tree().create_timer(0.18),"timeout")
+	check(guard_end.empty() and p._invincibility_timer.time_left>0.8 and p.current_stats.health==guard_hp,"shield stays up during counter shots")
 	snapshot("reprisal")
 	yield(get_tree().create_timer(1.45),"timeout")
-	check(p._invincibility_timer.is_stopped(),"guard ends")
+	print("RADIO REPRISAL start=",guard_started," expired=",guard_end," timer=",p._invincibility_timer.time_left," hp=",guard_hp,"->",p.current_stats.health)
+	check(guard_end.size()==1 and abs(guard_end[0]-guard_started-1.5)<0.10 and a.seconds>d.shield_end,"early Reprisal keeps the original shield expiry")
+	prime_form(a,"guard")
+	yield(get_tree().create_timer(0.55),"timeout")
+	guard_started = a.seconds
+	guard_end = []
+	check(p._invincibility_timer.time_left<1.1 and f.finish() and abs(p._invincibility_timer.time_left-1.2)<0.02,"later Reprisal extends the remaining shield")
+	p._invincibility_timer.connect("timeout",self,"record_iframe_end",[guard_end,a],CONNECT_ONESHOT)
+	yield(get_tree().create_timer(1.42),"timeout")
+	print("RADIO LATE REPRISAL start=",guard_started," expired=",guard_end)
+	check(guard_end.size()==1 and abs(guard_end[0]-guard_started-1.2)<0.10 and a.seconds>d.shield_end,"late Reprisal lasts 1.2 seconds")
 	prime_form(a,"mark")
 	former = strong.current_stats.health
 	var near_hp = near.current_stats.health
