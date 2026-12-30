@@ -27,23 +27,20 @@ WEAPONS = {
     "slingshot":"弹弓", "shredder":"粉碎者", "torch":"火把", "double_barrel_shotgun":"双管霰弹枪",
 }
 
-TIPS = {
-    "arc": ("装备尾翼后跑满 400 距离，在安全处急停，让追兵吃到来路上的电击。", "元素伤害、速度", "cell fin ember", "static ion"),
-    "rig": ("拿游标卡尺，站稳 0.8 秒打桩，从怪群侧面绕过去，把绊线拉到它们脚下。", "工程学、护甲", "tripod ruler wrench", "drone winch"),
-    "bloom": ("拿营养土后先把水果留在地上。每两秒射一轮刺，掉血再吃，最多留三枚。", "收获、最大生命", "loam cress nursery", "dew rhizome"),
-    "guard": ("拿拳击绷带。受伤后两秒内贴身击杀，夺回最多 6 点刚损失的生命。", "近战伤害、护甲", "gong wrap mitt", "parry salve"),
-    "mark": ("拿单筒镜。近身收一个，再拉远解决下一个，让额外三枪扫掉散兵。", "远程伤害、暴击率", "voucher lens prism", "tips salvo"),
-    "fuse": ("拿打火石，每第 8 次击杀触发连爆。把追兵引进密集的怪群再动手。", "元素伤害、爆炸范围", "clock flint ember", "ash flare"),
-}
-
-
+# The lead item comes from the same partner_weapon field used by the shop.
 BUILDS = {
-    "arc": ("rail", "volt", "flywheel axle", "逐电轨道枪配尾翼，急停电到敌人能返还 1 秒冲刺冷却。红武成型后，把追兵带回电轨。"),
-    "rig": ("hive", "aegis", "anchor twin", "蜂巢铳配游标卡尺，打桩时就能架炮。红武成型后再用冲刺架双炮台。"),
-    "bloom": ("sickle", "tuber", "rings tape", "丰收弯镰配营养土，成熟幼苗也能射刺。水果和幼苗共用三个位置。"),
-    "guard": ("ram", "maw", "anchor mirror", "拆城拳配拳击绷带，成功夺回生命时震地。堆护甲提高拳伤。"),
-    "mark": ("deed", "magnet", "ticket fold", "催债左轮配单筒镜，额外的第三枪变为催债狙击。幸运转暴击要付 10 点护甲。"),
-    "fuse": ("nova", "blister", "idle glass", "逆火花筒配打火石，连爆第一跳点燃附近一枚烟花。拿最后一滴之前，先算好还能剩多少血。"),
+    "arc": ("rail", "volt", "flywheel axle", "static ion", "元素伤害、速度",
+            "跑满 400 距离，把追兵引成一条线。急停放电，命中就能缩短 1 秒冲刺冷却。"),
+    "rig": ("hive", "aegis", "anchor twin", "drone winch", "工程学、护甲",
+            "站稳 0.8 秒打桩，再从怪群侧面跑开。桩上架起炮台，身后拉出 3 秒绊线。"),
+    "bloom": ("sickle", "tuber", "rings tape", "dew rhizome", "收获、最大生命",
+              "先别吃水果，让它和成熟幼苗每 2 秒射一轮刺。两者共用 3 个位置，掉血后再收割。"),
+    "guard": ("ram", "maw", "anchor mirror", "parry salve", "近战伤害、护甲",
+              "受伤后有 2 秒反击。贴身击杀可夺回最多 6 点刚损失的生命，实际回血时再震地一次。"),
+    "mark": ("deed", "magnet", "ticket fold", "tips salvo", "远程伤害、暴击率",
+             "先在 180 距离内收掉一只，再拉到 350 以外击杀。额外三枪中，第三枪会变成催债狙击。"),
+    "fuse": ("nova", "blister", "idle glass", "ash flare", "元素伤害、爆炸范围",
+             "第 8 次击杀前，把怪群引到烟花旁。连爆第一跳会引燃附近一枚烟花，最多连爆 3 次。"),
 }
 
 
@@ -67,13 +64,14 @@ def generate():
         data["entries"].append(dict(gun, kind="arm", labels=[tags], prices=drive["prices"]))
     assert len({row["key"] for row in data["entries"]}) == len(data["entries"]) == 101
     assert sum(row["kind"]=="good" for row in data["entries"]) == 59
+    starters = {r["partner_weapon"]: r["key"] for r in data["entries"] if "partner_weapon" in r}
+    assert set(starters) == {arm["key"] for arm in drive["arms"]}
     for row in data["entries"]:
         if row["kind"] == "hero":
             row["weapons"] = [WEAPONS[k] for k in row["weapons"]]
-            tip, scale, goods, chips = TIPS[row["key"]]
-            gun, pet, rules, combo = BUILDS[row["key"]]
-            row.update(tip=tip, scale=scale, goods=goods.split(), picks=chips.split(),
-                       kit=[gun, pet, *rules.split()], combo=combo)
+            gun, pet, rules, chips, scale, tip = BUILDS[row["key"]]
+            row.update(tip=tip, scale=scale, opener=starters[gun], picks=chips.split(),
+                       kit=[gun, pet, *rules.split()])
         folder = ROOT / "art" if row.get("legacy") else ROOT / "art/radio"
         icon = (folder / (row["key"] + ".png")).read_bytes()
         row["img"] = "data:image/png;base64," + b64encode(icon).decode("ascii")

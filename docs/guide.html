@@ -60,6 +60,14 @@ button,input,.match,.tags span,kbd{border-radius:7px}.box,details,.tile,.roster 
 .tags span{background:#26352a;color:#bcdf96}.tags .neg{background:#46282a;color:#ff9c90}
 #plan{background:#202b24;border-color:#48594a}kbd{background:#373739;border-color:#515151}
 .kit.lead{margin:5px 0 9px;gap:2px 10px}.kit.lead span{color:var(--paper);font-size:15px;margin-right:0}.kit.lead img{width:42px;height:42px}
+.kit.lead button{display:flex;gap:7px;align-items:center;padding:4px 10px 4px 6px;color:var(--paper);font-size:15px}
+.kit.lead button small{color:var(--mint);font-size:13px}
+.kit.lead button:hover,.kit.lead button:focus-visible{border-color:var(--mint)}
+.follow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.follow button{display:flex;gap:5px;align-items:center;justify-content:center;padding:4px;font-size:14px;color:var(--mute)}
+.follow button:hover,.follow button:focus-visible{color:var(--paper);border-color:var(--mint)}
+.follow img{width:32px;height:32px}
+@media(max-width:1220px){.follow{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tierbar{max-width:615px}.tierbar [data-key="0"]{--accent:#ddd!important}.tierbar [data-key="1"]{--accent:#84c7f5!important}.tierbar [data-key="2"]{--accent:#d9a0fa!important}.tierbar [data-key="3"]{--accent:#ff867a!important}
 .level0{border-top:3px solid #cecece}.level1{border-top:3px solid #75bdf5}.level2{border-top:3px solid #ca8aff}.level3{border-top:3px solid #ff7964}
 .weaponstats,.scales,.summary{display:flex;flex-wrap:wrap;gap:5px 14px}.weaponstats{justify-content:space-between;padding:9px 12px;border-radius:6px;background:#171719}
@@ -378,14 +386,16 @@ function roster(){
  document.documentElement.style.setProperty('--tone',hues[hero])
  $('crew').innerHTML=db.lanes.map((k,i)=>btn(k,img(k)+'<div><strong>'+name(k)+'</strong><small>0'+(i+1)+'　'+names[k]+'</small></div>',hero===k)).join('')
  $('hero').innerHTML='<div class="pill">'+img(hero)+'<div><h2>'+a.name[0]+'</h2>'+tags(a)+'</div></div>'+
+ '<div class="sep"><b>推荐开局</b>　<small>优先堆'+a.scale+'</small><div class="kit lead">'+
+ '<span>'+img(a.kit[0])+name(a.kit[0])+'</span>'+
+ '<button id="opener" type="button" data-request="'+a.opener+'">'+img(a.opener)+name(a.opener)+'<small>点播位置 ↗</small></button></div>'+
+ '<p class="desc">'+a.tip+'</p></div>'+
  '<div class="ability sep"><b>天赋</b><p>'+a.skill[0]+'</p></div>'+
  '<div class="ability"><b class="gold">Q '+a.active[0]+'</b><p>'+a.command[0]+'</p></div>'+
  '<div class="ability"><b>主系专精</b><p>'+a.mastery[0]+'</p></div>'+
  '<div class="ability"><b>超频 · '+db.forms[hero].name[0]+'</b><p>'+db.forms[hero].detail[0]+'，持续 5 秒</p></div>'+
  '<div class="ability"><b class="gold">R '+db.forms[hero].finisher[0]+'</b><p>'+db.forms[hero].finish_tip[0]+'</p></div>'+
- '<div class="sep"><b>推荐开局</b><div class="kit lead">'+a.kit.map(g=>'<span>'+img(g)+name(g)+'</span>').join('')+'</div><p class="desc">'+a.combo+'</p></div>'+
- '<div class="sep"><b>打法</b>　<small>优先堆'+a.scale+'</small><p class="desc">'+a.tip+'</p>'+
- '<div class="kit">'+a.goods.map(g=>'<span>'+img(g)+name(g)+'</span>').join('')+'</div></div>'+
+ '<div class="sep"><b>后续搭配</b><div class="follow">'+[db.requests.pairs[a.opener],...a.kit.slice(1)].map(g=>'<button type="button" data-request="'+g+'" aria-label="查看点播位置 '+name(g)+'">'+img(g)+name(g)+'</button>').join('')+'</div></div>'+
  '<div class="sep"><b>起始武器</b><p class="desc">可选六把新武器。原有选择包括'+a.weapons.join(' · ')+'，具体以本机解锁为准。</p></div>'+
  '<div class="sep" id="shortcut"></div>'
  mix()
@@ -477,6 +487,10 @@ function navigate(id){
  if(!$('library').hidden){lane='all';goodsKind='all';$('search').value='';filterItems()}
  window.scrollTo(0,0)
 }
+$('hero').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-request]')
+ if(b)requests.open(b.dataset.request)
+})
 byKey('crew',k=>{
  hero=k
  extra=extra.filter(id=>id!==k)

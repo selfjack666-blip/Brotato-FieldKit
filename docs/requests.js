@@ -113,6 +113,7 @@ const requests=(()=>{
  function open(k){
   select(k)
   document.querySelector('[data-page="requests"]').click()
+  gridButton(current).focus({preventScroll:true})
  }
  return {show,open}
 })()

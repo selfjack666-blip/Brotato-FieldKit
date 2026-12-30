@@ -31,6 +31,22 @@ function exercise(){
   let seen=new Set()
   for(let primary of db.lanes){
    focus('crew',primary)
+   const pick=rows[primary], first=pick.opener
+   insist(rows[first].partner_weapon===pick.kit[0]&&rows[first].lane===primary,'signature item '+primary)
+   insist($('opener').textContent.includes(name(first)),'first purchase '+primary)
+   fit()
+   tap('#opener')
+   insist(page==='requests'&&$('request-item').textContent.includes(name(first))&&$('request-desc').textContent.includes(name(pick.kit[0])),'shop shortcut '+primary)
+   fit()
+   select('pair')
+   const next=[...document.querySelectorAll('#hero .follow button')]
+   insist(next.length===4,'follow-ups '+primary)
+   for(const el of next){
+    el.click()
+    insist(page==='requests'&&document.activeElement.dataset.key===el.dataset.request&&$('request-item').textContent.includes(name(el.dataset.request)),'shortcut '+el.dataset.request)
+    select('pair')
+   }
+   insist(hero===primary,'keep hero on return')
    focus('partners',primary)
    insist(!extra.length && $('effects').textContent.includes('专精'),'mastery')
    for(let k of db.lanes.filter(v=>v!==primary)){
