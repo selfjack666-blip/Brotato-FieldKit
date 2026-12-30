@@ -12,7 +12,7 @@ from lab import AUTOMATED, PROJECT, REQUESTS, ROOT, V1, profile_for, run, stage
 # Cases that share a profile are consecutive, with the writer always first.
 QUICK = ("buy", "resume", "check_demo", "crew", "native", "draft", "rejoin",
          "market", "v1seed", "legacy", "route", "buddy", "check_radio", "handoff",
-         "repeat", "field", "arena", "showcase", "visual", "edges", "slam", "check_casts", "control", "loaded",
+         "repeat", "field", "arena", "showcase", "visual", "edges", "slam", "signature", "check_casts", "control", "loaded",
          "listener", "listen_again", "forge", "odds", "drive_shop", "flight", "arsenal",
          "red", "overclock", "pad", "pets", "kennel", "pets_again", "v2seed", "v2resume",
          "v3seed", "v3resume", "v30seed", "v30resume", "encore", "finishers", "circuit",

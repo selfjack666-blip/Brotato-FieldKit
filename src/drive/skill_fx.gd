@@ -2,7 +2,7 @@ extends Node2D
 # One floor layer under Entities. The pilot also paints the moving parts on
 # its own canvas. These snapshots contain no actors, timers or gameplay RNG.
 enum Part { CLOUD, BOLT, HUB, GUN, FLOWER, LEAF, GLOVE, STONE, JAW, BRASS, ROCKET, SMOKE, GRIP, SCOPE, BARREL, FLARE }
-const DURATION = {"arc":0.77, "rig":5.0, "bloom":0.91, "guard":0.96, "mark":0.74, "fuse":1.42}
+const DURATION = {"arc":1.08, "rig":5.0, "bloom":2.24, "guard":0.96, "mark":0.81, "fuse":1.64}
 const INK = Color("#22192c")
 const HOT = Color("#fffad9")
 const GOLD = Color("#ffcd43")
@@ -22,6 +22,10 @@ var origin = Vector2.ZERO
 var points = []
 var guns = []
 var fireworks = []
+var hops = []
+var beat = 0.0
+var inside = true
+var paid = false
 
 
 func begin(key, now, center, path, barrels, delay, radius):
@@ -32,6 +36,10 @@ func begin(key, now, center, path, barrels, delay, radius):
 	age = 0.0
 	origin = center
 	points = path
+	beat = 0.0
+	inside = true
+	paid = false
+	hops = [0.0] if lane=="arc" else []
 	fireworks.clear()
 	guns.clear()
 	if lane == "rig":
@@ -44,6 +52,7 @@ func begin(key, now, center, path, barrels, delay, radius):
 func clear_cast():
 	lane = ""
 	points = []
+	hops.clear()
 	guns.clear()
 	fireworks.clear()
 	update()
@@ -55,7 +64,7 @@ func step(now):
 	age = now - birth
 	if age >= DURATION[lane]:
 		clear_cast()
-	elif lane != "rig":
+	else:
 		update()
 
 
@@ -99,6 +108,8 @@ func _draw():
 	match lane:
 		"arc":
 			_storm(ProgressData.settings.projectile_opacity)
+		"rig":
+			_crossfire(ProgressData.settings.projectile_opacity)
 		"bloom":
 			_garden(ProgressData.settings.explosion_opacity)
 		"guard":
@@ -126,8 +137,16 @@ func paint(canvas, center):
 
 
 
-# Thunderstorm. The instant chain is resolved by Battle. Each subsequent
-# flash travels over those exact points, even if a victim has already died.
+# A new spark appears only when Battle resolves the next link.
+func jump(position_hit, now):
+	if lane=="arc" and points.size()<9:
+		points.append(position_hit)
+		hops.append(now-birth)
+
+
+func bloom_beat(now, in_range):
+	beat = now-birth
+	inside = in_range
 func _bolt(start, end, strength, phase):
 	if strength<0.03 or start.distance_squared_to(end)<2:
 		return
@@ -154,8 +173,8 @@ func _storm(opacity):
 	_bolt(origin+Vector2.UP*185,here,opacity*_fade(age,0.24,0.47),frame)
 	for i in points.size():
 		var at = points[i]
-		var t = age-0.033*i
-		var alpha = opacity*max(0.47*_fade(age,0.08,0.3),_fade(t,0.09,0.37) if t>=0.0 else 0.0)
+		var t = age-hops[i]
+		var alpha = opacity*_fade(t,0.09,0.32)
 		_bolt(here,at,alpha,i+frame)
 		here = at
 		if t<0.0 or t>0.48:
@@ -170,7 +189,7 @@ func _storm(opacity):
 
 
 func _cloud(canvas,opacity):
-	var t = age/0.77
+	var t = age/0.91
 	var scale_up = 0.62+0.38*_ease(age/0.14)
 	var pos = origin+Vector2(sin(17*age)*5,-158-31*scale_up-19*t*t)
 	var alpha = opacity*_fade(t,0.48,1.0)
@@ -180,7 +199,7 @@ func _cloud(canvas,opacity):
 		_part(canvas,Part.BOLT,puff+Vector2(side*(12+t*15),51+31*t),47*scale_up,side*0.4,alpha)
 	_part(canvas,Part.CLOUD,pos,147*scale_up,-0.09+sin(19*age)*0.08,alpha)
 	for i in points.size():
-		var dt = age-i*0.033
+		var dt = age-hops[i]
 		if dt>=0 and dt<0.36:
 			var at = points[i]+Vector2(15,-43-52*dt)
 			_glint(canvas,at,-1.05+dt,29*_fade(dt,0.06,0.36),GOLD,opacity)
@@ -205,7 +224,22 @@ func fire(i, center, target):
 	gun.previous = _aim(gun)
 	gun.turn = base.direction_to(target).angle()
 	gun.shot = age
-	return base+base.direction_to(target)*57
+	gun.from = base+base.direction_to(target)*46
+	gun.to = target
+
+
+func _crossfire(opacity):
+	if opacity<0.025:
+		return
+	for gun in guns:
+		var t = age-gun.shot
+		if t<0.0 or t>0.2:
+			continue
+		var alpha = opacity*_fade(t,0.063,0.20)
+		var u = _ease(t/0.16)
+		var start = gun.from.linear_interpolate(gun.to,0.9*u)
+		_streak(self,start,gun.to,GOLD,9*alpha,alpha)
+		_glint(self,gun.to,0.9,47*alpha,ORANGE,alpha)
 
 
 func _turrets(canvas, center, opacity):
@@ -243,7 +277,18 @@ func _turrets(canvas, center, opacity):
 func _garden(opacity):
 	if opacity<=0.025:
 		return
-	var a = opacity*_fade(age,0.42,0.87)
+	var a = opacity*_fade(age,1.82,2.23)
+	var elapsed = age-beat
+	var pulse = _fade(elapsed,0.04,0.39)
+	if pulse>0.01:
+		var ring = 315*(1.0-0.81*_ease(elapsed/0.39))
+		draw_arc(origin,ring,0,TAU,64,Color(HOT,pulse*a),5,true)
+		if inside and beat>0.0:
+			for side in [-1,1]:
+				var at = origin+Vector2(71*side,-52-131*elapsed)
+				for dir in [Vector2.RIGHT,Vector2.UP]:
+					draw_line(at-dir*18,at+dir*18,Color(INK,pulse*a),15,true)
+					draw_line(at-dir*18,at+dir*18,Color(GREEN,pulse*a),8,true)
 	var r = 315*_ease(age/0.34)
 	for i in 10:
 		var angle = i*TAU/10
@@ -266,12 +311,14 @@ func _garden(opacity):
 		var head = vine[10]
 		var growing = _ease((t-0.22)*1.6)
 		if i%2==0:
-			_part(self,Part.FLOWER,head,(82+10*sin(age*12+i))*growing,angle-1.2*growing,a)
+			_part(self,Part.FLOWER,head,(69+22*pulse+9*sin(age*12+i))*growing,angle-1.2*growing,a)
 		else:
 			_part(self,Part.LEAF,head,73*growing,angle+0.44,a)
 
 
 func _harvest(canvas,opacity):
+	if age>=0.91 or opacity<0.025:
+		return
 	var alpha = opacity*_fade(age,0.41,0.90)
 	for pt in points:
 		var v = _ease(age/0.52)
@@ -427,18 +474,27 @@ func _snipe(canvas,opacity):
 			_streak(canvas,p,q,VIOLET,10,alpha)
 			_streak(canvas,2*end-p,2*end-q,VIOLET,10,alpha)
 	_glint(canvas,end,-PI/4,66*_fade(age,0.07,0.27),GOLD,alpha)
+	if paid and age>0.13:
+		# Four gold ticks fly back to the gun for the four refunded seconds.
+		for i in 4:
+			var v = clamp((age-0.13-0.045*i)/0.49,0.0,1.0)
+			var tick = end.linear_interpolate(start,v)+Vector2.UP*(49+i*17)*sin(PI*v)
+			_glint(canvas,tick,v*PI,28*sin(PI*v),GOLD,opacity)
 
 
 
 # Finale. Live shells drive their own flight and the actual detonation
 # starts each flower. An early detonation cannot leave a phantom rocket.
-func rocket(canvas, at, remaining, radius):
+func rocket(canvas, at, remaining, radius, fuse):
 	var opacity = ProgressData.settings.explosion_opacity
 	if opacity<0.025:
 		return
 	canvas.draw_arc(at, radius, 0, TAU, 52, Color(ORANGE,opacity*0.45), 3, true)
 	canvas.draw_arc(at, radius, -PI/2, -PI/2 + TAU*remaining, 48, Color(HOT,opacity*0.62), 3, true)
-	var t = _ease(age/0.265)
+	var local_time = age-max(0.0,fuse-0.30)
+	if local_time<0.0:
+		return
+	var t = _ease(local_time/0.25)
 	var axis = origin.direction_to(at)
 	var tail = origin+Vector2.UP*40
 	var pt = at
@@ -447,8 +503,8 @@ func rocket(canvas, at, remaining, radius):
 		var pos = tail.linear_interpolate(at,u)+Vector2.UP*(126*sin(u*PI))
 		if j==0:
 			pt = pos
-		elif age<0.34:
-			canvas.draw_circle(pos,15-j,Color(ORANGE,opacity*(1-0.11*j)*_fade(age,0.23,0.34)))
+		elif local_time<0.30:
+			canvas.draw_circle(pos,15-j,Color(ORANGE,opacity*(1-0.11*j)*_fade(local_time,0.21,0.30)))
 			canvas.draw_circle(pos,8-j,Color(HOT,opacity))
 	_part(canvas,Part.ROCKET,pt,74+7*sin(age*23),axis.x*(0.41+0.28*sin(t*PI)),opacity)
 	_glint(canvas,pt+Vector2(-axis.x*9,35),PI/2,14+(1.0-remaining)*19,GOLD,opacity)

@@ -20,7 +20,7 @@ CONTROLLER = ("pad_menu","pad_shop","pad_load","pad_flight","pad_pair","pad_nati
 REQUESTS = ("partners", "trinkets", "trinkets_reload", "skills", "lottery", "lottery_reload", "radio_entry", "quota", "v33seed", "v33resume", "request_odds", "requests", "request_shop", "request_preview", "v32seed", "v32resume")
 AUTOMATED = DRIVE + ENCORE + WILD + CONTROLLER + REQUESTS + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
-             "native", "handoff", "repeat", "tour", "edges", "slam", "check_casts", "control", "loaded",
+             "native", "handoff", "repeat", "tour", "edges", "slam", "signature", "check_casts", "control", "loaded",
              "listener", "listen_again")
 V1 = LOCAL / "fieldkit"
 HARNESS = "lab/fieldkit34"  # keep previous checkpoint scripts separate

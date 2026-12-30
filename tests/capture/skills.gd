@@ -2,15 +2,15 @@ extends "res://lab/opening.gd"
 # Editor-only targets. The real mod handles Q, damage, healing and drawing.
 const ROLES = ["arc","rig","bloom","guard","mark","fuse"]
 const CAPTIONS = [
-	"闪电连锁，扫过九个目标",
-	"双管展开，移动连射 5 秒",
-	"收割幼苗，额外回复 3 生命",
+	"闪电跳跃，同一敌人只劈一次",
+	"双炮交叉，移动扫射 5 秒",
+	"收割幼苗，留在花园里分次回血",
 	"巨拳砸地，命中回复 4 生命",
-	"狙击悬赏目标，波及附近敌人",
-	"引爆烟花，六枚礼炮依次炸开"
+	"主弹击杀悬赏目标，冷却减 4 秒",
+	"六枚礼炮绕身顺时针炸开"
 ]
 const ZOOM = [0.64,0.68,0.75,0.93,0.63,0.78]
-const AFTER = [72,126,72,84,72,96]
+const AFTER = [72,126,137,84,72,106]
 const PREROLL = 24
 
 
@@ -153,6 +153,14 @@ func test_skillfilm():
 			yield(VisualServer,"frame_post_draw")
 			if tick>=PREROLL:
 				travel+=previous.distance_to(p.global_position)
+				if tick==PREROLL+6 and lane=="arc":
+					check(a.hit_count-hits in [2,3],"lightning traveling through the group")
+				if tick==PREROLL+12 and lane=="bloom":
+					check(a.totals.healing-healed==5,"reap and first beat")
+				if tick==PREROLL+68 and lane=="bloom":
+					check(a.totals.healing-healed==6,"second beat")
+				if tick==PREROLL+29 and lane=="fuse":
+					check(a.cast_fx.fireworks.size()==2,"first two rockets popped before the rest")
 				if impact<0 and a.hit_count>hits:
 					impact=frame_number
 			previous=p.global_position
@@ -177,6 +185,7 @@ func test_skillfilm():
 				check(impact-first-PREROLL in [10,11],"slam lands at 0.18s within one rendered frame")
 			"mark":
 				check(landed>=3 and bounty==3,"bounty and splash")
+				check(events.get("cash_out",0)==1 and a.ready_in<10,"primary bullet earns one refund")
 			"fuse":
 				check(events.get("finale",0)==6 and events.get("detonation",0)-pops>=7 and duration>=1.5,"existing and six new fireworks")
 		get_tree().paused=true

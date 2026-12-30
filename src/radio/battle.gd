@@ -9,6 +9,11 @@ const MAX_FX = 70
 const MAX_SHELLS = 32
 const SLAM_DELAY = 0.18
 const SLAM_RADIUS = 296.0
+const LINK_INTERVAL = 0.07
+const GARDEN_RADIUS = 315.0
+const GARDEN_BEAT = 0.9
+const SALUTE_FIRST = 0.30
+const SALUTE_INTERVAL = 0.14
 # Godot 3 uses button 9 for clicking the right stick (not the trigger).
 var db
 var world
@@ -49,6 +54,13 @@ var cast_fx
 var slam_at = -1.0
 var slam_center = Vector2.ZERO
 var slam_pad = false
+var storm_ids = {}
+var storm_origin = Vector2.ZERO
+var storm_power = 0.0
+var next_link = -1.0
+var garden_origin = Vector2.ZERO
+var next_pulse = -1.0
+var pulses_left = 0
 var pet_tracks
 var form = ""
 var settled = false
@@ -164,6 +176,10 @@ func _settle():
 		db.last_wave = {"player":RunData.players_data[slot].get_instance_id(), "wave":RunData.current_wave,
 			"stats":totals.duplicate(true), "active":abilities.duplicate(), "links":pairs.duplicate(), "skill":skill}
 	settled = true
+	storm_ids.clear()
+	next_link = -1.0
+	next_pulse = -1.0
+	pulses_left = 0
 	slam_at = -1.0
 	slam_pad = false
 	if is_instance_valid(cast_fx):
@@ -336,12 +352,16 @@ func _damage(enemy, value, source=""):
 			_credit(source,result)
 
 
-func _target(origin, radius, ignore = [], far = false):
+func _target(origin, radius, ignore = [], far = false, half = 0):
 	var chosen = null
 	var limit = radius * radius
 	var best = -1.0 if far else limit
 	for enemy in spawner.get_all_enemies():
-		if not _alive(enemy) or enemy in ignore:
+		if not _alive(enemy):
+			continue
+		if not ignore.empty() and ignore.has(enemy.get_instance_id() if ignore is Dictionary else enemy):
+			continue
+		if half!=0 and (enemy.global_position.x-origin.x)*half<0.0:
 			continue
 		var dist = origin.distance_squared_to(enemy.global_position)
 		if dist <= limit and ((far and dist > best) or (not far and dist <= best)):
@@ -350,12 +370,18 @@ func _target(origin, radius, ignore = [], far = false):
 	return chosen
 
 
-func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, start = null, source = "", path = null):
+func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, start = null, source = ""):
 	var origin = pilot.global_position if start == null else start
 	var targets = []
 	var power = _power(lane)*scale
+	var crossfire = key=="rig" and cast_fx!=null and cast_fx.lane=="rig"
 	for i in n:
-		var enemy = _target(origin, radius, targets, far)
+		# The left arm covers the right flank and vice versa. If a side
+		# is empty the cannon can still fire at a distinct nearby enemy.
+		var half = (1 if i==0 else -1) if crossfire and i<2 else 0
+		var enemy = _target(origin, radius, targets, far, half)
+		if enemy==null and half!=0:
+			enemy = _target(origin, radius, targets)
 		if enemy == null:
 			break
 		targets.append(enemy)
@@ -364,11 +390,9 @@ func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, star
 		if lane == "rig":
 			from += Vector2(-46 if i % 2 == 0 else 46, -27)
 		var point = destination + Vector2(0,-15)
-		if path != null:
-			path.append(point)
+		if crossfire:
+			cast_fx.fire(i, origin, point)
 		else:
-			if key=="rig" and cast_fx!=null and cast_fx.lane=="rig":
-				from = cast_fx.fire(i, origin, point)
 			_line(from, point, lane)
 		_damage(enemy, power, source if source!="" else key)
 		if chain:
@@ -530,16 +554,61 @@ func _input(event):
 	get_tree().set_input_as_handled()
 
 
+# Resolve one real jump at a time. Only instance ids survive a kill;
+# no delayed attack retains a target that can die between physics ticks.
+func _jump(origin, path):
+	var enemy = _target(origin, 740, storm_ids)
+	if enemy==null:
+		return false
+	storm_origin = enemy.global_position
+	storm_ids[enemy.get_instance_id()] = true
+	path.append(storm_origin+Vector2.UP*15)
+	_damage(enemy, storm_power)
+	return true
+
+
+func _step_cast():
+	if next_link>=0.0 and seconds>=next_link:
+		var jump = []
+		if _jump(storm_origin, jump):
+			cast_fx.jump(jump[0], seconds)
+			next_link += LINK_INTERVAL
+		if jump.empty() or storm_ids.size()>=9:
+			storm_ids.clear()
+			next_link = -1.0
+	if pulses_left>0 and seconds>=next_pulse:
+		pulses_left -= 1
+		next_pulse += GARDEN_BEAT
+		var inside = pilot.global_position.distance_squared_to(garden_origin)<=GARDEN_RADIUS*GARDEN_RADIUS
+		if inside:
+			_heal(1)
+		cast_fx.bloom_beat(seconds, inside)
+	if slam_at>=0 and seconds>=slam_at:
+		slam_at = -1.0
+		drive.cue("counter")
+		if slam_pad:
+			db.controls.buzz("cast")
+			slam_pad = false
+		if _burst(slam_center, SLAM_RADIUS, "guard", 2.55, "", false)>0:
+			_heal(4)
+
+
 func use_skill():
 	if not _valid() or skill.empty() or ready_in > 0 or not learned("cast"):
 		return false
 	var center = pilot.global_position
 	var trigger = true
+	var cash_out = false
 	var path = []
 	var salve_ready = modules.has("salve") and pilot.current_stats.health*2 < pilot.max_stats.health
 	match skill:
 		"arc":
-			trigger = _strike("thunder", "arc", 9, 740, 2.25, true, false, null, "", path) > 0
+			storm_ids.clear()
+			storm_power = _power("arc")*2.25
+			trigger = _jump(center,path)
+			if trigger:
+				next_link = seconds + LINK_INTERVAL
+				_count("thunder")
 		"rig":
 			heat = 5.0
 			clocks.rig = seconds
@@ -547,8 +616,12 @@ func use_skill():
 			for i in range(growth.size()-1, -1, -1):
 				path.append(growth[i].pos)
 				_reap(i)
-			_heal(3)
-			_burst(center, 315.0, "bloom", 1.55, "", false)
+			# Three one-point heals in total. Sprouts still pay immediately.
+			garden_origin = center
+			pulses_left = 2
+			next_pulse = seconds + GARDEN_BEAT
+			_heal(1)
+			_burst(center, GARDEN_RADIUS, "bloom", 1.55, "", false)
 		"guard":
 			# Lock the ground under the caster, not the enemies. The same
 			# physics clock drives the descent, area hit and healing.
@@ -561,7 +634,10 @@ func use_skill():
 			if enemy != null:
 				var spot = enemy.global_position
 				path.append(spot)
+				var locked = enemy==bounty and bounty_ttl>0.0
 				_damage(enemy, _power("mark")*2.8)
+				# Only the direct bullet can refund time, never collateral kills.
+				cash_out = locked and not _alive(enemy)
 				_burst(spot, 175.0, "mark", 1.0, "", false)
 			else:
 				trigger = false
@@ -569,7 +645,7 @@ func use_skill():
 			for i in range(shells.size()-1, -1, -1):
 				_detonate(i)
 			for i in 6:
-				_drop(center + Vector2.RIGHT.rotated(i*PI/3.0)*209, 0.35+i*0.085, 1.15, "finale")
+				_drop(center + Vector2.RIGHT.rotated(i*PI/3.0)*209, SALUTE_FIRST+i*SALUTE_INTERVAL, 1.15, "finale")
 	if not trigger:
 		ready_in = 0.22
 		_announce(db.say("射程内没有目标", "No target in reach"))
@@ -606,8 +682,12 @@ func use_skill():
 	if gear.has("twin") or gear.has("rings"):
 		bursts.emit("nest",center,128,bursts.MINT,0.42)
 	ready_in = COOLDOWN
+	if cash_out:
+		ready_in -= 4.0
+		cast_fx.paid = true
+		_count("cash_out")
 	totals.skills += 1
-	_announce(db.entries[skill].active[db.language()])
+	_announce(db.entries[skill].active[db.language()]+("  -4s" if cash_out else ""))
 	return true
 
 
@@ -634,14 +714,7 @@ func _physics_process(delta):
 	bursts.step(seconds)
 	if cast_fx!=null:
 		cast_fx.step(seconds)
-	if slam_at>=0 and seconds>=slam_at:
-		slam_at = -1.0
-		drive.cue("counter")
-		if slam_pad:
-			db.controls.buzz("cast")
-			slam_pad = false
-		if _burst(slam_center, SLAM_RADIUS, "guard", 2.55, "", false)>0:
-			_heal(4)
+		_step_cast()
 	if is_instance_valid(pet_tracks):
 		pet_tracks.step(seconds)
 	if drive!=null:
@@ -834,7 +907,7 @@ func _draw():
 						draw_circle(spot,13-j*2,Color(tint,a*(1.0-j*0.16)))
 			continue
 		if bomb.source=="finale" and cast_fx!=null and cast_fx.lane=="fuse":
-			cast_fx.rocket(self, at, remaining, bomb.r)
+			cast_fx.rocket(self, at, remaining, bomb.r, bomb.length)
 			continue
 		_ring(at, bomb.r, Color(tint,0.58), 2.5)
 		draw_arc(at, bomb.r, -PI/2.0, -PI/2.0 + TAU*remaining, 50, Color(LIGHT,0.78), 3.0, true)

@@ -398,7 +398,7 @@ func test_arena():
 		var anim = a.cast_fx
 		check(anim.lane==role and anim.atlas.get_size()==Vector2(768,768) and anim.get_parent()==a.bursts, role+" floor effect and atlas ready")
 		if role=="arc":
-			check(anim.points.size()>0 and anim.points.size()<=9,"thunder follows real hits")
+			check(anim.points.size()==1 and anim.hops.size()==1,"only first thunder hit lands at cast")
 		if role=="mark":
 			check(anim.points.size()==1 and anim.points[0] is Vector2,"snapshot bounty impact without retaining target")
 		if role == "rig":
@@ -413,7 +413,7 @@ func test_arena():
 		if role == "fuse":
 			yield(get_tree().create_timer(0.68),"timeout")
 			snapshot("finale")
-			yield(get_tree().create_timer(0.11),"timeout")
+			yield(get_tree().create_timer(0.32),"timeout")
 			check(anim.fireworks.size()==6,"six actual finale blasts")
 		yield(get_tree().create_timer(0.4),"timeout")
 		print("ARENA ",role, " passive damage ",before," total ",a.totals)
@@ -1344,6 +1344,93 @@ func test_repeat():
 	check(actor.totals.events.get("rig_bloom",0)>=1 and actor.totals.events.harvest>=1, "sentry harvested a mature sprout")
 	check(actor.hud.link_label.text.find("自动温室")>=0 and actor.hud.indicator.text.empty(),"live link takes priority over bounty hint")
 	snapshot("harvest")
+	finish()
+
+
+# Clock-boundary checks with one real player, real enemies and the same
+# cast routines as the live arena. Step time explicitly to isolate each rule.
+func test_signature():
+	setup("rig")
+	trained_fixture()
+	DebugService.no_enemies = true
+	RunData.remove_weapon(RunData.get_player_weapons_ref(0)[0],0)
+	var bridge = Node.new()
+	get_tree().root.add_child(bridge)
+	get_tree().current_scene = bridge
+	get_tree().change_scene(MenuData.game_scene)
+	yield(get_tree().create_timer(0.5),"timeout")
+	var a = get_tree().current_scene.get_node("FieldKitPilot0")
+	var fx = a.cast_fx
+	a.set_physics_process(false)
+	var home = a.pilot.global_position
+	var west = spawn_near(a,381,PI,5000)
+	var east = spawn_near(a,221,0,5000)
+	var close = spawn_near(a,158,0.13,5000)
+	a.ready_in = 0
+	check(a.use_skill() and a.heat==5.0,"five seconds of mobile crossfire")
+	a._strike("rig","rig",2,550)
+	check(west.current_stats.health<5000 and close.current_stats.health<5000 and east.current_stats.health==5000,"crossfire covers both sides even with two closer targets on the right")
+	check(fx.guns[0].to.x>home.x and fx.guns[1].to.x<home.x,"arms point across the player")
+	west.global_position = home+Vector2(-1380,0)
+	var prev = a.hit_count
+	a._strike("rig","rig",2,550)
+	check(a.hit_count==prev+2 and east.current_stats.health<5000,"both arms can cover a single occupied flank")
+	a.seconds += 5.11
+	fx.step(a.seconds)
+	check(fx.lane.empty() and fx.guns.empty(),"fully retract the barrels")
+
+	a.skill = "arc"
+	a.ready_in = 0
+	prev = a.hit_count
+	check(a.use_skill() and a.hit_count==prev+1,"one initial lightning strike")
+	east.global_position = home+Vector2(-1400,0)
+	# A new arrival during a jump can be targeted instead.
+	var late = spawn_near(a,198,PI/2,5000)
+	a.seconds += a.LINK_INTERVAL
+	a._step_cast()
+	check(late.current_stats.health<5000 and a.hit_count==prev+2 and fx.hops.size()==2,"next link finds a current target")
+	a.seconds += a.LINK_INTERVAL
+	a._step_cast()
+	check(a.next_link<0 and a.storm_ids.empty() and a.hit_count==prev+2,"no repeat lightning even when the chain runs out of enemies")
+
+	a.skill = "bloom"
+	a.ready_in = 0
+	a.pilot.current_stats.health = 3
+	check(a.use_skill() and a.pilot.current_stats.health==4,"first garden beat is immediate")
+	a.pilot.global_position = home+Vector2(0,370)
+	a.seconds += a.GARDEN_BEAT
+	a._step_cast()
+	check(a.pilot.current_stats.health==4 and not fx.inside and a.pulses_left==1,"miss one beat outside garden")
+	a.pilot.global_position = home
+	a.seconds += a.GARDEN_BEAT
+	a._step_cast()
+	check(a.pilot.current_stats.health==5 and fx.inside and a.pulses_left==0,"re-enter for the last beat only")
+
+	a.skill = "mark"
+	a.ready_in = 0
+	a.bounty = close
+	a.bounty_ttl = 3.0
+	var splash = spawn_near(a,215,0.06,1)
+	check(a.use_skill() and not a._alive(splash) and a._alive(close) and a.ready_in==14 and not fx.paid,"collateral kills do not refund cooldown")
+	a.ready_in = 0
+	close.current_stats.health = 1
+	check(a.use_skill() and a.ready_in==10 and fx.paid,"direct bounty kill refunds four seconds")
+	a.ready_in = 0
+	late.current_stats.health = 1
+	check(a.use_skill() and a.ready_in==14 and not fx.paid,"unmarked fallback kill cannot refund")
+
+	a.skill = "fuse"
+	a.ready_in = 0
+	check(a.use_skill() and a.shells.size()==6 and fx.fireworks.empty(),"only six initial rockets")
+	check(abs(a.shells.back().time-a.seconds-1.0)<0.001,"clockwise cycle ends one second after cast")
+	var pos = a.shells[2].pos
+	a._detonate(2)
+	check(fx.fireworks.size()==1 and fx.fireworks[0].at==pos and a.shells.size()==5,"early ignition at the actual shell without a duplicate")
+	a._drop(home,0.9,1.0,"firecracker")
+	a._detonate(5)
+	check(fx.fireworks.size()==1,"item charges cannot masquerade as the Q salute")
+	a._settle()
+	check(a.storm_ids.empty() and fx.fireworks.empty() and a.pulses_left==0,"cast state released on settlement")
 	finish()
 
 

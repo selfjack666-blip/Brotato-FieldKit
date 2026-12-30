@@ -116,7 +116,7 @@ def main():
         frames, digest, messages = record(args.package, tmp, Path(harness), out / "skills.log")
         clip = tmp / "skills.mp4"
         video, chapters = encode(frames, messages, clip)
-        for lane, offset in zip(HEROES, (6, 23, 12, 4, 7, 36)):
+        for lane, offset in zip(HEROES, (18, 23, 18, 4, 5, 44)):
             lead = round(chapters[lane]["press"] * FPS)
             frame = lead + offset
             if lane == "guard":
