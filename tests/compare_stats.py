@@ -19,9 +19,11 @@ def vectors(rules, book):
     stats = [s[0] for s in STATS.values()]
     keys = [r["key"] for r in rules]
     samples = [[], keys] + [[key] for key in keys]
-    # All 190 pairs in both purchase orders, including excluded old inventories.
+    # All 190 pairs in two different contexts, including excluded old inventories.
+    first_pair = len(samples)
     for a, b in combinations([r["key"] for r in rules if "risk" in r], 2):
         samples.extend([[a,b], [b,a]])
+    end_pair = len(samples)
     for _ in range(480):
         samples.append(rng.sample(keys, rng.choice([2, 3, 4, 6, 8, 12, 20, 30, 38])))
     # Exercise the same set semantics as the guide, including pets that
@@ -39,7 +41,13 @@ def vectors(rules, book):
         context = dict(whites=rng.randint(0,60), guns=guns, reds=rng.randint(0,min(6,guns)), pets=rng.randint(0,9),
                        lanes=rng.randint(0,6), wave=rng.choice([1, 3, 4, 7, 8, 16, 19, 20, 21, 34, 140]))
         cases.append(dict(before=base, items=pick, context=context))
-    return cases
+    # Keep the original probes, and replay each pair in the opposite order
+    # with identical starting stats, wave, weapons, white items and pets.
+    mirrors = []
+    for i in range(first_pair, end_pair):
+        mirrors.append((i, len(cases)))
+        cases.append(dict(cases[i], items=cases[i]["items"][::-1]))
+    return cases, mirrors
 
 
 def main():
@@ -52,7 +60,7 @@ def main():
         basic = json.loads(archive.read("mods-unpacked/SpudLab-FieldKit/catalog.json"))["entries"]
     rules = tuning["rules"] + [r for r in basic if r["kind"]=="good"]
     entries = rules + [dict(p, kind="pet") for p in tuning["pets"]]
-    samples = vectors(rules, tuning["requests"])
+    samples, mirrors = vectors(rules, tuning["requests"])
     folder = lab.PROJECT / lab.HARNESS
     source = (ROOT/"tests/challenges/compare_stats.gd").read_text(encoding="utf8")
     (folder/"compare_stats.gd").write_text(source.replace("res://lab/","res://"+lab.HARNESS+"/"),encoding="utf8")
@@ -75,6 +83,11 @@ process.stdout.write(JSON.stringify(db.cases.map(s=>calculate(s.before,new Set(s
     assert len(actual)==len(guide)==len(samples) and validate_build(package)==digest
     for i, (a,b) in enumerate(zip(actual,guide)):
         assert len(a)==16 and a==b,(samples[i],{key:(a[key],b.get(key)) for key in a if a[key]!=b.get(key)})
+    pairs = {frozenset(samples[i]["items"]) for i, _ in mirrors}
+    assert len(pairs) == 190 and len(mirrors) == 2 * len(pairs)
+    for left, right in mirrors:
+        assert actual[left] == actual[right], (samples[left], actual[left], actual[right])
+    print(f"PASS {len(pairs)} pairs, {len(mirrors)} order checks on identical inputs")
     print(f"PASS {len(samples)} builds x 16 stats = {16*len(samples)} matches, package {digest}")
 
 
