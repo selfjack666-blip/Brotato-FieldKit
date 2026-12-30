@@ -44,6 +44,9 @@ def validate_build(package):
         assert len(book["grid"]) == 60 and len(book["stats"]) == 16
         ordinary = [r for r in data["entries"] if r["kind"] == "good"]
         assert len(ordinary) == 12 and all(r["limit"] == 1 for r in ordinary)
+        assert Counter(r["tracking"] for r in ordinary) == dict(DAMAGE_DEALT=10, HEALTH_RECOVERED=1, MATERIALS_GAINED=1)
+        assert all(r["tracking"] == {"wrap": "HEALTH_RECOVERED", "voucher": "MATERIALS_GAINED"}.get(r["key"], "DAMAGE_DEALT") for r in ordinary)
+        assert [r["key"] for r in ordinary if "partner_weapon" in r] == book["grid"][30:36]
         assert {r["partner_weapon"] for r in ordinary if "pair_text" in r} == {r["key"] for r in tuning["arms"]}
         assert set(book["grid"]) == set(book["pairs"]) == {r["key"] for r in tuning["rules"]+tuning["pets"]+ordinary if r["limit"] == 1}
         assert all(k != v and v in book["grid"] for k,v in book["pairs"].items())

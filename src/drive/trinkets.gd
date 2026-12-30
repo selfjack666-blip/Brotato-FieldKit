@@ -43,6 +43,7 @@ func kill(point):
 		var hp=a.pilot.current_stats.health
 		a._heal(paid)
 		if hp<a.pilot.current_stats.health:
+			a._credit("wrap",a.pilot.current_stats.health-hp)
 			counter=_tier("ram")
 		a._count("wrap")
 	if a.gear.has("lens") and a.seconds>=lens_ready:
@@ -78,7 +79,7 @@ func step(center,moved):
 		lens_fire=false
 		var rank=_tier("deed")
 		a._strike("lens","mark",2 if rank>0 else 3,780,0.80)
-		if rank>0 and a.drive.arsenal._release({"key":"deed","rank":rank}):
+		if rank>0 and a.drive.arsenal._release({"key":"deed","rank":rank,"source":"lens"}):
 			a._count("lens_deed")
 	if spark!=null and a.seconds>=fuse:
 		_ignite()
@@ -106,7 +107,7 @@ func _brake(center,moved):
 				for i in range(1,tracks.size()):
 					var hit=Geometry.get_closest_point_to_segment_2d(enemy.global_position,tracks[i-1],tracks[i])
 					if hit.distance_squared_to(enemy.global_position)<66*66:
-						a._damage(enemy,damage)
+						a._damage(enemy,damage,"fin")
 						connected=true
 						break
 			if connected and _tier("rail")>0:
@@ -151,7 +152,7 @@ func _measure(center):
 		if contact.distance_squared_to(enemy.global_position)<=43*43:
 			wire_hits[enemy.get_instance_id()]=true
 			a._flash(contact,34,a.db.hues.rig)
-			a._damage(enemy,damage)
+			a._damage(enemy,damage,"ruler")
 			a._count("wire_hit")
 
 
@@ -189,7 +190,7 @@ func _ignite():
 				a._detonate(i)
 				a._count("flint_nova")
 				break
-	a._burst(point,108,"fuse",0.65)
+	a._burst(point,108,"fuse",0.65,"flint")
 	a._count("flint")
 	var target=a._target(point,295) if hops>0 else null
 	if target==null:
@@ -201,14 +202,40 @@ func _ignite():
 
 
 func paint(center):
-	if distance>=400:
-		a.draw_line(center+Vector2(-16,6),center+Vector2(16,6),a.db.hues.arc,4,true)
+	var opacity=ProgressData.settings.projectile_opacity
+	if opacity<=0:
+		return
+	var ink=Color(a.INK,opacity)
+	# A charged brake shows two short vanes behind the runner. They
+	# vanish on release, leaving the flash itself to describe the hit.
+	if distance>=400 and tracks.size()>1:
+		var dir=tracks[-2].direction_to(center)
+		var side=dir.tangent()
+		var light=Color(a.db.hues.arc,opacity)
+		for i in 2:
+			var point=center-dir*(42+13*i)+Vector2(0,-8)
+			for sign_value in [-1,1]:
+				var end=point-dir*10+side*12*sign_value
+				a.draw_line(point,end,ink,7,true)
+				a.draw_line(point,end,light,3.5,true)
 	if peg!=null:
-		a.draw_circle(peg,10,a.INK)
-		a.draw_circle(peg,6,a.db.hues.rig)
+		var gold=Color(a.db.hues.rig,opacity)
 		if wire_until>a.seconds:
-			var tip=peg+(center-peg).clamped(580)
-			a.draw_line(peg,tip,a.INK,6,true)
-			a.draw_line(peg,tip,a.db.hues.rig,3,true)
+			var span=(center-peg).clamped(580)
+			var cross=span.normalized().tangent()*5
+			a.draw_line(peg,peg+span,ink,6,true)
+			a.draw_line(peg,peg+span,gold,3,true)
+			for i in range(1,int(span.length()/80)+1):
+				var notch=peg+span.normalized()*80*i
+				a.draw_line(notch-cross,notch+cross,ink,5,true)
+				a.draw_line(notch-cross,notch+cross,gold,2,true)
+			# The ring runs down over the actual three-second window.
+			a.draw_arc(peg,19,-PI/2,-PI/2+TAU*min(1.0,(wire_until-a.seconds)/3.0),24,gold,3,true)
+		a.draw_line(peg+Vector2(0,7),peg+Vector2(0,-22),ink,9,true)
+		a.draw_line(peg+Vector2(0,4),peg+Vector2(0,-19),gold,4,true)
+		a.draw_circle(peg+Vector2(0,-14),10,ink)
+		a.draw_circle(peg+Vector2(0,-14),6,gold)
 	if regain>0 and a.seconds<deadline:
-		a.draw_arc(center,44,-PI/2,-PI/2+PI*(deadline-a.seconds),20,a.db.hues.bloom,3,true)
+		var until=-PI/2+PI*(deadline-a.seconds)
+		a.draw_arc(center,44,-PI/2,until,28,ink,6,true)
+		a.draw_arc(center,44,-PI/2,until,28,Color(a.db.hues.bloom,opacity),3,true)

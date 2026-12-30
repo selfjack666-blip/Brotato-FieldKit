@@ -120,6 +120,9 @@ func test_requests():
 		check(false,"open request board")
 		finish()
 		return
+	check(menu.grid[menu.cursor]=="fin" and menu.matches.has("fin") and ItemService.fieldkit_request()==null,"equipped rail suggests a fin without ordering it")
+	gamepad(JOY_XBOX_Y)
+	yield(wait_input(),"completed")
 	check(menu.cells.size()==60 and menu.grid[menu.cursor]=="yeast" and menu.kit.wave==4,"RS opens 60 requests, estimates the next wave")
 	snapshot("request_yeast")
 	press(KEY_TAB)
@@ -228,6 +231,9 @@ func test_request_shop():
 	gamepad(9)
 	yield(wait_input(0.16),"completed")
 	check(radio.direct_request and radio.offers.empty(),"shop RS opens requests without drawing cards")
+	check(radio.request_sheet.cursor==30 and ItemService.fieldkit_request()==null,"offer the signature item without committing")
+	gamepad(JOY_XBOX_Y)
+	yield(wait_input(),"completed")
 	gamepad(JOY_XBOX_A)
 	gamepad(JOY_XBOX_B)
 	yield(wait_input(0.2),"completed")
@@ -341,6 +347,15 @@ func test_quota():
 	set_raw("range",170)
 	set_raw("max_hp",61)
 	set_raw("attack_speed",35)
+	var carry=Utils.fieldkit_bag(0,true)
+	carry.own={"yeast":true,"scrapyard":true,"bunker":true,"disco":true}
+	for lanes in [0,2,6]:
+		carry.lanes=lanes
+		var result=Utils.fieldkit_resolve(carry)
+		var cost=carry.base[Keys.stat_speed_hash]-result[Keys.stat_speed_hash]
+		check(cost==(60 if lanes==6 else 55),"older runs pay only the two largest movement costs "+str(lanes))
+	carry.own={"bunker":true,"scrapyard":true}
+	check(Utils.fieldkit_resolve(carry)[Keys.stat_speed_hash]==carry.base[Keys.stat_speed_hash]-50,"legal pairs still pay both slowdowns")
 	for key in ["spool","snakeeyes","giantstar","rollers"]:
 		RunData.forced_shop_items.append([db.objects[key],9])
 	check(ItemService.fieldkit_stakes.size()==20 and ItemService.fieldkit_count(0)==0,"twenty high stakes and fresh budget")
@@ -524,6 +539,20 @@ func test_skills():
 func test_lottery():
 	setup("vanilla")
 	check(not RunData.get_state().has(RunData.FIELDKIT_RECORD),"untouched native save contains no progress payload")
+	for first in ["anchor","rollers","deed"]:
+		setup("vanilla")
+		RunData.current_wave=7
+		if first=="deed":
+			RunData.add_weapon(db.families.deed[0],0)
+		else:
+			RunData.add_item(db.objects[first],0)
+		var joined=RunData.get_state()
+		check(joined.has(RunData.FIELDKIT_RECORD),"serialize entry before the first fight "+first)
+		RunData.resume_from_state(joined)
+		check(RunData.fieldkit_locked(RunData.fieldkit_skills()).size()==4,"shop reload cannot skip bounties "+first)
+		joined.erase(RunData.FIELDKIT_RECORD)
+		RunData.resume_from_state(joined)
+		check(RunData.fieldkit_locked(RunData.fieldkit_skills()).empty(),"retain legacy skill access "+first)
 	setup("arc",6)
 	ProgressData.settings.holding_button=false
 	var progress=RunData.fieldkit_skills(true)
@@ -594,12 +623,26 @@ func test_lottery_reload():
 	finish()
 
 
+func tally(key):
+	return RunData.tracked_item_effects[0].get(db.objects[key].my_id_hash,0)
+
+
+func has_tally(key):
+	var item=RunData.get_player_item(db.objects[key].my_id_hash,0)
+	var amount=tally(key)
+	if item==null or amount<=0:
+		return false
+	var line=item._get_tracking_text(0)
+	return not line.empty() and Text.get_formatted_number(amount) in line and line in item.get_effects_text(0)
+
+
 func test_trinkets():
 	setup("vanilla")
 	DebugService.no_enemies=true
 	RunData.remove_weapon(RunData.get_player_weapons_ref(0)[0],0)
 	for key in ["fin","ruler","loam","wrap","lens","flint"]:
 		check(db.objects[key].max_nb==1 and not db.entries[key].detail[0].empty(),"single ordinary trigger "+key)
+		check(db.objects[key]._get_tracking_text(0).empty(),"no zero tally on new card "+key)
 		RunData.add_item(db.objects[key],0)
 	set_raw("max_hp",180)
 	set_raw("hp_regeneration",0)
@@ -679,7 +722,80 @@ func test_trinkets():
 	check(tools.ignition==0 and tools.hops<=2,"a busy chain cannot light its own next fuse")
 	yield(wait_input(1.16),"completed")
 	check(e.get("flint",0)==3 and tools.spark==null,"chain ends after three blasts")
+	var total=0
+	for key in ["fin","ruler","loam","lens","flint"]:
+		check(has_tally(key),"native damage tooltip "+key)
+		total+=tally(key)
+	check(total==a.totals.damage and total>0,"all five direct effects credited once")
+	check(has_tally("wrap") and tally("wrap")==6,"only health restored is credited")
+	var target=held_foe(a,200,PI/4,1)
+	var previous=tally("fin")
+	a._damage(target,2500,"fin")
+	check(tally("fin")==previous+1,"do not credit overkill")
 	print("TRINKETS hits=",e," damage=",a.totals.damage)
+	ProgressData.save_run_state()
+	yield(wait_input(0.46),"completed")
+	check(ProgressData.saved_run_state.has_run_state,"save the native counters")
+	finish()
+
+
+func test_trinkets_reload():
+	if not ProgressData.saved_run_state.has_run_state:
+		check(false,"missing tactical item save")
+		finish()
+		return
+	# Resolve the saved combat end state before generating its first shop.
+	RunData.resume_from_state(ProgressData.saved_run_state)
+	for locale in ["zh","en"]:
+		TranslationServer.set_locale(locale)
+		for key in ["fin","ruler","loam","lens","flint","wrap"]:
+			check(has_tally(key),"localized native counter after reload "+key+" "+locale)
+	check(tally("wrap")==6,"health count survives a new process")
+	TranslationServer.set_locale("zh")
+	var shop=add_scene(RunData.get_shop_scene_path())
+	yield(wait_input(0.84),"completed")
+	for key in ["fin","ruler","loam","wrap","lens","flint"]:
+		var cell=match_item(shop._get_gear_container(0),db.objects[key].my_id)
+		check(cell!=null,"owned inventory icon "+key)
+		if cell!=null:
+			Utils.focus_player_control(cell,0)
+			yield(wait_input(0.27),"completed")
+			var popup=shop._get_item_popup(0)
+			check(popup.visible and popup._item_data==cell.item,"native popup shows the tracked item "+key)
+			var scroll=popup._panel.get_description_scroll()
+			var bar=scroll.get_v_scrollbar()
+			print("TALLY ",key," height=",bar.max_value," available=",bar.page," overflow=",max(0,bar.max_value-bar.page))
+			check(bar.page>0 and bar.max_value<=bar.page,"full Chinese item detail without scrolling "+key)
+			snapshot("tally_"+key)
+	shop.queue_free()
+	setup("vanilla")
+	check(tally("fin")==0 and tally("wrap")==0,"new run clears totals")
+	DebugService.no_enemies=true
+	RunData.remove_weapon(RunData.get_player_weapons_ref(0)[0],0)
+	for key in ["cell","tripod","clock","cress","gong","voucher"]:
+		RunData.add_item(db.objects[key],0)
+	begin_arena(false)
+	yield(wait_input(2.5),"completed")
+	var a=get_tree().current_scene.get_node("FieldKitPilot0")
+	var target=held_foe(a,144,0,400000)
+	var point=target.global_position
+	a._charge("cell",505,500,2,0.90)
+	a._strike("tripod","rig",1,660,1.35)
+	a._counter("gong")
+	a._plant(point,"cress")
+	a._reap(a.growth.size()-1)
+	a._drop(point,0.1,1.0,"clock")
+	a._detonate(a.shells.size()-1)
+	var total=0
+	for key in ["cell","tripod","clock","cress","gong"]:
+		check(has_tally(key),"original tactical item credits damage "+key)
+		total+=tally(key)
+	check(total==a.totals.damage,"all five other damage sources credited once")
+	for i in 20:
+		var victim=held_foe(a,245,PI*i/10,1)
+		victim.take_damage(200,TakeDamageArgs.new(0))
+	yield(wait_input(0.42),"completed")
+	check(has_tally("voucher") and tally("voucher")==3,"native materials counter for twenty kills")
 	finish()
 
 

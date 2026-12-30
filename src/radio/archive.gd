@@ -254,6 +254,8 @@ func _register(row):
 	data.can_be_looted = not is_chip
 	data.unlocked_by_default = not is_chip
 	data.name = data.my_id.to_upper()
+	if row.has("tracking"):
+		data.tracking_text=row.tracking
 	data.icon = _image(key)
 	data.effects = []
 	data._generate_hashes()

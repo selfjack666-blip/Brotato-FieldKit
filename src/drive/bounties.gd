@@ -2,6 +2,7 @@ extends "res://singletons/run_data.gd"
 
 # The only persistent values are the four capped counters of this run.
 # A draw completes one missing skill. No wallet, ticket or extra save file.
+var fieldkit_skill_gear = {}
 const FIELDKIT_RECORD = "spudlab_fieldkit_skills_v1"
 const FIELDKIT_GOALS = {"dash":800.0,"cast":28.0,"rewind":90.0,"finish":3.0}
 
@@ -44,9 +45,30 @@ func fieldkit_draw_skill(seed_value):
 	return chosen
 
 
+func fieldkit_participates():
+	if is_coop_run or players_data.size()!=1:
+		return false
+	var hero=get_player_character(0)
+	if hero!=null and hero.my_id.begins_with("character_fieldkit_"):
+		return true
+	for item in get_player_items_ref(0):
+		if item.my_id.begins_with("item_fieldkit_module_"):
+			return true
+		if item.my_id.begins_with("item_fieldkit_") and fieldkit_skill_gear.has(item.my_id.trim_prefix("item_fieldkit_")):
+			return true
+	for weapon in get_player_weapons_ref(0):
+		if weapon.weapon_id.begins_with("weapon_fieldkit_"):
+			return true
+	return false
+
+
 func get_state() -> Dictionary:
 	var state=.get_state()
 	var progress=fieldkit_skills()
+	# Saving immediately after joining in a shop must serialize zeroes.
+	# Otherwise this new run would look like a pre-bounty save on reload.
+	if progress.empty() and fieldkit_participates():
+		progress=fieldkit_skills(true)
 	if not progress.empty():
 		state[FIELDKIT_RECORD]=progress.duplicate()
 	return state
@@ -62,16 +84,7 @@ func resume_from_state(state: Dictionary) -> void:
 		for key in FIELDKIT_GOALS:
 			var value=saved.get(key,0.0)
 			progress[key]=clamp(float(value),0.0,FIELDKIT_GOALS[key]) if typeof(value) in [TYPE_INT,TYPE_REAL] else 0.0
-	elif current_wave>1:
-		# Existing mod runs had immediate skills. Preserve that entitlement
-		# without granting it to a native run which joins the radio later.
-		var hero=get_player_character(0)
-		var member=hero!=null and hero.my_id.begins_with("character_fieldkit_")
-		for item in get_player_items_ref(0):
-			if item.my_id.begins_with("item_fieldkit_module_"):
-				member=true
-		for weapon in get_player_weapons_ref(0):
-			if weapon.weapon_id.begins_with("weapon_fieldkit_"):
-				member=true
-		if member:
-			players_data[0].set_meta(FIELDKIT_RECORD,FIELDKIT_GOALS.duplicate())
+	elif current_wave>1 and fieldkit_participates():
+		# Legacy participants already had immediate access, including
+		# original characters who joined via equipment only.
+		players_data[0].set_meta(FIELDKIT_RECORD,FIELDKIT_GOALS.duplicate())

@@ -21,6 +21,7 @@ var abilities = {}
 var pairs = []
 var gear = {}
 var trinkets
+var tracked={}
 var totals = {"damage":0, "healing":0, "materials":0, "skills":0, "kills":0, "events":{}}
 var seconds = 0.0
 var ready_in = 2.0
@@ -83,7 +84,7 @@ func configure(archive, scene, player_index, loadout):
 		skill = db.arms[loadout.arsenal[0]].lane
 	if skill.empty():
 		for key in gear:
-			if key in ["anchor","tape","axle"] or db.entries[key].get("gadget",false):
+			if RunData.fieldkit_skill_gear.has(key):
 				skill = db.entries[key].lane
 				break
 	form = skill if loadout.chips.empty() else db.entries[loadout.chips.back()].lane
@@ -103,6 +104,13 @@ func configure(archive, scene, player_index, loadout):
 
 
 func _ready():
+	# Earlier saves contain copies without tracking_text. Reuse the game's
+	# own inventory line, numeric formatting, per-player save and retry data.
+	for item in RunData.get_player_items_ref(slot):
+		var key=db.identities.get(item.my_id,"")
+		if gear.has(key) and db.entries[key].has("tracking"):
+			item.tracking_text=db.entries[key].tracking
+			tracked[key]=item.my_id_hash
 	for key in ["fin","ruler","loam","wrap","lens","flint"]:
 		if gear.has(key):
 			trinkets=load(db.home.plus_file("drive/trinkets.gd")).new(self)
@@ -183,6 +191,16 @@ func _announce(message):
 	feedback_until = seconds + 1.55
 
 
+func _credit(key,amount):
+	if amount<=0 or not tracked.has(key):
+		return
+	var id=tracked[key]
+	# Lazy keys keep zero-value rows off unpurchased shop cards.
+	if not RunData.tracked_item_effects[slot].has(id):
+		RunData.tracked_item_effects[slot][id]=0
+	RunData.add_tracked_value(slot,id,amount)
+
+
 func _heal(amount):
 	if not _valid():
 		return
@@ -237,7 +255,9 @@ func _killed(enemy, args):
 		_pay(2)
 	if gear.has("voucher") and totals.kills % 20 == 0:
 		_count("voucher")
+		var wallet=RunData.get_player_gold(slot)
 		_pay(3)
+		_credit("voucher",RunData.get_player_gold(slot)-wallet)
 	if modules.has("ash") and totals.kills % 8 == 0:
 		_drop(where, 1.3, 0.9, "ash")
 
@@ -261,7 +281,7 @@ func _hurt(_who, value, _knockback, _crit, dodge, protected_hit, _armor, _args, 
 func _counter(key):
 	if _valid():
 		_count(key)
-		_burst(pilot.global_position, 202, "guard", 1.0)
+		_burst(pilot.global_position, 202, "guard", 1.0, key)
 
 
 func _stat(key):
@@ -288,7 +308,7 @@ func _power(lane):
 	return max(1, amount * max(0.1, 1.0 + _stat(Keys.stat_percent_damage_hash)/100.0))
 
 
-func _damage(enemy, value):
+func _damage(enemy, value, source=""):
 	if not _alive(enemy):
 		return
 	var args = DAMAGE_ARGS.new(slot)
@@ -299,6 +319,8 @@ func _damage(enemy, value):
 	totals.damage += result
 	if result > 0:
 		hit_count += 1
+		if source!="":
+			_credit(source,result)
 
 
 func _target(origin, radius, ignore = [], far = false):
@@ -329,7 +351,7 @@ func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, star
 		if lane == "rig":
 			from += Vector2(-46 if i % 2 == 0 else 46, -27)
 		_line(from, destination + Vector2(0,-15), lane)
-		_damage(enemy, power)
+		_damage(enemy, power, "loam" if key=="loam_sickle" else key)
 		if chain:
 			origin = destination
 	if not targets.empty():
@@ -337,7 +359,7 @@ func _strike(key, lane, n, radius, scale = 1.0, chain = false, far = false, star
 	return targets.size()
 
 
-func _burst(center, radius, lane, scale):
+func _burst(center, radius, lane, scale, source=""):
 	var r2 = radius*radius
 	var power = _power(lane)*scale
 	var hits = 0
@@ -353,7 +375,7 @@ func _burst(center, radius, lane, scale):
 	_flash(center, radius, db.hues[lane])
 	for enemy in spawner.get_all_enemies().duplicate():
 		if _alive(enemy) and center.distance_squared_to(enemy.global_position) <= r2:
-			_damage(enemy, power)
+			_damage(enemy, power, source)
 			hits += 1
 	return hits
 
@@ -361,7 +383,7 @@ func _burst(center, radius, lane, scale):
 func _plant(origin, source):
 	if growth.size() >= 8:
 		growth.pop_front()
-	growth.append({"pos":origin, "ready":seconds+2.0, "expires":seconds+13.0})
+	growth.append({"pos":origin, "source":source, "ready":seconds+2.0, "expires":seconds+13.0})
 	_count(source)
 
 
@@ -369,7 +391,7 @@ func _reap(i):
 	var sprout = growth[i]
 	growth.remove(i)
 	_heal(3 if _master("bloom") else 2)
-	_burst(sprout.pos, 220.0, "bloom", 1.0)
+	_burst(sprout.pos, 220.0, "bloom", 1.0, sprout.get("source",""))
 	_count("harvest")
 	if drive!=null:
 		drive.arsenal.on_harvest(sprout.pos)
@@ -384,14 +406,14 @@ func _drop(center, duration, multiplier, source, split = false):
 		return
 	var scale = clamp(1.0 + Utils.get_stat(Keys.explosion_size_hash, slot)/100.0, 0.4, 3.0)
 	var radius = (214.0 if _master("fuse") else 164.0)*scale
-	shells.append({"pos":center,"time":seconds + duration,"length":duration,"r":radius,"power":multiplier,"split":split})
+	shells.append({"pos":center,"source":source,"time":seconds + duration,"length":duration,"r":radius,"power":multiplier,"split":split})
 	_count(source)
 
 
 func _detonate(i, reserved_slots = 0):
 	var bomb = shells[i]
 	shells.remove(i)
-	_burst(bomb.pos, bomb.r, "fuse", bomb.power)
+	_burst(bomb.pos, bomb.r, "fuse", bomb.power, bomb.get("source",""))
 	if bomb.has("launch") and is_instance_valid(pet_tracks):
 		pet_tracks.paint("blister",bomb.launch,[bomb.pos],false,bomb.r)
 	_count("detonation")

@@ -153,7 +153,7 @@ func _release(info):
 			actor.bursts.emit("target",at,105,actor.db.hues.mark,0.32)
 			actor._flash(at,56,actor.db.hues.mark)
 			var power = actor._power("mark")*(2.0+0.55*info.rank)
-			actor._damage(target,power)
+			actor._damage(target,power,info.get("source","") if i==0 else "")
 			actor._count("deed" if i==0 else "deed_chain")
 			if actor._alive(target) and target.current_stats.health>0:
 				break

@@ -27,6 +27,8 @@ func install(db):
 		db._register(rule)
 		var item = db.objects[rule.key]
 		Utils.fieldkit_keys[item.my_id_hash] = rule.key
+		if rule.key in ["anchor","tape","axle"] or rule.get("gadget",false):
+			RunData.fieldkit_skill_gear[rule.key]=true
 		ItemService.fieldkit_shelf[item.my_id_hash] = true
 		ItemService.fieldkit_catalog[item.my_id_hash] = item
 		if rule.has("risk"):

@@ -17,7 +17,7 @@ DRIVE = ("pets", "kennel", "pets_again", "forge", "odds", "flight", "arsenal", "
 ENCORE = ("encore", "finishers", "circuit", "v30seed", "v30resume", "tune", "tune_again", "assists")
 WILD = ("wild", "wild_shop", "wild_reload", "v31seed", "v31resume", "gadgets", "choreography", "bonds", "glass_cannon", "practice")
 CONTROLLER = ("pad_menu","pad_shop","pad_load","pad_flight","pad_pair","pad_native","pad_trade")
-REQUESTS = ("partners", "trinkets", "skills", "lottery", "lottery_reload", "radio_entry", "quota", "v33seed", "v33resume", "request_odds", "requests", "request_shop", "request_preview", "v32seed", "v32resume")
+REQUESTS = ("partners", "trinkets", "trinkets_reload", "skills", "lottery", "lottery_reload", "radio_entry", "quota", "v33seed", "v33resume", "request_odds", "requests", "request_shop", "request_preview", "v32seed", "v32resume")
 AUTOMATED = DRIVE + ENCORE + WILD + CONTROLLER + REQUESTS + ("buy", "resume", "check_demo", "crew", "draft", "rejoin", "market", "showcase", "buddy",
              "visual", "route", "check_radio", "arena", "legacy", "v1seed", "field", "expedition", "stress",
              "native", "handoff", "repeat", "tour", "edges", "control", "loaded",
@@ -64,6 +64,7 @@ def profile_for(mode):
              "v32seed":"v32_save", "v32resume":"v32_save",
              "wild_shop":"wild_save", "wild_reload":"wild_save",
              "lottery":"lottery_save", "lottery_reload":"lottery_save",
+             "trinkets":"trinkets_save", "trinkets_reload":"trinkets_save",
              "pad_shop":"pad_save", "pad_load":"pad_save",
              "tune":"dial_save", "tune_again":"dial_save",
              "kennel":"pet_save", "pets_again":"pet_save"}.get(mode, mode)
