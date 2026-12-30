@@ -189,13 +189,13 @@ func pet_book(species):
 	# rather than a 640 px texture. Decode and upload once per species.
 	var atlas = Image.new()
 	var file = home.plus_file("motions/"+species+".png")
-	if atlas.load(file)!=OK or atlas.get_size()!=Vector2(640,640):
+	if atlas.load(file)!=OK or atlas.get_size()!=Vector2(640,960):
 		ModLoaderLog.error("Missing animation: "+species,ID)
 		return []
 	var frames = []
-	for pose in 16:
+	for pose in 24:
 		var frame = atlas.get_rect(Rect2((pose%4)*160,int(pose/4)*160,160,160))
-		frame.resize(96,96,Image.INTERPOLATE_LANCZOS)
+		frame.resize(106,106,Image.INTERPOLATE_LANCZOS)
 		frame.generate_mipmaps()
 		var tex = ImageTexture.new()
 		tex.create_from_image(frame,Texture.FLAG_FILTER | Texture.FLAG_MIPMAPS)

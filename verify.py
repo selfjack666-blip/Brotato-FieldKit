@@ -61,7 +61,7 @@ def validate_build(package):
             scene = archive.read(prefix+"drive/"+key+".tscn").decode()
             assert "res://entities/units/pet/pet.tscn" in scene
             assert f'species = "{key}"' in scene
-            assert archive.read(prefix+"motions/"+key+".png")[16:24] == (640).to_bytes(4, "big")*2
+            assert archive.read(prefix+"motions/"+key+".png")[16:24] == (640).to_bytes(4, "big") + (960).to_bytes(4, "big")
         for cue in ("dash", "counter", "recall", "burst", "chip", "window", "finish", "volt", "aegis", "tuber", "maw", "blade", "blister"):
             clip = archive.read(prefix+"audio/"+cue+".pcm")
             assert 3000 <= len(clip) < 22050 and len(clip) % 2 == 0 and any(clip)

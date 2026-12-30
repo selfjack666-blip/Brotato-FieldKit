@@ -290,7 +290,7 @@ func test_choreography():
 		pet.winding=false
 		pet.snip_at=30.0
 		var frames=db.pet_book(key)
-		check(pet.trained and pet.loaded and frames.size()==16 and frames[8]==pet.poses[8],"cached poses and matching gear "+key)
+		check(pet.trained and pet.loaded and frames.size()==24 and frames[8]==pet.poses[8],"cached poses and matching gear "+key)
 	check(pets.size()==6 and is_instance_valid(fx) and fx.channels.size()==3,"six trained pets share one effect surface and three voices")
 	if pets.size()!=6 or not is_instance_valid(fx):
 		finish()
@@ -372,7 +372,7 @@ func test_choreography():
 		fx.paint("blade",p.global_position,[p.global_position+Vector2(50,60)])
 	check(fx.layers.size()==24,"bounded simultaneous effects")
 	yield(get_tree().create_timer(1.89),"timeout")
-	check(pets.blister.pose_index<4 and pets.tuber.pose_index<4,"animators recover to idle")
+	check(not pets.blister.pose_index in range(4,16) and not pets.tuber.pose_index in range(4,16),"animators recover to locomotion")
 	a._settle()
 	check(fx.layers.empty() and not fx.visible and not a._valid(),"nothing lingers after the wave")
 	finish()

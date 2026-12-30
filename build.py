@@ -35,8 +35,8 @@ def build():
         expected[f"{prefix}/drive/{pet['key']}.tscn"] = pet_scene(pet["key"]).encode("utf-8")
         book = ROOT / "art/motions" / (pet["key"] + ".png")
         pixels = book.read_bytes()
-        if not pixels.startswith(b"\x89PNG\r\n\x1a\n") or pixels[16:24] != (640).to_bytes(4, "big")*2:
-            raise ValueError(f"Expected a four by four pet atlas: {book}")
+        if not pixels.startswith(b"\x89PNG\r\n\x1a\n") or pixels[16:24] != (640).to_bytes(4, "big") + (960).to_bytes(4, "big"):
+            raise ValueError(f"Expected a four by six pet atlas: {book}")
         expected[f"{prefix}/motions/{book.name}"] = pixels
     for row in data["entries"] + drive["rules"] + drive["arms"] + drive["pets"]:
         for part in ("", "_hat", "_face") if row.get("kind") == "hero" else (("", "_hand") if "source" in row else ("",)):

@@ -312,7 +312,7 @@ func test_pets():
 		if "species" in pet:
 			pets[pet.species] = pet
 			print("RADIO PET ",pet.species," size=",pet.sprite.texture.get_size()," pos=",pet.global_position," delta=",pet.global_position.distance_to(a.pilot.global_position))
-			check(pet.loaded and pet.keeper==a.pilot and pet.sprite.texture.get_width()==96 and pet.poses.size()==16,"attached animated pet "+pet.species)
+			check(pet.loaded and pet.keeper==a.pilot and pet.sprite.texture.get_width()==106 and pet.poses.size()==24,"attached animated pet "+pet.species)
 	check(pets.size()==6,"spawned six different species")
 	if pets.size()!=6:
 		finish()

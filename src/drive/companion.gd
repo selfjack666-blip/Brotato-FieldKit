@@ -40,6 +40,13 @@ var second_pos = Vector2.ZERO
 var second_power = 0.0
 var blades = 0
 var blade_at = 0.0
+var foot_pos=Vector2.ZERO
+var stride=0.0
+var walking=false
+var altitude=0.0
+var lean=0.0
+var look_at_time=0.0
+var leap_at=0.0
 
 
 func _enter_tree():
@@ -87,7 +94,7 @@ func _pet_damage(base, amounts):
 
 
 func _mouth():
-	return sprite.global_position+Vector2(-29 if facing_left else 29,sprite.offset.y)
+	return sprite.to_global(sprite.offset+Vector2(-31 if facing_left else 31,0))
 
 
 func _face(at):
@@ -118,12 +125,50 @@ func _pose(now):
 		index=7+int(clamp(floor(9.0*age/action_length),0,8))
 	elif species=="volt" and travel>=_capacity()*0.78:
 		index=4+int(clamp((travel/_capacity()-0.78)*10,0,2))
-	elif abs(_current_movement.x)>8:
-		facing_left=_current_movement.x<0
+	else:
+		if walking or species in ["blister","volt"]:
+			index=16+int(floor(stride*8.0))%8
+		if walking and abs(_current_movement.x)>8:
+			facing_left=_current_movement.x<0
+		elif not walking and now>=look_at_time:
+			look_at_time=now+0.55
+			var target=actor._target(global_position,380)
+			if target!=null:
+				_face(target.global_position)
 	sprite.flip_h=facing_left
 	if index!=pose_index:
 		pose_index=index
 		sprite.texture=poses[index]
+
+
+# Grounded pets plant alternating feet as the body advances. Flying
+# companions flap in place. Windup and attack always take precedence.
+func _gait(now,delta):
+	var step=global_position-foot_pos
+	foot_pos=global_position
+	walking=step.length_squared()>0.15 and not rush
+	var flying=species in ["volt","blister"]
+	if flying:
+		stride+=delta*((3.8 if walking else 2.6) if species=="volt" else 1.8)
+	elif walking:
+		stride+=min(step.length()/102.0,delta*5.1)
+	stride=fposmod(stride,1.0)
+	altitude=0.0
+	if flying:
+		altitude=18.0+sin(stride*TAU-0.4)*6.5
+	elif rush:
+		var t=clamp((now-leap_at)/max(0.01,sprint_until-leap_at),0.0,1.0)
+		altitude=4.0*t*(1.0-t)*38.0
+	elif walking:
+		altitude=2.8*abs(sin(stride*TAU))
+	var dir=-1 if facing_left else 1
+	var age=now-action_at
+	var kick=sin(clamp(age/0.19,0,1)*PI)
+	var dip=-4 if winding else 0
+	var body_tilt=clamp(step.x*0.011,-0.13,0.13) if walking else 0.0
+	lean=lerp(lean,body_tilt,min(1.0,delta*13.0))
+	sprite.offset=Vector2(-dir*kick*4.0,-8.0-altitude-dip)
+	sprite.rotation=lean+dir*(0.11*kick+(0.018 if walking else 0.009)*sin(2*TAU*stride))
 
 
 func _capacity():
@@ -206,6 +251,8 @@ func _physics_process(delta: float) -> void:
 		actor._count("assist_blast")
 	if not loaded:
 		last = pos
+		foot_pos=global_position
+		stride=phase/TAU
 		trained = actor.gear.has(radio.entries[species].gear)
 		loaded = true
 	var dashed = actor.totals.events.get("dash",0) > seen_dash
@@ -240,7 +287,7 @@ func _physics_process(delta: float) -> void:
 		if global_position.distance_squared_to(aim) < 32*32 or now>=sprint_until:
 			_bite()
 	if not rush:
-		var angle = phase + sin(1.55*now + phase)*0.29
+		var angle = phase + sin(1.55*now+phase)*(0.16 if species in ["volt","blister"] else 0.0)
 		if species=="aegis":
 			angle = phase + now*1.85
 		goal = pos + Vector2.RIGHT.rotated(angle)*(148.0 if species=="aegis" else 120.0)
@@ -249,15 +296,7 @@ func _physics_process(delta: float) -> void:
 		var bounds = ZoneService.get_current_zone_rect().grow(-38)
 		goal.x = clamp(goal.x,bounds.position.x,bounds.end.x)
 		goal.y = clamp(goal.y,bounds.position.y,bounds.end.y)
-	var walking = _current_movement.length_squared()>1
-	var bounce = 4.0 if not walking else 9.0
-	if species in ["blister","volt"]:
-		sprite.offset.y = -14.0+sin(6.0*now+phase)*5.0
-	elif rush:
-		sprite.offset.y = -24.0*sin(PI*clamp((sprint_until-now)/0.36,0.0,1.0))
-	else:
-		sprite.offset.y = -abs(sin((11 if walking else 4)*now+phase))*bounce
-	sprite.rotation = (0.12 if rush else 0.055)*sin(now*9.0+phase)
+	_gait(now,delta)
 	timer -= delta
 	if not rush and timer<=0:
 		timer = 0.12
@@ -287,8 +326,7 @@ func _physics_process(delta: float) -> void:
 	if flash_left>0:
 		flash_left = max(0.0,flash_left-delta)
 		sprite.self_modulate = Color.white.linear_interpolate(Color(1.55,1.55,1.55),flash_left*3.0)
-	if species=="aegis" or flash_left>0 or rush:
-		update()
+	update()
 
 
 func _chain(extra = false):
@@ -396,7 +434,8 @@ func _leap():
 		return
 	aim = foe.global_position
 	goal = aim
-	sprint_until = actor.seconds+0.36
+	leap_at=actor.seconds
+	sprint_until = actor.seconds+clamp(aim.distance_to(global_position)/1560.0,0.11,0.36)
 	rush = true
 	_face(aim)
 	_paint("pounce",_mouth(),[aim])
@@ -505,9 +544,13 @@ func _spit():
 
 
 func _draw():
-	if not loaded or _end_of_wave or dead or species!="aegis":
+	if not loaded or _end_of_wave or dead or not is_instance_valid(keeper):
 		return
-	if timer<0.14 or flash_left>0:
+	var shade=clamp(1.0-altitude/92.0,0.42,1.0)
+	draw_set_transform(Vector2(0,2),0.0,Vector2(1,0.27))
+	draw_circle(Vector2.ZERO,31*shade,Color(0.09,0.05,0.09,0.34*shade*ProgressData.settings.pet_opacity))
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	if species=="aegis" and (timer<0.14 or flash_left>0):
 		var center = Vector2.UP*24
 		var angle = (global_position-keeper.global_position).angle()
 		var hue = Color(tint,0.78*ProgressData.settings.pet_opacity)
