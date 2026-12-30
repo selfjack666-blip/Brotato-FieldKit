@@ -13,9 +13,10 @@ func test_tune():
 	seed(4704)
 	setup("rig",6)
 	RunData.current_wave=8
-	# Carry two bursts from previous waves. The next fight can finish
-	# the bounty unless the card already awarded it at the shop.
-	RunData.fieldkit_advance(RunData.fieldkit_skills(true),"finish",2)
+	# This setup also runs under the archived 3.1 ZIP, which predates
+	# bounties. Only a 3.4 writer can save a partial finisher goal.
+	if mode=="tune":
+		RunData.fieldkit_advance(RunData.fieldkit_skills(true),"finish",2)
 	RunData.add_gold(500,0)
 	RunData.add_item(db.module_for_pick("static",1),0)
 	RunData.add_item(db.module_for_pick("dew",2),0)
@@ -105,7 +106,10 @@ func test_tune_again():
 	shop._get_go_button(0).emit_signal("pressed")
 	yield(get_tree().create_timer(2.0),"timeout")
 	var a=get_tree().current_scene.get_node("FieldKitPilot0")
-	check(a.progress.finish>=2,"pinning and reloading preserve finisher progress")
+	if mode=="v31resume":
+		check(RunData.fieldkit_locked(a.progress).empty(),"3.1 participant keeps all four skills")
+	else:
+		check(a.progress.finish>=2,"pinning and reloading preserve finisher progress")
 	check(a.skill=="rig" and a.form=="bloom" and a.drive.surge.lane=="bloom" and not a.abilities.bloom,"changing burst leaves skill and passive untouched")
 	var s=a.drive.surge
 	for _i in 3:
