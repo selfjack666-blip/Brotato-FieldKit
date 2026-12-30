@@ -143,8 +143,13 @@ def main():
     checkpoint()
     if args.parallel:
         assert set(map(profile_for,QUICK)).isdisjoint(map(profile_for,CAMPAIGNS))
+        # A profile is the unit of scheduling. Keep each writer and its
+        # readers together, even after the long campaigns have finished.
+        profiles = {}
+        for mode in QUICK:
+            profiles.setdefault(profile_for(mode), []).append(mode)
         with ThreadPoolExecutor(max_workers=2) as pool:
-            list(pool.map(execute, (QUICK,CAMPAIGNS)))
+            list(pool.map(execute, (CAMPAIGNS, *profiles.values())))
     else:
         execute(cases)
     if sha256(package.read_bytes()).hexdigest()!=digest or test_fingerprint(cases)!=fingerprint:

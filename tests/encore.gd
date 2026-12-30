@@ -205,6 +205,9 @@ func s_left(a):
 
 func prime_form(a, lane):
 	var s = a.drive.surge
+	# Combat may already have triggered a burst. Begin this controlled
+	# setup outside it, or the intentional lockout will ignore our core.
+	s.until=-1.0
 	a.form = lane
 	s.configure(a,a.drive)
 	s.gems.clear()

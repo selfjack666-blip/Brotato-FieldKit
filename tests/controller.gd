@@ -190,6 +190,9 @@ func test_pad_load():
 	yield(wait_input(0.15),"completed")
 	check(a.totals.skills==1 and a.hud.labels[0].text.begins_with("R1"),"bumper casts active on trigger layout")
 	prime_form(a,"rig")
+	var expires=a.drive.surge.until
+	a.drive.surge.collect("core")
+	check(a.drive.surge.active() and a.drive.surge.until==expires and a.drive.surge.charge==0,"already active overdrive rejects a second charge")
 	a.drive.surge.until=a.seconds+1.02
 	gamepad(10)
 	yield(wait_input(0.19),"completed")
