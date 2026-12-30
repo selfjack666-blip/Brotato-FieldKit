@@ -444,16 +444,29 @@ func test_check_radio():
 		ok = ok and db.entries[launch.pet_key].lane==launch.hero_key and launch.buddy.text.find(db.entries[launch.pet_key].name[0])>=0
 		var sample=launch.samples()
 		check(sample.size()==5 and db.entries[sample[1]].buddy==sample[0] and db.objects.has(sample[4]),"practice bundle "+str(idx))
+		var stakes=0
+		for key in sample:
+			if db.entries[key].has("risk"):
+				stakes+=1
+		check(stakes<=2 and sample.has(launch.practice_stock()[0]),"legal signature build "+str(idx))
 		for n in 12:
 			ok = ok and launch.chosen == db.objects[db.lane_ids[idx]].starting_weapons[(n+6)%12]
+			var stock=launch.practice_stock()
+			var match_id=ItemService.fieldkit_companions.get(launch.chosen.weapon_id_hash)
+			if match_id==null:
+				ok=ok and db.entries[stock[0]].lane==launch.hero_key
+			else:
+				ok=ok and match_id==db.objects[stock[0]].my_id_hash
+			ok=ok and stock.size()==4 and stock[1]==db.requests.pairs[stock[0]] and launch.samples()[4]==stock[0]
+			for item in stock:
+				ok=ok and db.objects.has(item) and stock.count(item)==1
 			launch.weapon(1)
-		for item in launch.presets[db.lane_ids[idx]]:
-			ok = ok and (db.objects.has(item) or ItemService.get_element_safe(ItemService.items, "item_spudlab_"+item)!=null)
 		yield(get_tree(),"idle_frame")
 	check(ok,"all 72 weapon choices, all six companion shortcuts and all shop presets")
 	launch.choose(5)
 	yield(get_tree().create_timer(0.25),"timeout")
 	snapshot("firestarter")
+	var expected=launch.practice_stock()
 	launch.trial.emit_signal("pressed")
 	yield(get_tree().create_timer(0.65),"timeout")
 	var shop = get_tree().current_scene
@@ -468,6 +481,8 @@ func test_check_radio():
 	yield(get_tree().create_timer(0.3),"timeout")
 	snapshot("fire_shop")
 	check(shop.get_player_shop_items(0).size()==4,"four curated shop items")
+	for i in 4:
+		check(shop.get_player_shop_items(0)[i][0].my_id_hash==db.objects[expected[i]].my_id_hash,"preview shop in order "+str(i))
 	shop._get_go_button(0).emit_signal("pressed")
 	yield(get_tree().create_timer(1.6),"timeout")
 	var a = get_tree().current_scene.get_node_or_null("FieldKitPilot0")

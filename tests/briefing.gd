@@ -27,33 +27,46 @@ var link_id = ""
 var pad_sheet
 var prompt_version=-1
 const COMBOS = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]]
-var presets = {
-	"arc":["flywheel","axle","volt","cell"],
-	"rig":["anchor","twin","aegis","tripod"],
-	"bloom":["rings","tape","tuber","loam"],
-	"guard":["anchor","mirror","maw","gong"],
-	"mark":["ticket","fold","magnet","lens"],
-	"fuse":["idle","glass","blister","flint"]
+# The shopping shortcut follows the selected weapon. Vanilla weapons
+# fall back to the selected hero. All four slots are ordinary paid offers.
+const EXTRAS = {
+	"arc":["flywheel","axle"],
+	"rig":["anchor","twin"],
+	"bloom":["rings","tape"],
+	"guard":["anchor","mirror"],
+	"mark":["ticket","fold"],
+	"fuse":["idle","glass"]
 }
+var presets={}
 
-# These six starter kits are exclusive to the opt-in practice shortcut.
+# The equipped shortcut keeps two hero-specific items and one signature
+# item. Like a fresh run, no kit can start with more than two stakes.
 const BUILDS = {
-	"arc":["lastgun","spool","rollers"],
-	"rig":["abacus","twin","busbar"],
-	"bloom":["marrow","rings","yeast"],
-	"guard":["marrow","bunker","dentures"],
-	"mark":["snakeeyes","ticket","axle"],
-	"fuse":["firecracker","seedpouch","sundial"]
+	"arc":["lastgun","spool"],
+	"rig":["abacus","busbar"],
+	"bloom":["marrow","yeast"],
+	"guard":["bunker","dentures"],
+	"mark":["snakeeyes","ticket"],
+	"fuse":["firecracker","seedpouch"]
 }
 const BUILD_NAMES = ["单枪暴走","全能工程","巨人再生","血肉磨牙","暴击暴富","烟花盛宴"]
 
 
+func practice_stock():
+	var arm=db.arm_ids.get(chosen.weapon_id,"")
+	return presets[db.arms[arm].lane if arm!="" else hero_key]
+
+
 func samples():
-	return [pet_key, db.entries[pet_key].gear]+BUILDS[hero_key]
+	return [pet_key,db.entries[pet_key].gear]+BUILDS[hero_key]+[practice_stock()[0]]
 
 
 func configure(archive, interactive):
 	db = archive
+	for key in db.requests.grid:
+		var entry=db.entries[key]
+		if entry.has("partner_weapon"):
+			presets[entry.lane]=[key,db.requests.pairs[key]]+EXTRAS[entry.lane]
 	lang = db.language()
 	ui = db.panel_script.new()
 	demo_mode = interactive
@@ -86,7 +99,7 @@ func draw_menu():
 		draw_pairs()
 		return
 	ui.text(root,"荒野电台",335,105,350,76,53)
-	ui.text(root,"道具点播    3.3",620,112,239,68,25,ui.MINT)
+	ui.text(root,"悬赏开播    3.4",620,112,239,68,25,ui.MINT)
 	button_label(root,db.hint("F1","View")+"  手柄设置",864,108,257,70,ui.MUTE).connect("pressed",self,"pad_open")
 	mode_button = button_label(root,db.hint("T","LT")+"    合频试验",1137,108,261,70,ui.GOLD)
 	mode_button.connect("pressed", self, "toggle_lab")
@@ -145,12 +158,16 @@ func draw_menu():
 		nav="左摇杆 / 十字键 选人    "+db.controls.binding("dash")+" 冲刺    "+db.controls.binding("rewind")+" 回溯"
 	ui.text(root,nav,191,838,643,37,23,ui.PAPER)
 	pet_key = db.pets[hero_idx]
-	ui.text(root,"冲穿敌人，等金圈亮起按 "+db.bind_hint("finish","R",true)+" 触发宠物合击。",191,879,643,37,23,ui.GOLD)
+	var first=db.entries[practice_stock()[0]]
+	var hint="试道具    "+first.name[lang]+" ＋ "+db.entries[practice_stock()[1]].name[lang]
+	if db.arm_ids.has(chosen.weapon_id):
+		hint=first.name[lang]+"    "+first.pair_text[lang].get_slice(" · ",1)
+	ui.text(root,hint,191,879,643,37,23,ui.GOLD)
 	fresh = button_label(root,db.hint("","A")+"  从第 1 波开始",831,843,260,70,ui.MINT)
 	fresh.connect("pressed",self,"depart",[false])
 	buddy = button_label(root,db.hint("F","X")+"    带"+db.entries[pet_key].name[lang],1108,843,300,70,c,true)
 	buddy.connect("pressed",self,"depart",[false,true])
-	trial = button_label(root,db.hint("Enter","RT")+"    商店 +300",1425,843,311,70,ui.GOLD)
+	trial = button_label(root,db.hint("Enter","RT")+"   试道具 +300",1425,843,311,70,ui.GOLD)
 	trial.connect("pressed",self,"depart",[true])
 	sandbox_button = button_label(root,db.hint("G","Y")+"    试配装    "+BUILD_NAMES[hero_idx],184,929,322,65,c,true)
 	sandbox_button.connect("pressed",self,"depart",[false,true,true])
@@ -317,12 +334,8 @@ func depart(quick,with_pet = false,with_gear = false):
 			# inventory drives continuation and re-opens the draft at wave 8.
 			for i in pair_keys.size():
 				RunData.add_item(db.module_for_pick(pair_keys[i],i+1), 0)
-		for key in presets[hero_key]:
-			var item = db.objects.get(key)
-			if item == null:
-				item = ItemService.get_element_safe(ItemService.items, "item_spudlab_" + key)
-			if item != null:
-				RunData.forced_shop_items.append([item, 1])
+		for key in practice_stock():
+			RunData.forced_shop_items.append([db.objects[key], 1])
 		path = RunData.get_shop_scene_path()
 	transfer(path)
 
