@@ -1,8 +1,31 @@
 # 荒野电台 · 悬赏开播 3.4.1
 
-《土豆兄弟》单人玩法模组，适用 Brotato 1.2.0.8 和 ModLoader 6.3.0。包含 59 件商店道具、6 名土豆、6 把四阶武器、6 只宠物、24 张强化卡和 15 种双系合频。[技能验证](docs/3.4.1-验证.md) · [3.4 道具验证](docs/3.4-验证.md)
+**[下载 Windows 安装包](https://github.com/selfjack666-blip/Brotato-FieldKit/releases/latest/download/FieldKit-Windows.zip)**　·　[只下载模组 ZIP](https://github.com/selfjack666-blip/Brotato-FieldKit/releases/download/v3.4.1/SpudLab-FieldKit-3.4.1.zip)　·　[版本记录与校验值](https://github.com/selfjack666-blip/Brotato-FieldKit/releases/latest)　·　[MIT 许可](LICENSE)
 
-**快速试技能**　配有本地开发环境时，打开 [试玩专属技能.cmd](试玩专属技能.cmd)。默认选中擂台手，按 1–6 或方向键换人，Enter 或手柄 A 开始。开场 2 秒后按 Q 或默认手柄 X。技能试玩单独存档，仅提前解锁主动技。Steam 正常局仍需击杀 28 名敌人或通过选卡解锁。
+《土豆兄弟》Steam 版单人模组。用擂台手的巨拳砸穿怪群，给炮台拉一道绊线，或是拿两格极限道具赌一套高风险配装。共有 6 名土豆、6 把四阶武器、59 件道具、6 只宠物、24 张强化卡和 15 种双系合频。
+
+## 在 Steam 上玩
+
+适用 **Windows · Brotato 1.2.0.8 · ModLoader 6.3.0**。请先用 Steam 启动过一次本体，打完进行中的对局并退出游戏。建议按 Win + R 输入 `%APPDATA%\Brotato`，把存档目录复制到别处备份。
+
+1. **准备一个工坊目录。** 已有订阅可直接用。第一次装模组，可以先订阅 [Mod Options](https://steamcommunity.com/sharedfiles/filedetails/?id=2944608034)，等 Steam 下载完。游戏只扫描当前账号已订阅的项目目录，荒野电台本身没有前置依赖。
+2. **下载并全部解压 [FieldKit-Windows.zip](https://github.com/selfjack666-blip/Brotato-FieldKit/releases/latest/download/FieldKit-Windows.zip)**。双击 `Install.cmd`，输入仍在订阅的项目序号，核对路径后输入 **Y**。助手只复制一个模组 ZIP，保留其他模组、设置和存档。若检测不到游戏，可以把 Steam 的 Brotato 文件夹拖到 `Install.cmd` 上。
+3. **从 Steam 启动。** 在模组列表确认 FieldKit 已启用。开单人新局选 **擂台手 + 拆城拳**，击杀 28 个敌人或选卡解锁主动技后按 **Q / 手柄 X** 砸下巨拳。第一波结束，按 **I / 右摇杆** 点播道具。完整包内的「荒野电台图鉴.html」可离线查配装和手柄按键。
+
+<details>
+<summary>手动安装、更新与卸载</summary>
+
+只需要复制一份完整的 `SpudLab-FieldKit-3.4.1.zip`，保持压缩状态。可以单独下载，也可以从 Windows 包里取出。系统阻止运行脚本时请用这种方法。
+
+1. 在 Steam 库右键《土豆兄弟》→ 管理 → 浏览本地文件。点击地址栏里的 `steamapps`。
+2. 进入 `workshop\content\1942280` 下**已订阅且下载完成**的数字目录。以 Mod Options 为例，目录名为 `2944608034`。手动新建的数字目录不会生效。
+3. 把模组 ZIP 复制到该项目原有的 ZIP 或 PCK 旁边。请保留项目原文件。外层 Windows 包和 GitHub 的 Source code 源码包都不能放进去。
+
+升级或卸载前先打完模组对局、退出游戏，只把自己放入的旧 FieldKit ZIP 移出工坊目录备份。升级时再装新版，同时只留一个版本。旧局降级未经验证。此版本需要手动更新，工坊项目更新或取消订阅可能移除手动放入的文件。若未显示，请检查订阅、当前模组配置和启动参数中是否有 `--disable-mods`。
+
+</details>
+
+## 第一次开局
 
 **第一局试试绊线炮台。** 选铆钉师和蜂巢铳。第一波后进商店，按 **I** 或按下右摇杆打开点播，第一次会停在与武器匹配的游标卡尺上。按 **Enter / A** 才会点播。也可用 **Tab / Y** 切到「实战」页第一行第二格。买到后站稳 0.8 秒，等桩落下，跑向怪群侧面。桩上会架炮，身后会拉出一条持续 3 秒的绊线。
 
@@ -91,7 +114,11 @@
 
 ![宠物动作分解](art/motion_preview.png)
 
-## 开局与存档
+## 独立开发环境的开局与存档
+
+以下入口供开发和测试使用。在 Steam 里正常游玩请使用页面顶部的下载包。
+
+**快速试技能**　打开 [试玩专属技能.cmd](试玩专属技能.cmd)。默认选中擂台手，按 1–6 或方向键换人，Enter 或手柄 A 开始。开场 2 秒后按 Q 或默认手柄 X。技能试玩单独存档，仅提前解锁主动技。
 
 | 本机入口 | 起点与加成 |
 | --- | --- |
@@ -190,7 +217,9 @@
 
 | 命令 | 结果 |
 | --- | --- |
-| `python -X utf8 verify.py --check` | 生成 dist 下的 ZIP，检查 177 个文件和资源结构，输出 SHA-256。 |
+| `python -X utf8 verify.py --check` | 生成 dist 下的 ZIP，检查 178 个文件、许可和资源结构，输出 SHA-256。 |
+| `python -X utf8 release.py` | 在 dist/public 下生成 Windows 完整包、可直接复制的模组 ZIP 和 SHA256SUMS.txt。 |
+| `python -X utf8 tests/release_check.py` | 在 Windows 的临时库解压完整包，验证安装、取消、重复安装、冲突和校验失败。先运行 release.py。 |
 | `python -X utf8 guide.py` | 生成「荒野电台图鉴.html」。可查 101 个条目、查找点播位置、搭配合频、试算属性或用手柄练压轴。 |
 | `python -X utf8 tests/runner_check.py` | 在临时目录验证断点续测、存档隔离和启动参数。 |
 | `python -X utf8 tests/guide_check.py` | 在独立的 Chromium 配置中检查图鉴、计时边界、键盘操作和桌面及窄屏布局。 |
@@ -210,3 +239,9 @@
 [内容参数](overdrive.py) · [主动技动画](src/drive/skill_fx.gd) · [主动技结算](src/radio/battle.gd) · [压轴技](src/drive/encore.gd) · [宠物](src/drive/companion.gd) · [手柄](src/radio/controls.gd) · [流派和存档](src/radio/archive.gd) · [商店](src/drive/shop_weights.gd) · [点播](src/radio/request_panel.gd) · [历史 3.1 测试](docs/3.1-验证.md)
 
 手柄测试使用 Godot 输入事件。实体手柄、振动、各厂商原生驱动和 Steam Input 重映射仍需实机验收。未覆盖多人、高危险度全角色及其他大型模组组合，尚未发布创意工坊。
+
+## 许可与来源
+
+荒野电台由 SpudLab 制作。仓库中的原创代码、文档和原创素材按 [MIT 许可](LICENSE) 发布。再次分发时请保留版权与许可声明。部分美术由生成工具辅助制作，部分图标和音效由脚本生成。游戏本体、商标、ModLoader、其他模组及运行时引用的游戏资源归各自权利人所有，未纳入此许可。本项目为非官方模组。
+
+[安装助手源码](packaging/Install.cmd.in) · [技能及发行验证](docs/3.4.1-验证.md) · [3.4 道具验证](docs/3.4-验证.md)
