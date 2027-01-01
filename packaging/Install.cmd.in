@@ -1,0 +1,67 @@
+@echo off
+setlocal DisableDelayedExpansion
+chcp 65001 >nul
+set "FK_SOURCE=%~dp0"
+set "FK_GAME=%~1"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -Command ^
+  "$ErrorActionPreference='Stop';" ^
+  "function Get-Digest($file){ $alg=[Security.Cryptography.SHA256]::Create(); $s=[IO.File]::OpenRead($file); try { [BitConverter]::ToString($alg.ComputeHash($s)).Replace('-','') } finally { $s.Dispose(); $alg.Dispose() } }" ^
+  "function Assert-Closed { if(Get-Process -Name Brotato -ErrorAction SilentlyContinue){ throw '请先完整退出《土豆兄弟》，再安装。' } }" ^
+  "try {" ^
+  "  Write-Host '荒野电台 · Windows 安装助手  @VERSION@' -ForegroundColor Cyan;" ^
+  "  Write-Host '请先备份存档。此工具只复制一个 ZIP，不调整游戏配置或订阅。';" ^
+  "  Assert-Closed;" ^
+  "  $name='@MOD@'; $hash='@HASH@'; $src=Join-Path $env:FK_SOURCE $name;" ^
+  "  if(!(Test-Path -LiteralPath $src -PathType Leaf)){throw '请先把整个 FieldKit-Windows.zip 全部解压，再运行 Install.cmd。'};" ^
+  "  if((Get-Digest $src) -ne $hash){ throw '模组校验失败，请从 GitHub 重新下载。' };" ^
+  "  $games=@($env:FK_GAME);" ^
+  "  if(!$env:FK_GAME){" ^
+  "    $steam=(Get-ItemProperty -LiteralPath 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath;" ^
+  "    if(!$steam){throw '没有找到 Steam。请先登录客户端，或按安装说明手动复制。'};" ^
+  "    $folders=Join-Path $steam 'steamapps\libraryfolders.vdf'; $libs=@($steam);" ^
+  "    if(Test-Path -LiteralPath $folders){" ^
+  "      foreach($line in [IO.File]::ReadLines($folders)){" ^
+  "        if($line -match '^\s*\x22path\x22\s*\x22([A-Za-z]:[^\x22]+)\x22'){ $libs+=$Matches[1].Replace('\\','\') }" ^
+  "      }" ^
+  "    };" ^
+  "    $games=@($libs | ForEach-Object { [IO.Path]::GetFullPath([IO.Path]::Combine($_,'steamapps\common\Brotato')) } | Sort-Object -Unique | Where-Object { [IO.File]::Exists([IO.Path]::Combine($_,'Brotato.exe')) });" ^
+  "  };" ^
+  "  if($games.Count -ne 1 -or ![IO.File]::Exists([IO.Path]::Combine($games[0],'Brotato.exe'))){throw '没有找到唯一的游戏目录。可将 Steam 的 Brotato 文件夹拖到 Install.cmd 上。'};" ^
+  "  $game=Get-Item -LiteralPath $games[0]; $apps=$game.Parent.Parent;" ^
+  "  if($game.Parent.Name -ne 'common' -or $apps.Name -ne 'steamapps'){throw '请选择 Steam 库下的 common\Brotato 目录。'};" ^
+  "  Write-Host '游戏目录' $game.FullName;" ^
+  "  $work=Join-Path $apps.FullName 'workshop'; $base=Join-Path $work 'content\1942280'; $acf=Join-Path $work 'appworkshop_1942280.acf';" ^
+  "  $hint='需要一个已订阅、已下载的工坊项目。可订阅 Mod Options，等 Steam 下载完成后重试。https://steamcommunity.com/sharedfiles/filedetails/?id=2944608034';" ^
+  "  if(![IO.File]::Exists($acf) -or ![IO.Directory]::Exists($base)){ throw $hint };" ^
+  "  $data=[IO.File]::ReadAllText($acf);" ^
+  "  if($data -notmatch '\x22WorkshopItemsInstalled\x22\s*\{((?:[^{}]|\{[^{}]*\})*)\}'){throw $hint};" ^
+  "  $ids=[regex]::Matches($Matches[1],'\x22([0-9]+)\x22\s*\{') | ForEach-Object { $_.Groups[1].Value };" ^
+  "  $options=@(); $existing=@();" ^
+  "  foreach($dir in Get-ChildItem -LiteralPath $base -Directory){" ^
+  "    if($dir.Name -notmatch '^[0-9]+$' -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)){continue};" ^
+  "    $files=@(Get-ChildItem -LiteralPath $dir.FullName -File | Where-Object { $_.Extension -in '.zip','.pck' });" ^
+  "    $existing+=@($files | Where-Object { $_.Name -like 'SpudLab-FieldKit*' });" ^
+  "    if($dir.Name -in $ids -and $files.Count){ $options+=$dir; Write-Host ('[{0}] {1}   {2}' -f $options.Count,$dir.Name,$files[0].Name) }" ^
+  "  };" ^
+  "  if($existing.Count){" ^
+  "    foreach($file in $existing){ Write-Host $file.FullName };" ^
+  "    if($existing.Count -eq 1 -and $existing[0].Directory.Name -in $ids -and (Get-Digest $existing[0].FullName) -eq $hash){Write-Host '已经安装此版本。请用订阅该项目的账号从 Steam 启动游戏。';exit 0};" ^
+  "    throw '发现已有 FieldKit，未覆盖。请先移出并备份以上旧包，再重试。'" ^
+  "  };" ^
+  "  if(!$options.Count){throw $hint};" ^
+  "  $n=0; $pick=Read-Host '输入当前账号仍在订阅的项目序号，输入 0 取消';" ^
+  "  if(![int]::TryParse($pick,[ref]$n) -or $n -lt 1 -or $n -gt $options.Count){Write-Host '已取消。'; exit 0};" ^
+  "  $folder=$options[$n-1].FullName; $target=Join-Path $folder $name; Write-Host $target;" ^
+  "  if((Read-Host '确认复制到这里吗？输入 Y 安装，其他键取消') -ne 'Y'){Write-Host '已取消。'; exit 0};" ^
+  "  Assert-Closed;" ^
+  "  $tmp=Join-Path $folder ([IO.Path]::GetRandomFileName()+'.tmp');" ^
+  "  [IO.File]::Copy($src,$tmp,$false);" ^
+  "  try {" ^
+  "    if((Get-Digest $tmp) -ne $hash){throw '复制校验失败。'};" ^
+  "    [IO.File]::Move($tmp,$target)" ^
+  "  } finally { if([IO.File]::Exists($tmp)){ [IO.File]::Delete($tmp) } };" ^
+  "  Write-Host '安装完成！从 Steam 启动，检查模组列表中的 FieldKit，单人选人时找到擂台手。' -ForegroundColor Green;" ^
+  "} catch { Write-Host $_.Exception.Message -ForegroundColor Yellow; exit 1 }"
+set "FK_RESULT=%ERRORLEVEL%"
+pause
+exit /b %FK_RESULT%
