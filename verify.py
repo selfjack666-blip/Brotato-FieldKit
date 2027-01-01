@@ -28,7 +28,10 @@ def validate_build(package):
         prefix = "mods-unpacked/SpudLab-FieldKit/"
         assert all(n.startswith(prefix) and ".." not in n for n in names)
         assert len(set(names)) == len(names)
-        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=126, tres=5, gd=24, json=3, pcm=13, tscn=6)
+        assert Counter(n.rsplit(".", 1)[1] for n in names) == dict(png=126, tres=5, gd=24, json=3, pcm=13, tscn=6, txt=1)
+        license_text = archive.read(prefix+"LICENSE.txt").decode("utf-8")
+        assert license_text == (ROOT / "LICENSE").read_text(encoding="utf-8")
+        assert license_text.startswith("MIT License\n") and license_text.endswith("SOFTWARE.\n")
         assert not any(p in n for n in names for p in ("tests/", "lab/", "user://", ".import/"))
         assert archive.read(prefix+"art/cast_parts.png")[16:24] == (768).to_bytes(4,"big")+(768).to_bytes(4,"big")
         assert prefix+"drive/skill_fx.gd" in names

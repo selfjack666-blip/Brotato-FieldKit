@@ -55,6 +55,7 @@ def build():
         if file.suffix != ".png":
             data = data.replace(b"\r\n", b"\n")
         expected[f"{prefix}/{file.relative_to(src).as_posix() if file.is_relative_to(src) else file.name}"] = data
+    expected[f"{prefix}/LICENSE.txt"] = (ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
     buffer = BytesIO()
     with ZipFile(buffer, "w") as archive:
         for name, data in expected.items():
